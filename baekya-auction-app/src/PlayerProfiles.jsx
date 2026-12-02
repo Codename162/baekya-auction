@@ -80,7 +80,7 @@ const serializeGames = games => (games || []).map(g => ({
   notes: String(g.notes || '').trim().slice(0, 240)
 })).filter(g => g.game);
 
-function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로필 저장' }) {
+function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로필 저장', saveNotice = '' }) {
   const update = (index, patch) => onChange(games.map((g, i) => i === index ? { ...g, ...patch } : g));
   const addGame = () => {
     const next = GAME_OPTIONS.find(game => !games.some(item => item.game === game)) || '기타';
@@ -136,7 +136,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
       </div>;
     })}
     {!games.length && <div className="empty">아직 등록된 게임이 없습니다. 게임 추가를 눌러 시작하세요.</div>}
-    <button className="btn primary full" type="button" disabled={busy} onClick={onSave}><Save size={14}/>{busy ? '저장 중…' : saveLabel}</button>
+    <button className="btn primary full" type="button" disabled={busy} onClick={onSave}><Save size={14}/>{busy ? '저장 중…' : saveLabel}</button>\n    {saveNotice && <div className="profile-save-success" role="status"><span>✓</span><div><strong>저장 완료</strong><small>{saveNotice}</small></div></div>}
   </div>;
 }
 
@@ -151,6 +151,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const [discordAvatars, setDiscordAvatars] = useState({});
   const [globalProfiles, setGlobalProfiles] = useState({});
   const [myGames, setMyGames] = useState([]);
+  const [mySaveNotice, setMySaveNotice] = useState('');
   const [myProfileLoaded, setMyProfileLoaded] = useState(false);
   const myUserId = session?.user?.id || '';
 
@@ -203,13 +204,13 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     if (!myUserId) { setError('디스코드 로그인이 필요합니다.'); return; }
     const game_profiles = serializeGames(myGames);
     if (new Set(game_profiles.map(g => g.game)).size !== game_profiles.length) { setError('같은 게임은 한 번만 등록할 수 있습니다.'); return; }
-    setBusyId('me'); setError(''); setNotice('');
+    setBusyId('me'); setError(''); setNotice(''); setMySaveNotice('');
     try {
       const { data: saveResult, error: saveError } = await supabase.rpc('save_my_game_profiles', { p_game_profiles: game_profiles });
       if (saveError) throw saveError;
       if (!saveResult?.success) throw new Error('프로필 저장 결과를 확인하지 못했습니다. 다시 시도해 주세요.');
       setGlobalProfiles(prev => ({ ...prev, [myUserId]: { ...(prev[myUserId] || {}), id: myUserId, game_profiles } }));
-      setNotice('내 선수 프로필을 저장했습니다. 앞으로 참여하는 방에도 이 정보가 자동으로 적용됩니다.');
+      setMySaveNotice('저장되었습니다. 앞으로 참여하는 방에도 자동으로 적용됩니다.');
       if (onRefresh) await onRefresh();
     } catch (e) { setError(e.message || '프로필 저장에 실패했습니다.'); }
     finally { setBusyId(''); }
@@ -241,7 +242,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     </div>
     <div className="panel my-global-profile">
       <div className="panelhead"><div><p className="eyebrow">MY PLAYER DATA</p><h3><Gamepad2 size={18}/> 내 선수 프로필</h3><p className="tiny">계정에 저장되는 정보입니다. 방을 옮기거나 새 대회에 참가해도 유지됩니다.</p></div><span className="pill">계정 영구 저장</span></div>
-      {myProfileLoaded ? <GameProfileEditor games={myGames} onChange={setMyGames} busy={busyId === 'me'} onSave={saveMyProfile}/> : <p className="muted">저장된 프로필을 불러오는 중…</p>}
+      {myProfileLoaded ? <GameProfileEditor games={myGames} onChange={next => { setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice}/> : <p className="muted">저장된 프로필을 불러오는 중…</p>}
     </div>
     <div className="profile-tools panel">
       <label className="profile-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="선수 닉네임 검색" aria-label="선수 닉네임 검색"/></label>
