@@ -189,6 +189,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const [busyId, setBusyId] = useState('');
   const [discordAvatars, setDiscordAvatars] = useState({});
   const [globalProfiles, setGlobalProfiles] = useState({});
+  const [adminProfiles, setAdminProfiles] = useState([]);
   const [myGames, setMyGames] = useState([]);
   const [savedMyGames, setSavedMyGames] = useState([]);
   const [mySaveNotice, setMySaveNotice] = useState('');
@@ -214,6 +215,25 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     loadProfiles();
     return () => { cancelled = true; };
   }, [supabase, myUserId, players]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadAllMemberProfiles() {
+      if (!isAdmin || !supabase) { setAdminProfiles([]); return; }
+      const { data, error: queryError } = await supabase.from('profiles')
+        .select('id,discord_username,avatar_url,game_profiles')
+        .order('discord_username', { ascending: true });
+      if (cancelled) return;
+      if (queryError) {
+        setError('전체 멤버 프로필을 불러오지 못했습니다: ' + queryError.message);
+        setAdminProfiles([]);
+      } else {
+        setAdminProfiles((data || []).filter(row => Array.isArray(row.game_profiles) && row.game_profiles.length > 0));
+      }
+    }
+    loadAllMemberProfiles();
+    return () => { cancelled = true; };
+  }, [supabase, isAdmin]);
 
   useEffect(() => {
     let cancelled = false;
@@ -302,6 +322,18 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     <div className="profile-tools panel">
       <label className="profile-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="선수 닉네임 검색" aria-label="선수 닉네임 검색"/></label>
     </div>
+    {isAdmin && <section className="panel admin-all-profiles">
+      <div className="panelhead"><div><p className="eyebrow">ADMIN · MEMBER DATA</p><h3>전체 멤버 등록 프로필</h3><p className="tiny">현재 방 참가 여부와 관계없이 계정에 저장된 게임 프로필을 확인할 수 있습니다.</p></div><span className="pill">{adminProfiles.length}명</span></div>
+      {adminProfiles.length ? <div className="profile-grid">{adminProfiles.map(member => <article className="profile-card" key={member.id}>
+        <div className="profile-identity">{member.avatar_url ? <img className="profile-discord-avatar" src={member.avatar_url} alt="" loading="lazy" referrerPolicy="no-referrer"/> : <span className="profile-discord-avatar profile-discord-avatar-fallback">{(member.discord_username || '?').slice(0,1).toUpperCase()}</span>}<div className="profile-identity-text"><h3>{member.discord_username || '이름 없는 멤버'}</h3><p className="profile-team">계정 저장 프로필</p></div></div>
+        <div className="profile-game-list">{profileGames(member).map((g,index) => <div className="profile-game-item" key={g.game+index}>
+          <div className="profile-game-title"><strong>{g.game}</strong>{gameTier(g) && <span>{gameTier(g)}</span>}</div>
+          {g.position && <p><span>주 포지션</span>{g.position}</p>}
+          {g.favorites && <p><span>{FAVORITE_LABEL[g.game] || '선호 항목'}</span>{Array.isArray(g.favorites) ? g.favorites.join(' · ') : g.favorites}</p>}
+          {g.notes && <p><span>소개</span>{g.notes}</p>}
+        </div>)}</div>
+      </article>)}</div> : <div className="empty">아직 게임 프로필을 등록한 멤버가 없습니다.</div>}
+    </section>}
     {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
     {loading && <p className="muted">대회 기록을 불러오는 중…</p>}
     {cards.length ? <div className="profile-grid">{cards.map(player => {
