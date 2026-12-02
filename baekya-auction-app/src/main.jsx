@@ -139,18 +139,68 @@ function App() {
 
   async function loadAll() {
     if (!supabase || !roomId) return;
-    const [r,t,p,b,h,pr,allProfiles,allRoomPlayers] = await Promise.all([
+
+    const [roomResult, teamResult, playerResult, bidResult, historyResult, profileResult, allProfilesResult, allRoomPlayersResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
-      supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', {ascending:false}).limit(100),
-      supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', {ascending:false}).limit(100),
+      supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
+      supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('profiles').select('*').eq('id', session?.user?.id || '00000000-0000-0000-0000-000000000000').maybeSingle(),
       supabase.from('profiles').select('id,discord_username,avatar_url,role,created_at').order('created_at'),
       supabase.from('players').select('*')
     ]);
-    if (r.error) setError('경매 방을 불러오지 못했습니다. 설정 안내의 SQL 초기화 단계를 확인해 주세요.'); else { setRoom(r.data); setGradePrices({ ...PRICE, ...(r.data.grade_prices || {}) }); }
-    if (p.data) { setPlayers(p.data); setNicknameInputs(Object.fromEntries(p.data.map(player => [player.id, player.name]))); const roomDiscordIds = new Set(p.data.map(player => player.discord_user_id).filter(Boolean)); setProfiles((allProfiles.data || []).filter(account => roomDiscordIds.has(account.id))); } if (allRoomPlayers.data) setAllPlayers(allRoomPlayers.data); if (t.data) { const loadedTeams = t.data.map(team => ({...team, roster_count: (p.data||[]).filter(player => player.team_id===team.id || player.captain_team_id===team.id).length})); setTeams(loadedTeams); setBudgetInputs(prev => Object.fromEntries(loadedTeams.map(team => [team.id, prev[team.id] ?? String(Number(team.budget) + Number(team.spent || 0))]))); } if (b.data) setBids(b.data); if (h.data) setHistory(h.data); if (pr.data) setProfile(pr.data); const { data: statsData } = await supabase.rpc('get_auction_stats', { p_room_id: roomId }); if (statsData) setAuctionStats(Array.isArray(statsData) ? statsData[0] : statsData)
+
+    if (roomResult.error) {
+      setError('경매 방을 불러오지 못했습니다: ' + roomResult.error.message);
+      return;
+    }
+
+    setRoom(roomResult.data);
+    setGradePrices({ ...PRICE, ...(roomResult.data.grade_prices || {}) });
+
+    const failedQuery = [
+      teamResult, playerResult, bidResult, historyResult,
+      profileResult, allProfilesResult, allRoomPlayersResult
+    ].find(result => result.error);
+
+    if (failedQuery) {
+      setError('일부 경매 데이터를 불러오지 못했습니다: ' + failedQuery.error.message);
+    }
+
+    if (playerResult.data) {
+      setPlayers(playerResult.data);
+      setNicknameInputs(Object.fromEntries(playerResult.data.map(player => [player.id, player.name])));
+      const roomDiscordIds = new Set(playerResult.data.map(player => player.discord_user_id).filter(Boolean));
+      setProfiles((allProfilesResult.data || []).filter(account => roomDiscordIds.has(account.id)));
+    }
+
+    if (allRoomPlayersResult.data) setAllPlayers(allRoomPlayersResult.data);
+
+    if (teamResult.data) {
+      const loadedTeams = teamResult.data.map(team => ({
+        ...team,
+        roster_count: (playerResult.data || []).filter(player =>
+          player.team_id === team.id || player.captain_team_id === team.id
+        ).length
+      }));
+      setTeams(loadedTeams);
+      setBudgetInputs(prev => Object.fromEntries(loadedTeams.map(team => [
+        team.id,
+        prev[team.id] ?? String(Number(team.budget) + Number(team.spent || 0))
+      ])));
+    }
+
+    if (bidResult.data) setBids(bidResult.data);
+    if (historyResult.data) setHistory(historyResult.data);
+    if (profileResult.data) setProfile(profileResult.data);
+
+    const { data: statsData, error: statsError } = await supabase.rpc('get_auction_stats', { p_room_id: roomId });
+    if (statsError) {
+      setError(current => current || '경매 통계를 불러오지 못했습니다: ' + statsError.message);
+    } else if (statsData) {
+      setAuctionStats(Array.isArray(statsData) ? statsData[0] : statsData);
+    }
   }
 
   useEffect(() => {
@@ -283,8 +333,10 @@ function App() {
     if (!session || !supabase || !roomId || room?.status !== 'running' || !room?.current_player_id || !room?.auction_started_at) return;
     const tick = async () => {
       if (profile?.role !== 'admin') return;
-      const { error: finalizeError } = await supabase.rpc('auto_finalize_auction', { p_room_id: roomId });
-      if (finalizeError) {
+      try {
+        const { error: finalizeError } = await supabase.rpc('auto_finalize_auction', { p_room_id: roomId });
+        if (finalizeError) throw finalizeError;
+      } catch (finalizeError) {
         setError(current => current || '자동 경매 진행에 실패했습니다: ' + finalizeError.message);
       }
     };
