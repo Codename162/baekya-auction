@@ -38,6 +38,13 @@ export default function RoomTools({ supabase, roomId, room, isAdmin, onRefresh }
   }, [supabase, roomId, isAdmin]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const handleRealtime = event => {
+      if (['room_backups', 'room_audit_logs'].includes(event.detail?.table)) load();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => window.removeEventListener('baekya:data-changed', handleRealtime);
+  }, [load]);
 
   async function createBackup(e) {
     e.preventDefault();
