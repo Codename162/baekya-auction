@@ -14,11 +14,14 @@ export default function TournamentRegistration({supabase,roomId,room,isAdmin}) {
   if(ee){setError('대회 목록을 불러오지 못했습니다: '+ee.message);return;}
   setEvents(ev||[]);setUserId(me?.user?.id||'');
   const ids=(ev||[]).map(x=>x.id);
-  if(!ids.length){setApplications([]);return;}
-  const {data:apps,error:ae}=await supabase.from('tournament_applications').select('*').in('tournament_id',ids).order('applied_at');
-  if(ae){setError('참가 신청을 불러오지 못했습니다: '+ae.message);return;}
-  setApplications(apps||[]);
-  const uids=[...new Set([...(apps||[]).map(a=>a.user_id),me?.user?.id].filter(Boolean))];
+  let apps=[];
+  if(ids.length){
+   const {data,error:ae}=await supabase.from('tournament_applications').select('*').in('tournament_id',ids).order('applied_at');
+   if(ae){setError('참가 신청을 불러오지 못했습니다: '+ae.message);return;}
+   apps=data||[];
+  }
+  setApplications(apps);
+  const uids=[...new Set([...apps.map(a=>a.user_id),me?.user?.id].filter(Boolean))];
   if(uids.length){
    const {data:profiles}=await supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id',uids);
    setAccountProfiles(Object.fromEntries((profiles||[]).map(p=>[p.id,p])));
@@ -64,7 +67,7 @@ export default function TournamentRegistration({supabase,roomId,room,isAdmin}) {
    return <article className="tournament-registration-card" key={event.id}>
     <div className="panelhead"><div><span className="pill">{statusLabel}</span><h3>{event.name}</h3><p className="tiny">게임: {event.game_code||'multi'}</p><p className="tiny">{event.description||'대회 안내가 없습니다.'}</p></div><div className="tiny">{event.starts_at?new Date(event.starts_at).toLocaleString('ko-KR'):'일정 미정'}</div></div>
     <div className="tournament-live-stats"><div className="stat"><small>신청</small><strong>{apps.length}</strong></div><div className="stat"><small>승인</small><strong>{counts.approved}</strong></div><div className="stat"><small>대기</small><strong>{counts.pending}</strong></div></div>
-    {userId&&!isAdmin&&<div className="buttonrow">{mine?<span className="pill">{({pending:'승인 대기',approved:'참가 승인',rejected:'신청 거절',withdrawn:'신청 취소'})[mine.status]}</span>:<button type="button" className="btn primary" disabled={busy||event.status!=='recruiting'||(event.max_players&&counts.approved>=event.max_players)} onClick={()=>apply(event)}>이 대회 참가 신청</button>}</div>}
+    {userId&&!isAdmin&&<div className="buttonrow">{mine?<span className="pill">{({pending:'승인 대기',approved:'참가 승인',rejected:'신청 거절',withdrawn:'신청 취소'})[mine.status]}</span>:<><button type="button" className="btn primary" disabled={busy||event.status!=='recruiting'||!myProfile?.game_profiles?.length||(event.max_players&&counts.approved>=event.max_players)} onClick={()=>apply(event)}>이 대회 참가 신청</button>{!myProfile?.game_profiles?.length&&<p className="tiny">참가 신청 전에 선수 프로필에서 게임별 티어와 역할을 저장해 주세요.</p>}</>}</div>}
     {isAdmin&&<div className="tournament-application-list">{apps.map(a=>{
       const p=accountProfiles[a.user_id]||{},snapshot=a.profile_snapshot||{},games=snapshot.game_profiles||p.game_profiles||[];
       return <div className="playerrow" key={a.id}><div className="grow"><strong>{snapshot.discord_username||p.discord_username||'Discord 사용자'}</strong><small>{a.status==='approved'?'승인 완료':a.status==='rejected'?'거절':a.status==='withdrawn'?'취소':'승인 대기'} · {games.map(g=>[g.game,g.tier,g.position].filter(Boolean).join(' / ')).join(' · ')||'등록된 게임 프로필 없음'}</small></div>{a.status==='pending'&&<><button className="btn primary" type="button" disabled={busy} onClick={()=>review(a,'approved')}><Check size={14}/> 승인</button><button className="btn danger" type="button" disabled={busy} onClick={()=>review(a,'rejected')}><X size={14}/> 거절</button></>}{a.status==='approved'&&<span className="pill"><ShieldCheck size={13}/> 프로필 보관됨</span>}</div>;
