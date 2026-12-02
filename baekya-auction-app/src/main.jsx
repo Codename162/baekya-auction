@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { Orbit, Zap, ContactRound, Gem, Shield, Clock, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2 } from 'lucide-react';
@@ -70,6 +70,9 @@ function App() {
   const [timerNow, setTimerNow] = useState(Date.now());
   const [auctionStats, setAuctionStats] = useState(null);
   const [celebration, setCelebration] = useState(false);
+  const loadAllRequestRef = useRef(0);
+  const realtimeRefreshTimerRef = useRef(null);
+  const realtimePendingTablesRef = useRef(new Set());
 
   const isAdmin = profile?.role === 'admin';
   const myTeam = teams.find(t => t.captain_user_id === session?.user?.id);
@@ -139,6 +142,7 @@ function App() {
 
   async function loadAll() {
     if (!supabase || !roomId) return;
+    const requestId = ++loadAllRequestRef.current;
 
     const [roomResult, teamResult, playerResult, bidResult, historyResult, profileResult, allProfilesResult, allRoomPlayersResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
@@ -150,6 +154,7 @@ function App() {
       supabase.from('profiles').select('id,discord_username,avatar_url,role,created_at').order('created_at'),
       supabase.from('players').select('*')
     ]);
+    if (requestId !== loadAllRequestRef.current) return;
 
     if (roomResult.error) {
       setError('경매 방을 불러오지 못했습니다: ' + roomResult.error.message);
@@ -196,6 +201,7 @@ function App() {
     if (profileResult.data) setProfile(profileResult.data);
 
     const { data: statsData, error: statsError } = await supabase.rpc('get_auction_stats', { p_room_id: roomId });
+    if (requestId !== loadAllRequestRef.current) return;
     if (statsError) {
       setError(current => current || '경매 통계를 불러오지 못했습니다: ' + statsError.message);
     } else if (statsData) {
@@ -345,15 +351,44 @@ function App() {
   }, [session, roomId, room?.status, room?.current_player_id, room?.auction_started_at, room?.last_bid_at, profile?.role]);
 
   useEffect(() => {
-    if (!supabase || !session || !roomId) return;
-    const channel = supabase.channel(`auction-${roomId}`)
-      .on('postgres_changes',{event:'*',schema:'public',table:'rooms',filter:`id=eq.${roomId}`},loadAll)
-      .on('postgres_changes',{event:'*',schema:'public',table:'teams',filter:`room_id=eq.${roomId}`},loadAll)
-      .on('postgres_changes',{event:'*',schema:'public',table:'players',filter:`room_id=eq.${roomId}`},loadAll)
-      .on('postgres_changes',{event:'*',schema:'public',table:'bids',filter:`room_id=eq.${roomId}`},loadAll)
-      .on('postgres_changes',{event:'*',schema:'public',table:'auction_history',filter:`room_id=eq.${roomId}`},loadAll)
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    if (!supabase || !session) return;
+    const tables = [
+      'rooms', 'teams', 'players', 'bids', 'auction_history', 'profiles',
+      'community_announcements', 'event_announcements', 'tournament_results',
+      'tournament_matches', 'spectator_events', 'spectator_predictions',
+      'spectator_point_awards', 'room_access_requests', 'room_backups',
+      'room_audit_logs', 'tournament_applications', 'tournaments',
+      'auction_settings_history'
+    ];
+    const coreTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'profiles']);
+    const channel = supabase.channel('baekya-app-live-data');
+    tables.forEach(table => {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, payload => {
+        realtimePendingTablesRef.current.add(payload.table);
+        if (realtimeRefreshTimerRef.current) window.clearTimeout(realtimeRefreshTimerRef.current);
+        realtimeRefreshTimerRef.current = window.setTimeout(() => {
+          const changedTables = [...realtimePendingTablesRef.current];
+          realtimePendingTablesRef.current.clear();
+          realtimeRefreshTimerRef.current = null;
+          changedTables.forEach(changedTable => {
+            window.dispatchEvent(new CustomEvent('baekya:data-changed', { detail: { table: changedTable } }));
+          });
+          if (changedTables.some(changedTable => coreTables.has(changedTable))) loadAll();
+          if (changedTables.some(changedTable => ['rooms', 'teams', 'players'].includes(changedTable))) {
+            refreshRooms().catch(refreshError => {
+              setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
+            });
+          }
+        }, 120);
+      });
+    });
+    channel.subscribe();
+    return () => {
+      if (realtimeRefreshTimerRef.current) window.clearTimeout(realtimeRefreshTimerRef.current);
+      realtimeRefreshTimerRef.current = null;
+      realtimePendingTablesRef.current.clear();
+      supabase.removeChannel(channel);
+    };
   }, [session, roomId]);
 
   async function login() {
