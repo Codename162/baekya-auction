@@ -1699,3 +1699,19 @@ footer { color: #7188aa; }
     max-height: 320px;
   }
 }
+
+
+/* Compact, organized room creation controls inside auction admin settings */
+.room-management-section{display:grid;gap:14px;padding:18px;border:1px solid rgba(169,154,255,.2);border-radius:18px;background:linear-gradient(145deg,rgba(28,30,58,.58),rgba(10,16,34,.72))}
+.room-management-heading{align-items:center;margin:0}
+.room-management-heading h3{margin:0 0 4px}
+.room-management-heading .tiny{margin:0}
+.room-create-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;padding:15px;border:1px solid rgba(169,154,255,.14);border-radius:14px;background:rgba(5,11,27,.38)}
+.room-create-form .field{min-width:0;margin:0}
+.room-create-form .field:nth-child(1),.room-create-form .field:nth-child(2),.room-create-form .field:nth-child(3),.room-create-form>button{grid-column:1/-1}
+.room-create-form .field small{display:block;margin-top:5px;line-height:1.45}
+.room-create-form>button{justify-self:start;min-width:210px;margin-top:3px}
+.room-management-section>.tiny{margin:0}
+.room-cleanup-section{margin-top:2px;padding:14px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(255,255,255,.025)}
+.room-cleanup-section .panelhead{margin-bottom:8px}
+@media(max-width:620px){.room-management-section{padding:13px;gap:11px}.room-create-form{grid-template-columns:minmax(0,1fr);padding:12px;gap:10px}.room-create-form .field,.room-create-form .field:nth-child(1),.room-create-form .field:nth-child(2),.room-create-form .field:nth-child(3),.room-create-form>button{grid-column:1}.room-create-form>button{width:100%}}
