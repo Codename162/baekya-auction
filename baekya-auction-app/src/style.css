@@ -1849,3 +1849,95 @@ footer { color: #7188aa; }
   .brand .moon.brand-moon{width:42px;height:42px;flex-basis:42px;border-radius:14px}
   .brand .moon.brand-moon svg{width:24px;height:24px}
 }
+
+/* Live auction: compact player identity card, no forced empty profile panel */
+.auction-live .auction-playerhead{
+  display:grid;
+  grid-template-columns:88px minmax(0,1fr);
+  align-items:center;
+  gap:17px;
+  margin:0 0 14px;
+  padding:15px;
+  border:1px solid rgba(177,160,255,.2);
+  border-radius:17px;
+  background:linear-gradient(115deg,rgba(48,39,86,.52),rgba(15,20,42,.74) 58%,rgba(12,18,36,.55));
+  box-shadow:inset 0 1px rgba(255,255,255,.045);
+}
+.auction-live .auction-profile-frame{
+  width:88px;
+  height:88px;
+  flex-basis:88px;
+  padding:3px;
+  border-radius:23px;
+  box-shadow:0 0 0 1px rgba(201,188,255,.28),0 8px 22px rgba(5,3,18,.35);
+}
+.auction-live .auction-player-avatar,
+.auction-live .auction-profile-frame>.avatar{border-radius:20px}
+.auction-live .auction-profile-frame>.avatar{font-size:31px}
+.auction-live .auction-player-identity{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:0}
+.auction-player-eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}
+.auction-live .auction-profile-kicker{margin:0;color:#bcb1ed;font-size:9px;letter-spacing:.14em}
+.auction-game-tag{margin:0;padding:4px 8px;font-size:9px;line-height:1.2}
+.auction-live .auction-player-identity h2{
+  margin:0;
+  color:#f5f2ff;
+  font-size:clamp(22px,2.5vw,29px);
+  line-height:1.16;
+  letter-spacing:-.035em;
+}
+.auction-live .auction-player-subline{
+  margin:5px 0 0;
+  color:#9ea6c6;
+  font-size:11px;
+  line-height:1.45;
+}
+.auction-player-details{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-width:0}
+.auction-detail-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  max-width:100%;
+  padding:5px 9px;
+  border:1px solid rgba(181,168,255,.18);
+  border-radius:8px;
+  color:#e0dcf8;
+  background:rgba(132,113,220,.1);
+  font-size:10px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.auction-detail-chip b{color:#aaa0d9;font-size:9px;font-weight:700}
+.auction-detail-favorites{border-color:rgba(132,179,255,.2);background:rgba(90,132,202,.09)}
+.auction-player-notes{
+  max-width:100%;
+  margin:9px 0 0;
+  padding:0 0 0 9px;
+  border-left:2px solid rgba(170,154,255,.4);
+  color:#aeb6d0;
+  font-size:10px;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.auction-live .price{margin-top:9px}
+@media(max-width:600px){
+  .auction-live .auction-playerhead{
+    grid-template-columns:64px minmax(0,1fr);
+    gap:12px;
+    padding:11px;
+    margin-bottom:11px;
+    border-radius:14px;
+  }
+  .auction-live .auction-profile-frame{width:64px;height:64px;flex-basis:64px;border-radius:17px}
+  .auction-live .auction-player-avatar,
+  .auction-live .auction-profile-frame>.avatar{border-radius:14px}
+  .auction-live .auction-profile-frame>.avatar{font-size:24px}
+  .auction-live .auction-player-identity h2{font-size:21px}
+  .auction-live .auction-player-subline{font-size:10px}
+  .auction-player-details{gap:5px;margin-top:8px}
+  .auction-detail-chip{padding:4px 7px;font-size:9px}
+  .auction-player-notes{font-size:9px;margin-top:7px}
+}
