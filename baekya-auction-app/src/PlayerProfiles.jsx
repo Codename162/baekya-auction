@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Trophy, Gavel, Users, Medal, Save, Swords } from 'lucide-react';
 import './PlayerProfiles.css';
+import MyAccountProfile from './MyAccountProfile.jsx';
 
 const GAME_OPTIONS = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
 const blankGame = game => ({ game, position: '', tier: '', favorites: '', notes: '' });
@@ -145,6 +146,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   }
 
   return <section className="player-profiles">
+    <MyAccountProfile supabase={supabase} session={session} />
     <div className="panel player-profiles-intro">
       <div><p className="eyebrow">BAEKYA PLAYER HUB</p><h3>선수 프로필</h3><p className="muted">주 포지션, 티어, 선호 챔피언과 현재 방의 경매·대회 기록을 확인합니다.</p></div>
       <span className="pill">{cards.length}명</span>
