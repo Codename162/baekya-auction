@@ -1447,3 +1447,90 @@ footer { color: #7188aa; }
   .feature-tab>svg{width:22px;height:22px;padding:8px;border-radius:10px}
   .feature-tab span{font-size:11px}
 }
+
+
+/* Dashboard space utilization: balanced two-column information layout */
+.public-dashboard,
+.admin-dashboard {
+  align-items: start;
+}
+.public-dashboard {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+}
+.public-dashboard > .dashboard-welcome,
+.public-dashboard > .dashboard-metrics,
+.public-dashboard > .dashboard-grid {
+  grid-column: 1 / -1;
+}
+.public-dashboard > .dashboard-recent:not(.squad-power-panel) {
+  grid-column: 1;
+  min-width: 0;
+}
+.public-dashboard > .squad-power-panel {
+  grid-column: 2;
+  min-width: 0;
+  height: 100%;
+}
+.public-dashboard .squad-power-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.public-dashboard .squad-power-card {
+  min-width: 0;
+}
+.admin-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr);
+  gap: 16px;
+}
+.admin-dashboard > .dashboard-welcome,
+.admin-dashboard > .dashboard-metrics,
+.admin-dashboard > .dashboard-recent:last-child {
+  grid-column: 1 / -1;
+}
+.admin-dashboard > .dashboard-recent:not(:last-child) {
+  grid-column: 1;
+  min-width: 0;
+}
+.admin-dashboard > .dashboard-grid {
+  grid-column: 2;
+  grid-row: 3;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin-dashboard > .dashboard-grid .dashboard-action {
+  min-height: 88px;
+}
+@media (max-width: 900px) {
+  .public-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .public-dashboard > .dashboard-welcome,
+  .public-dashboard > .dashboard-metrics,
+  .public-dashboard > .dashboard-grid,
+  .public-dashboard > .dashboard-recent:not(.squad-power-panel),
+  .public-dashboard > .squad-power-panel {
+    grid-column: 1;
+  }
+  .public-dashboard .squad-power-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  }
+  .admin-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-dashboard > .dashboard-welcome,
+  .admin-dashboard > .dashboard-metrics,
+  .admin-dashboard > .dashboard-recent:not(:last-child),
+  .admin-dashboard > .dashboard-grid,
+  .admin-dashboard > .dashboard-recent:last-child {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .admin-dashboard > .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .admin-dashboard > .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
