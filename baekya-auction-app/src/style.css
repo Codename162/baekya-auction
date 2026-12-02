@@ -1808,3 +1808,44 @@ footer { color: #7188aa; }
   .auction-live .auction-player-bio{padding:10px 11px;margin-top:10px}
   .auction-live .auction-player-bio-meta,.auction-live .auction-player-bio-notes{font-size:11px}
 }
+
+/* BAEKYA brand mark — moonlit silver emblem */
+.brand .moon.brand-moon{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  width:48px;
+  height:48px;
+  flex:0 0 48px;
+  border:1px solid rgba(220,211,255,.42);
+  border-radius:16px;
+  color:#f4f0ff;
+  background:
+    radial-gradient(circle at 72% 22%,rgba(216,207,255,.25),transparent 34%),
+    linear-gradient(145deg,#4b3d83 0%,#211d43 58%,#11152d 100%);
+  box-shadow:0 0 0 3px rgba(154,132,255,.08),0 8px 24px rgba(83,65,160,.32),inset 0 1px rgba(255,255,255,.18);
+}
+.brand .moon.brand-moon::before{
+  content:"";
+  position:absolute;
+  inset:5px;
+  z-index:-1;
+  border:1px solid rgba(215,207,255,.14);
+  border-radius:12px;
+}
+.brand .moon.brand-moon::after{
+  content:"✦";
+  position:absolute;
+  top:5px;
+  right:7px;
+  color:#dcd4ff;
+  font-size:9px;
+  text-shadow:0 0 9px rgba(220,212,255,.8);
+}
+.brand .moon.brand-moon svg{
+  filter:drop-shadow(0 0 7px rgba(221,213,255,.55));
+}
+@media(max-width:600px){
+  .brand .moon.brand-moon{width:42px;height:42px;flex-basis:42px;border-radius:14px}
+  .brand .moon.brand-moon svg{width:24px;height:24px}
+}
