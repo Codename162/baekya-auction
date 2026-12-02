@@ -136,7 +136,8 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
       </div>;
     })}
     {!games.length && <div className="empty">아직 등록된 게임이 없습니다. 게임 추가를 눌러 시작하세요.</div>}
-    <button className="btn primary full" type="button" disabled={busy} onClick={onSave}><Save size={14}/>{busy ? '저장 중…' : saveLabel}</button>\n    {saveNotice && <div className="profile-save-success" role="status"><span>✓</span><div><strong>저장 완료</strong><small>{saveNotice}</small></div></div>}
+    <button className="btn primary full" type="button" disabled={busy} onClick={onSave}><Save size={14}/>{busy ? '저장 중…' : saveLabel}</button>
+    {saveNotice && <div className="profile-save-success" role="status"><span>✓</span><div><strong>저장 완료</strong><small>{saveNotice}</small></div></div>}
   </div>;
 }
 
