@@ -63,3 +63,11 @@
 .profile-editor-divider{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-top:13px;border-top:1px solid #ffffff18}
 .profile-editor-divider strong{font-size:13px;color:#e5dcff}.profile-editor-divider span{font-size:10px;color:var(--muted);text-align:right}
 @media(max-width:560px){.saved-profile-grid{grid-template-columns:1fr}.saved-profile-section{padding:11px}.profile-editor-divider{align-items:flex-start;flex-direction:column}.profile-editor-divider span{text-align:left}}
+
+.profile-added-games{display:grid;gap:7px;margin:2px 0 4px}
+.profile-added-game{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #a78bfa35;border-radius:10px;background:#0d1428}
+.profile-added-game>div:first-child{display:grid;gap:4px;min-width:0}
+.profile-added-game strong{font-size:12px;color:#e5dcff}
+.profile-added-game span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.profile-added-game-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.profile-added-game-actions .btn{padding:6px 8px;font-size:10px}
