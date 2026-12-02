@@ -535,35 +535,21 @@ function App() {
 }
 
 function PublicDashboard({ room, rooms, teams, players, history, onNavigate }) {
-  const activeRoomPlayers = players.filter(p => p.status !== 'withdrawn');
-  const isRoomCaptain = p => !!p.discord_user_id && teams.some(t => t.captain_user_id === p.discord_user_id);
-  const auctionPlayers = players.filter(p => !p.is_captain && !isRoomCaptain(p));
-  const sold = auctionPlayers.filter(p => p.status === 'sold').length;
-  const waiting = auctionPlayers.filter(p => p.status === 'available').length;
   return <section className="admin-dashboard public-dashboard">
     <div className="dashboard-welcome panel">
-      <div><p className="eyebrow">BAEKYA COMMUNITY · PLAYER HUB</p><h3>일반 이용 기능</h3><p className="muted">선수 프로필, 대회 전적, 경매와 관전 이벤트를 이용할 수 있습니다.</p></div>
-      <span className={'status ' + (room?.status === 'running' ? 'live' : '')}>{room?.status === 'running' ? '● 진행 중' : room?.status === 'paused' ? '● 일시정지' : room?.status === 'finished' ? '● 종료' : '● 준비 중'}</span>
-    </div>
-    <div className="dashboard-metrics">
-      <div className="stat"><div className="stat-icon"><ContactRound/></div><small>현재 방 참가자</small><strong>{activeRoomPlayers.length}명</strong><span>팀장 포함 · 제외 인원 미포함</span></div>
-      <div className="stat"><div className="stat-icon"><Zap/></div><small>경매 대기</small><strong>{waiting}명</strong><span>영입 대기 선수</span></div>
-      <div className="stat"><div className="stat-icon"><BadgeCheck/></div><small>낙찰 완료</small><strong>{sold}명</strong><span>현재 방 기준</span></div>
-      <div className="stat"><div className="stat-icon"><Crown/></div><small>구성된 팀</small><strong>{teams.length}팀</strong><span>현재 방 기준</span></div>
+      <div><p className="eyebrow">BAEKYA COMMUNITY · PLAYER HUB</p><h3>통합 홈</h3><p className="muted">이용할 기능을 선택하거나 참여할 방을 확인하세요. 경매 현황은 해당 경매방에 입장하면 볼 수 있습니다.</p></div>
+      <span className={'status ' + (room?.status === 'running' ? 'live' : '')}>{room?.status === 'running' ? '● 진행 중인 방 선택됨' : room?.status === 'paused' ? '● 일시정지된 방 선택됨' : room?.status === 'finished' ? '● 종료된 방 선택됨' : '● 방 미선택'}</span>
     </div>
     <div className="dashboard-grid">
-      <button type="button" className="dashboard-action panel" onClick={() => onNavigate('auction')}><Zap/><strong>선수 경매</strong><span>실시간 입찰과 팀별 낙찰 현황</span></button>
+      <button type="button" className="dashboard-action panel" onClick={() => onNavigate('auction')}><Zap/><strong>경매방 입장</strong><span>경매방을 선택하고 입찰 및 낙찰 현황 확인</span></button>
       <button type="button" className="dashboard-action panel" onClick={() => onNavigate('balance')}><ContactRound/><strong>점수 팀배정</strong><span>선수 점수 확인 및 균형 팀 구성</span></button>
       <button type="button" className="dashboard-action panel" onClick={() => onNavigate('events')}><Gem/><strong>관전 이벤트</strong><span>승리 팀과 MVP를 예측하고 참여</span></button>
+      <button type="button" className="dashboard-action panel" onClick={() => onNavigate('profiles')}><UsersRound/><strong>선수 프로필</strong><span>게임별 선수 정보와 전적 확인</span></button>
+      <button type="button" className="dashboard-action panel" onClick={() => onNavigate('tournament')}><Trophy/><strong>대회 전적</strong><span>경기 결과와 MVP 기록 확인</span></button>
     </div>
     <div className="panel dashboard-recent">
-      <div className="panelhead"><h3>최근 낙찰 기록</h3><button type="button" className="btn ghost" onClick={() => onNavigate('auction')}>경매 현황 보기</button></div>
-      {history.length ? <div className="playerlist">{history.slice(0,4).map(h=><div className="playerrow" key={h.id}><div className="grow"><strong>{h.player_name} → {h.team_name}</strong><small>{new Date(h.created_at).toLocaleString('ko-KR')}</small></div><strong className="winning">{h.price}P</strong></div>)}</div> : <div className="empty">아직 낙찰 기록이 없습니다.</div>}
-    </div>
-    <div className="panel dashboard-recent squad-power-panel">
-      <div className="panelhead"><div><p className="eyebrow">SQUAD ANALYTICS</p><h3>팀 전력 비교</h3><p className="tiny">선수 구성과 실제 사용 포인트를 기준으로 팀 현황을 비교합니다.</p></div><span className="pill">{teams.length}개 팀</span></div>
-      {teams.length ? <div className="squad-power-grid">{teams.map((team,i)=>{const roster=players.filter(p=>p.team_id===team.id||p.captain_team_id===team.id);const activeRoster=roster.filter(p=>!p.is_captain);const spent=Number(team.spent||0);const budget=Number(team.budget||0)+spent;const maxRoster=Math.max(1,...teams.map(t=>players.filter(p=>p.team_id===t.id||p.captain_team_id===t.id).filter(p=>!p.is_captain).length));const rosterScore=activeRoster.length/maxRoster*60;const spendScore=budget>0?Math.min(40,spent/budget*40):0;const index=Math.round(rosterScore+spendScore);return <article className="squad-power-card" key={team.id} style={{'--team':['#a69aff','#70a9ff','#e5a1ff'][i%3]}}><div className="squad-power-top"><span className="squad-power-icon"><Shield size={17}/></span><span className="pill">{roster.length}명</span></div><h4>{team.name}</h4><p className="captain">팀장: {team.captain_name||'미지정'}</p><div className="squad-power-score"><strong>{index}</strong><span>구성 지수 <small>/ 100</small></span></div><div className="squad-power-track"><span style={{width:index+'%'}}/></div><div className="squad-power-details"><span>선수 <strong>{activeRoster.length}명</strong></span><span>사용 포인트 <strong>{spent}P</strong></span><span>잔여 예산 <strong>{Number(team.budget||0)}P</strong></span></div><div className="chips">{roster.map(p=><span key={p.id}>{p.name}{p.is_captain?' · 팀장':p.sold_price!=null?' · '+p.sold_price+'P':''}</span>)}</div></article>})}</div> : <div className="empty">아직 팀이 구성되지 않았습니다.</div>}
-      <p className="tiny squad-power-note">구성 지수는 팀 간 비교를 돕는 참고 지표이며, 게임 실력이나 승률을 예측하는 공식 점수는 아닙니다.</p>
+      <div className="panelhead"><div><h3>참여할 방 선택</h3><p className="tiny">경매 진행 정보는 방에 입장한 뒤 확인할 수 있습니다.</p></div><span className="pill">{rooms.length}개 방</span></div>
+      {rooms.length ? <div className="admin-room-overview-list">{rooms.map(item => <article className="admin-room-overview-row" key={item.id}><div className="admin-room-overview-icon">{item.room_type === 'balance' ? <ContactRound/> : <Zap/>}</div><div className="grow"><strong>{item.name}</strong><small>{item.room_type === 'balance' ? '점수 팀배정' : '선수 경매'} · {item.game || '게임 미지정'}</small></div><span className={'room-selection-status ' + (item.status === 'running' ? 'running' : '')}>{item.status === 'setup' ? '준비' : item.status === 'running' ? '진행 중' : item.status === 'paused' ? '일시정지' : '종료'}</span><button type="button" className="btn ghost" onClick={() => onNavigate(item.room_type === 'balance' ? 'balance' : 'auction', item.id)}>입장</button></article>)}</div> : <div className="empty">아직 생성된 방이 없습니다.</div>}
     </div>
   </section>;
 }
