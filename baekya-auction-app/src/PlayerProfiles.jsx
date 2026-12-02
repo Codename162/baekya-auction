@@ -183,7 +183,6 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
 export default function PlayerProfiles({ supabase, roomId, room, players = [], teams = [], history = [], isAdmin = false, session = null, onRefresh }) {
   const [tournamentResults, setTournamentResults] = useState([]);
   const [search, setSearch] = useState('');
-  const [gradeFilter, setGradeFilter] = useState('all');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -240,7 +239,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     const appearances = tournamentResults.filter(r => r.team_a === team?.name || r.team_b === team?.name).length;
     const global = globalProfiles[player.discord_user_id];
     return { ...player, game_profiles: global?.game_profiles?.length ? global.game_profiles : player.game_profiles, teamName: team?.name || (player.status === 'available' ? '미배정' : '팀 미확인'), auctionRecords, soldRecord, mvpCount, wins, appearances };
-  }).filter(p => (gradeFilter === 'all' || p.grade === gradeFilter) && p.name.toLowerCase().includes(search.trim().toLowerCase())), [players, history, teams, tournamentResults, gradeFilter, search, globalProfiles]);
+  }).filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase())), [players, history, teams, tournamentResults, search, globalProfiles]);
 
   async function saveMyProfile() {
     if (!myUserId) { setError('디스코드 로그인이 필요합니다.'); return; }
@@ -302,14 +301,13 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     </div>
     <div className="profile-tools panel">
       <label className="profile-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="선수 닉네임 검색" aria-label="선수 닉네임 검색"/></label>
-      <div className="profile-grade-filters">{['all','S','A','B','C','D'].map(g=><button key={g} type="button" className={gradeFilter===g?'profile-filter active':'profile-filter'} onClick={()=>setGradeFilter(g)}>{g==='all'?'전체':g+'급'}</button>)}</div>
     </div>
     {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
     {loading && <p className="muted">대회 기록을 불러오는 중…</p>}
     {cards.length ? <div className="profile-grid">{cards.map(player => {
       const games = profileGames({ game_profiles: player.game_profiles }).length ? profileGames({ game_profiles: player.game_profiles }) : legacyGames(player);
       return <article className="profile-card" key={player.id}>
-        <div className="profile-card-top"><span className={'grade '+player.grade}>{player.grade}</span><span className="pill">{player.status==='sold'?'낙찰 완료':player.status==='auctioning'?'경매 중':player.status==='passed'?'유찰':'대기 중'}</span></div>
+        <div className="profile-card-top"><span className="pill">{player.status==='sold'?'낙찰 완료':player.status==='auctioning'?'경매 중':player.status==='passed'?'유찰':'대기 중'}</span></div>
         <div className="profile-identity">{globalProfiles[player.discord_user_id]?.avatar_url ? <img className="profile-discord-avatar" src={globalProfiles[player.discord_user_id].avatar_url} alt={player.name+' 디스코드 프로필 사진'} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display='none';}}/> : <span className="profile-discord-avatar profile-discord-avatar-fallback">{(player.name||'?').slice(0,1).toUpperCase()}</span>}<div className="profile-identity-text"><h3>{player.name}</h3><p className="profile-team"><Users size={14}/>{player.teamName}</p></div></div>
         <div className="profile-game-list">
           {games.map((g,index) => <div className="profile-game-item" key={(g.game||'game')+index}>
