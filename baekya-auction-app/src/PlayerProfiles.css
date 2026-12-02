@@ -42,3 +42,8 @@
   .profile-select-grid .field{font-size:10px}
   .profile-game-editor .field select,.profile-game-editor .field input{font-size:16px}
 }
+
+.profile-save-success{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid #34d39955;border-radius:10px;background:linear-gradient(110deg,#064e3b55,#065f4630);color:#d1fae5;animation:profileSavedIn .22s ease-out}
+.profile-save-success>span{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:50%;background:#10b981;color:#052e24;font-weight:900;font-size:16px}
+.profile-save-success div{display:grid;gap:2px}.profile-save-success strong{font-size:12px}.profile-save-success small{font-size:11px;color:#a7f3d0;line-height:1.4}
+@keyframes profileSavedIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
