@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Bell, BellRing, CalendarClock, ChevronRight, Clock3, Megaphone, Radio, RefreshCw, ShieldCheck, Trophy } from 'lucide-react';
+import { Activity, Bell, BellRing, CalendarClock, ChevronRight, Clock3, Megaphone, Radio, RefreshCw, ShieldCheck } from 'lucide-react';
 
 const fmt = (value) => value ? new Date(value).toLocaleString('ko-KR', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '일정 미정';
 
