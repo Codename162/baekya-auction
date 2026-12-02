@@ -1941,3 +1941,91 @@ footer { color: #7188aa; }
   .auction-detail-chip{padding:4px 7px;font-size:9px}
   .auction-player-notes{font-size:9px;margin-top:7px}
 }
+
+
+/* Final mobile-first fit: iPhone safe areas, narrow screens and touch controls */
+:root { color-scheme: dark; }
+html { min-height: 100%; scroll-padding-top: 14px; }
+body { min-height: 100vh; min-height: 100dvh; }
+#root, .app { min-height: 100vh; min-height: 100dvh; }
+button, .btn, select, input { touch-action: manipulation; }
+button, .btn { -webkit-tap-highlight-color: transparent; }
+.panel, .stat, .auction, .team, .admin-setting-card, .room-management-section,
+.spectator-event, .balance-score-list, .balance-team-list { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  header {
+    padding-top: max(11px, env(safe-area-inset-top));
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .main {
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  .head-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .head-actions > .pill,
+  .head-actions > .room-picker { grid-column: 1 / -1; }
+  .head-actions > .btn { width: 100%; min-width: 0; min-height: 42px; white-space: normal; }
+  .room-picker { gap: 6px; }
+  .room-picker select { min-height: 42px; }
+  .hero { min-width: 0; }
+  .hero > * { min-width: 0; }
+  .status { white-space: normal; max-width: 100%; }
+  .stats, .auction-insights, .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .columns, .balance-content, .member-management, .admin-settings-grid,
+  .room-management, .room-management-section, .admin-setting-card { min-width: 0; }
+  .panelhead { min-width: 0; }
+  .panelhead > * { min-width: 0; }
+  .buttonrow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .buttonrow .btn { min-width: 0; min-height: 42px; white-space: normal; }
+  .adminform .btn, .admin-setting-form > .btn { min-height: 44px; }
+  .field { min-width: 0; }
+  .field input, .field select, .field textarea,
+  .room-picker select, .score-input input { max-width: 100%; }
+  .price { align-items: flex-start; flex-wrap: wrap; }
+  .price > * { min-width: 0; }
+  .highest { max-width: 48%; overflow-wrap: anywhere; }
+  .teamtop, .subrow { min-width: 0; }
+  .teamtop strong { min-width: 0; overflow-wrap: anywhere; }
+  .money { flex: 0 0 auto; }
+  .spectator-event-top, .spectator-footer { min-width: 0; }
+  .spectator-admin-actions .btn { min-height: 42px; }
+  .balance-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .balance-rules > div { min-width: 0; overflow-wrap: anywhere; }
+  .balance-player { min-width: 0; }
+  .score-input { min-width: 0; }
+  .admin-room-progress-panel .admin-room-overview-list,
+  .admin-setting-card .nickname-list,
+  .admin-setting-card .playerlist { -webkit-overflow-scrolling: touch; }
+  .auction-live .auction-playerhead { grid-template-columns: 58px minmax(0, 1fr); }
+  .auction-live .auction-profile-frame { width: 58px; height: 58px; flex-basis: 58px; }
+  .auction-live .auction-player-identity h2 { font-size: clamp(18px, 5vw, 21px); }
+  .auction-detail-chip { max-width: 100%; }
+  .admin-dashboard > .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  footer { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 380px) {
+  .main { padding-left: 8px; padding-right: 8px; }
+  header { padding-left: 9px; padding-right: 9px; }
+  .brand h1 { font-size: 14px; }
+  .head-actions { gap: 6px; }
+  .head-actions > .btn { padding: 8px 6px; font-size: 11px; }
+  .feature-tab { min-height: 70px; }
+  .feature-tab span { font-size: 10px; }
+  .stats, .auction-insights { gap: 6px; }
+  .stat { padding: 9px; }
+  .stat strong { font-size: 17px; }
+  .panel, .auction { padding: 10px; }
+  .buttonrow { grid-template-columns: minmax(0, 1fr); }
+  .auction-live .auction-playerhead { grid-template-columns: 50px minmax(0, 1fr); gap: 9px; padding: 9px; }
+  .auction-live .auction-profile-frame { width: 50px; height: 50px; flex-basis: 50px; }
+  .auction-live .auction-player-identity h2 { font-size: 18px; }
+  .admin-dashboard > .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .balance-rules { grid-template-columns: minmax(0, 1fr); }
+}
+@media (hover: none) and (pointer: coarse) {
+  .btn, button, .feature-tab, .room-picker select { min-height: 42px; }
+  .btn:hover, .dashboard-action:hover, .admin-room-overview-row:hover { transform: none; filter: none; }
+}
