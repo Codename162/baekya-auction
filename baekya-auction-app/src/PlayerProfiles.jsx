@@ -48,7 +48,7 @@ const FAVORITE_LABEL = {
   '이터널 리턴': '주 실험체',
   '기타': '선호 캐릭터·무기'
 };
-const blankGame = game => ({ game, rank: '', division: '', tier: '', position: '', favorites: '', notes: '' });
+const blankGame = game => ({ game, rank: '', tier: '', position: '', favorites: '', notes: '' });
 const normalizeGame = item => ({
   ...blankGame(item.game || '기타'),
   ...item,
@@ -130,7 +130,6 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
 
   const g = draft;
   const rules = GAME_RULES[g.game] || GAME_RULES['기타'];
-  const supportsDivision = rules.divisionUntil.includes(g.rank || g.tier);
   const rankValue = g.rank || g.tier || '';
 
   return <div className="global-profile-editor">
@@ -147,7 +146,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
     {formOpen && <div className="profile-game-editor">
       <div className="profile-game-editor-top"><strong>{editingIndex === null ? '게임 정보 입력' : '게임 정보 수정'}</strong><button className="btn ghost" type="button" onClick={() => { setFormOpen(false); setEditingIndex(null); }}>닫기</button></div>
       <label className="field">게임
-        <select value={g.game} onChange={e => updateDraft({ game: e.target.value, rank: '', tier: '', division: '', position: '' })}>
+        <select value={g.game} onChange={e => updateDraft({ game: e.target.value, rank: '', tier: '', position: '' })}>
           {GAME_OPTIONS.map(game => <option key={game} value={game} disabled={games.some((item, i) => i !== editingIndex && item.game === game)}>{game}</option>)}
         </select>
       </label>
@@ -155,21 +154,13 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
         <label className="field">티어 / 랭크<input value={g.rank || g.tier || ''} maxLength={40} onChange={e => updateDraft({ rank: e.target.value, tier: e.target.value, division: '' })} placeholder="직접 입력"/></label>
         <label className="field">포지션 / 역할<input value={g.position || ''} maxLength={50} onChange={e => updateDraft({ position: e.target.value })} placeholder="직접 입력"/></label>
       </> : <>
-        <div className="profile-select-grid">
-          <label className="field">티어
-            <select value={rankValue} onChange={e => updateDraft({ rank: e.target.value, tier: e.target.value, division: '' })}>
-              <option value="">티어 선택</option>
-              {rules.ranks.map(rank => <option key={rank} value={rank}>{rank}</option>)}
-              {rankValue && !rules.ranks.includes(rankValue) && <option value={rankValue}>{rankValue}</option>}
-            </select>
-          </label>
-          <label className="field">세부 단계
-            <select value={supportsDivision ? (g.division || '') : ''} disabled={!supportsDivision} onChange={e => updateDraft({ division: e.target.value })}>
-              <option value="">{supportsDivision ? '단계 선택' : '단계 없음'}</option>
-              {rules.divisions.map(level => <option key={level} value={level}>{level}단계</option>)}
-            </select>
-          </label>
-        </div>
+        <label className="field">티어
+          <select value={rankValue} onChange={e => updateDraft({ rank: e.target.value, tier: e.target.value })}>
+            <option value="">티어 선택</option>
+            {rules.ranks.map(rank => <option key={rank} value={rank}>{rank}</option>)}
+            {rankValue && !rules.ranks.includes(rankValue) && <option value={rankValue}>{rankValue}</option>}
+          </select>
+        </label>
         <label className="field">주 포지션 / 역할
           <select value={g.position || ''} onChange={e => updateDraft({ position: e.target.value })}>
             <option value="">포지션 선택</option>
