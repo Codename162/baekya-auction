@@ -58,8 +58,7 @@ const normalizeGame = item => ({
   favorites: Array.isArray(item.favorites) ? item.favorites.join(', ') : (item.favorites || '')
 });
 const gameTier = g => {
-  const rank = g.rank || g.tier || '';
-  return rank ? rank + (g.division ? ' ' + g.division : '') : '';
+  return g.rank || g.tier || '';
 };
 const profileGames = profile => Array.isArray(profile?.game_profiles) ? profile.game_profiles.map(normalizeGame) : [];
 const legacyGames = player => {
