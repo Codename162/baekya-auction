@@ -33,6 +33,13 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
 
   useEffect(() => {
     loadRequests().catch(err => setError(err.message || '신청 내역을 불러오지 못했습니다.'));
+    const handleRealtime = event => {
+      if (['room_access_requests', 'profiles'].includes(event.detail?.table)) {
+        loadRequests().catch(err => setError(err.message || '신청 내역을 갱신하지 못했습니다.'));
+      }
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => window.removeEventListener('baekya:data-changed', handleRealtime);
   }, [session?.user?.id, isAdmin]);
 
   async function submitRequest() {
