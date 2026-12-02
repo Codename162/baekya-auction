@@ -21,3 +21,24 @@
 
 .profile-identity{display:flex;align-items:center;gap:11px;margin:14px 0 7px;min-width:0}.profile-discord-avatar{width:52px;height:52px;flex:0 0 52px;border-radius:50%;object-fit:cover;border:2px solid #a78bfa88;background:#171e37}.profile-discord-avatar-fallback{display:flex;align-items:center;justify-content:center;color:#ddd6fe;font-weight:700;font-size:20px}.profile-identity-text{min-width:0}.profile-identity-text h3{margin:0 0 5px}.profile-identity-text .profile-team{margin:0}
 @media(max-width:560px){.profile-discord-avatar{width:46px;height:46px;flex-basis:46px}}
+
+
+/* Persistent account-level player profile editor */
+.my-global-profile{border-color:#a78bfa55;background:linear-gradient(145deg,#211b42,#11182c 72%);box-shadow:0 14px 38px #05071340,inset 0 1px #ffffff0a}
+.my-global-profile .panelhead{align-items:flex-start}
+.my-global-profile .panelhead h3{display:flex;align-items:center;gap:8px;margin:4px 0 6px}
+.global-profile-editor{display:grid;gap:10px;margin-top:12px}
+.global-profile-editor>.btn{margin-top:2px}
+.global-profile-editor .profile-game-editor{margin:0;background:linear-gradient(145deg,#0d1428,#12172c);border-color:#a78bfa40}
+.global-profile-editor .profile-game-editor-top .btn{padding:7px 9px;font-size:11px}
+.profile-select-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.profile-select-grid .field{min-width:0}
+.profile-game-editor .field{min-width:0}
+.profile-game-editor .field select:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:560px){
+  .my-global-profile{padding:13px}
+  .my-global-profile .panelhead{align-items:flex-start;flex-direction:column}
+  .profile-select-grid{grid-template-columns:1fr 1fr;gap:7px}
+  .profile-select-grid .field{font-size:10px}
+  .profile-game-editor .field select,.profile-game-editor .field input{font-size:16px}
+}
