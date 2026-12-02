@@ -36,8 +36,9 @@ using (exists (select 1 from public.profiles p where p.id = (select auth.uid()) 
 with check (exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin'));
 
 drop policy if exists "users view own tournament applications" on public.tournament_applications;
-create policy "users view own tournament applications" on public.tournament_applications for select to authenticated
-using (user_id = (select auth.uid()) or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin'));
+drop policy if exists "users view approved or own tournament applications" on public.tournament_applications;
+create policy "users view approved or own tournament applications" on public.tournament_applications for select to authenticated
+using (status = 'approved' or user_id = (select auth.uid()) or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin'));
 drop policy if exists "users apply to tournaments" on public.tournament_applications;
 create policy "users apply to tournaments" on public.tournament_applications for insert to authenticated
 with check (user_id = (select auth.uid()) and status = 'pending' and profile_snapshot = '{}'::jsonb);
