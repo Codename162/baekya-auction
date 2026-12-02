@@ -1372,3 +1372,78 @@ footer { color: #7188aa; }
  .public-dashboard .dashboard-metrics .stat { min-height:112px; padding:12px; }
  .public-dashboard .dashboard-metrics .stat strong { font-size:22px; }
 }
+
+
+/* Refined icon system — keep the existing background untouched */
+.feature-tab{
+  position:relative;
+  min-height:76px;
+  column-gap:12px;
+  padding:12px 14px;
+  border-color:transparent;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.feature-tab>svg{
+  width:38px;
+  height:38px;
+  padding:10px;
+  box-sizing:content-box;
+  border:1px solid #b7a8ff24;
+  border-radius:12px;
+  color:#c5bbff;
+  background:linear-gradient(145deg,#8b78f022,#5547a51c);
+  filter:drop-shadow(0 2px 8px #8b78f018);
+  transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease;
+}
+.feature-tab:hover{
+  transform:translateY(-2px);
+  border-color:#b7a8ff35;
+  background:#ffffff08;
+}
+.feature-tab:hover>svg{
+  color:#eeeaff;
+  border-color:#b7a8ff55;
+  background:linear-gradient(145deg,#9a88ff35,#6654c52b);
+  transform:scale(1.04);
+}
+.feature-tab.active{
+  border-color:#a99aff66;
+  background:linear-gradient(120deg,#30265b88,#211d4366);
+  box-shadow:0 6px 20px #00000020,inset 0 1px 0 #ffffff0a;
+}
+.feature-tab.active>svg{
+  color:#fff;
+  border-color:#c9bcff77;
+  background:linear-gradient(145deg,#8b75f0aa,#5945b899);
+  box-shadow:0 4px 14px #8067f533;
+}
+.feature-tab span{letter-spacing:-.02em}
+.feature-tab small{letter-spacing:-.01em}
+.admin-feature-tabs .feature-tab>svg{color:#c4baff}
+.head-actions>.btn{
+  min-width:38px;
+  min-height:38px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  border:1px solid #b7a8ff24;
+  background:linear-gradient(145deg,#ffffff0a,#ffffff04);
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.head-actions>.btn:hover{
+  border-color:#b7a8ff66;
+  background:#8b78f01a;
+  transform:translateY(-1px);
+}
+.btn svg{flex:none;stroke-width:1.9}
+.panelhead svg,.room-selection-title svg,.spectator-title svg,.balance-heading svg{
+  flex:none;
+  color:#c4baff;
+  stroke-width:1.9;
+}
+@media(max-width:600px){
+  .feature-tab{min-height:82px;padding:9px 4px;gap:7px}
+  .feature-tab>svg{width:22px;height:22px;padding:8px;border-radius:10px}
+  .feature-tab span{font-size:11px}
+}
