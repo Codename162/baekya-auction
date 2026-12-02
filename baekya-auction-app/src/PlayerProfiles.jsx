@@ -281,15 +281,19 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   async function saveOtherProfile(player, games) {
     if (!isAdmin || !player.discord_user_id) return;
     const game_profiles = serializeGames(games);
+    if (new Set(game_profiles.map(g => g.game)).size !== game_profiles.length) {
+      setError('같은 게임은 한 번만 등록할 수 있습니다.');
+      return;
+    }
     setBusyId(player.id); setError(''); setNotice('');
     try {
-      const { error: saveError } = await supabase.from('profiles').update({ game_profiles }).eq('id', player.discord_user_id);
+      const { data: saveResult, error: saveError } = await supabase.rpc('save_member_game_profiles', {
+        p_user_id: player.discord_user_id,
+        p_room_id: roomId,
+        p_game_profiles: game_profiles
+      });
       if (saveError) throw saveError;
-      const lol = game_profiles.find(g => g.game === '리그 오브 레전드');
-      const { error: playerError } = await supabase.from('players').update({
-        game_profiles, main_position: lol?.position || '', tier: lol?.tier || '', favorite_champions: lol?.favorites || []
-      }).eq('room_id', roomId).eq('discord_user_id', player.discord_user_id);
-      if (playerError) throw playerError;
+      if (!saveResult?.success) throw new Error('프로필 저장 결과를 확인하지 못했습니다. 다시 시도해 주세요.');
       setGlobalProfiles(prev => ({ ...prev, [player.discord_user_id]: { ...(prev[player.discord_user_id] || {}), game_profiles } }));
       setNotice(player.name + ' 선수의 프로필을 저장했습니다.');
       if (onRefresh) await onRefresh();
