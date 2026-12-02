@@ -42,12 +42,12 @@ export default function SpectatorEvents({ supabase, roomId, teams, players, sess
 
   useEffect(() => { loadEvents(); }, [loadEvents]);
   useEffect(() => {
-    if (!supabase) return;
-    const channel = supabase.channel('spectator-events-global')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'spectator_events' }, loadEvents)
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [supabase, loadEvents]);
+    const handleRealtime = event => {
+      if (['spectator_events', 'spectator_predictions', 'spectator_point_awards'].includes(event.detail?.table)) loadEvents();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => window.removeEventListener('baekya:data-changed', handleRealtime);
+  }, [loadEvents]);
 
   const callRpc = async (id, fn, args, successText) => {
     setBusyId(id); setError(''); setNotice('');
