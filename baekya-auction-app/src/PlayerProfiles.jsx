@@ -151,6 +151,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const [discordAvatars, setDiscordAvatars] = useState({});
   const [globalProfiles, setGlobalProfiles] = useState({});
   const [myGames, setMyGames] = useState([]);
+  const [savedMyGames, setSavedMyGames] = useState([]);
   const [mySaveNotice, setMySaveNotice] = useState('');
   const [myProfileLoaded, setMyProfileLoaded] = useState(false);
   const myUserId = session?.user?.id || '';
@@ -158,7 +159,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   useEffect(() => {
     let cancelled = false;
     async function loadProfiles() {
-      if (!supabase || !myUserId) { setGlobalProfiles({}); setMyGames([]); setMyProfileLoaded(true); return; }
+      if (!supabase || !myUserId) { setGlobalProfiles({}); setMyGames([]); setSavedMyGames([]); setMyProfileLoaded(true); return; }
       const ids = [...new Set([myUserId, ...players.map(p => p.discord_user_id).filter(Boolean)])];
       const { data, error: profileError } = await supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id', ids);
       if (cancelled) return;
@@ -167,6 +168,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       setGlobalProfiles(map);
       const own = map[myUserId];
       setMyGames(own ? profileGames(own) : []);
+      setSavedMyGames(own ? profileGames(own) : []);
       setMyProfileLoaded(true);
     }
     setMyProfileLoaded(false);
@@ -210,6 +212,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       if (saveError) throw saveError;
       if (!saveResult?.success) throw new Error('프로필 저장 결과를 확인하지 못했습니다. 다시 시도해 주세요.');
       setGlobalProfiles(prev => ({ ...prev, [myUserId]: { ...(prev[myUserId] || {}), id: myUserId, game_profiles } }));
+      setSavedMyGames(game_profiles.map(normalizeGame));
       setMySaveNotice('저장되었습니다. 앞으로 참여하는 방에도 자동으로 적용됩니다.');
       if (onRefresh) await onRefresh();
     } catch (e) { setError(e.message || '프로필 저장에 실패했습니다.'); }
@@ -242,7 +245,20 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     </div>
     <div className="panel my-global-profile">
       <div className="panelhead"><div><p className="eyebrow">MY PLAYER DATA</p><h3><Gamepad2 size={18}/> 내 선수 프로필</h3><p className="tiny">계정에 저장되는 정보입니다. 방을 옮기거나 새 대회에 참가해도 유지됩니다.</p></div><span className="pill">계정 영구 저장</span></div>
-      {myProfileLoaded ? <GameProfileEditor games={myGames} onChange={next => { setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice}/> : <p className="muted">저장된 프로필을 불러오는 중…</p>}
+      {myProfileLoaded ? <>
+        <div className="saved-profile-section">
+          <div className="saved-profile-heading"><div><strong>저장 완료된 프로필</strong><p className="tiny">현재 계정에 저장되어 있는 게임 정보입니다.</p></div><span className="saved-profile-count">{savedMyGames.length}개 게임</span></div>
+          {savedMyGames.length ? <div className="saved-profile-grid">{savedMyGames.map((g,index) => <article className="saved-profile-card" key={(g.game||'game')+index}>
+            <div className="saved-profile-card-top"><strong>{g.game}</strong><span>✓ 저장됨</span></div>
+            {gameTier(g) && <div className="saved-profile-rank">{gameTier(g)}</div>}
+            {g.position && <p><span>포지션</span>{g.position}</p>}
+            {g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'선호 항목'}</span>{Array.isArray(g.favorites) ? g.favorites.join(' · ') : g.favorites}</p>}
+            {g.notes && <p><span>소개</span>{g.notes}</p>}
+          </article>)}</div> : <div className="saved-profile-empty">아직 저장된 게임 프로필이 없습니다. 아래에서 게임 정보를 등록해 주세요.</div>}
+        </div>
+        <div className="profile-editor-divider"><strong>프로필 등록 및 수정</strong><span>수정한 내용은 저장 버튼을 눌러야 반영됩니다.</span></div>
+        <GameProfileEditor games={myGames} onChange={next => { setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice}/>
+      </> : <p className="muted">저장된 프로필을 불러오는 중…</p>}
     </div>
     <div className="profile-tools panel">
       <label className="profile-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="선수 닉네임 검색" aria-label="선수 닉네임 검색"/></label>
