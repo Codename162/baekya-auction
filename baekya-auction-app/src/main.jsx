@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
-import { Orbit, Zap, ContactRound, Gem, Shield, Clock, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LockKeyhole } from 'lucide-react';
+import { Orbit, Zap, ContactRound, Gem, Shield, Clock, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LockKeyhole, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2 } from 'lucide-react';
 import './style.css';
 import SpectatorEvents from './SpectatorEvents.jsx';
 import TeamBalance from './TeamBalance.jsx';
@@ -470,23 +470,23 @@ function App() {
     <main className={`main section-${activeSection} role-${isAdmin ? "admin" : myTeam ? "captain" : "member"}`}><section className={`navigation-area ${activeSection !== 'dashboard' ? 'navigation-area-collapsed' : ''}`}>
       <div className="navigation-heading"><div><span className="navigation-kicker">PLAYER SPACE</span><h3>기능 메뉴</h3></div><p>{isAdmin ? "관리자 권한 · 전체 기능 이용 가능" : myTeam ? "팀장 권한 · 경매 입찰 및 팀 관련 기능 이용 가능" : "일반 멤버 권한 · 조회 및 이벤트 참여 기능 이용 가능"}</p></div>
       <nav className="feature-tabs public-feature-tabs" aria-label="일반 이용 기능">
-        <button type="button" className={activeSection === 'dashboard' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('dashboard') }><Orbit size={17}/><span>통합 홈</span><small>운영 현황</small></button>
-        <button type="button" className={activeSection === 'profiles' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('profiles')}><ContactRound size={17}/><span>선수 프로필</span><small>게임 정보 · 전적 · 낙찰</small></button>
-        <button type="button" className={activeSection === 'tournament' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('tournament') }><Crown size={17}/><span>대회 전적</span><small>경기 결과 · MVP</small></button>
-        <button type="button" className={activeSection === 'auction' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('auction')}><Zap size={17}/><span>경매 진행</span><small>입찰 · 낙찰</small></button>
-        <button type="button" className={activeSection === 'balance' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('balance')}><ContactRound size={17}/><span>점수 팀배정</span><small>총점 균형 맞추기</small></button>
-        <button type="button" className={activeSection === 'events' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('events') }><Gem size={17}/><span>관전 이벤트</span><small>승리 팀 · MVP 예측</small></button>
-        <button type="button" className={activeSection === 'account' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('account')}><ContactRound size={17}/><span>내 프로필</span><small>닉네임 · 프로필 사진</small></button>
-        <button type="button" className={activeSection === 'access' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('access')}><LockKeyhole size={17}/><span>방 참여 신청</span><small>방 선택 · 승인 상태</small></button>
+        <button type="button" className={activeSection === 'dashboard' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('dashboard') }><LayoutDashboard size={19}/><span>통합 홈</span><small>운영 현황</small></button>
+        <button type="button" className={activeSection === 'profiles' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('profiles')}><UsersRound size={19}/><span>선수 프로필</span><small>게임 정보 · 전적 · 낙찰</small></button>
+        <button type="button" className={activeSection === 'tournament' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('tournament') }><Trophy size={19}/><span>대회 전적</span><small>경기 결과 · MVP</small></button>
+        <button type="button" className={activeSection === 'auction' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('auction')}><Gavel size={19}/><span>경매 진행</span><small>입찰 · 낙찰</small></button>
+        <button type="button" className={activeSection === 'balance' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('balance')}><Scale size={19}/><span>점수 팀배정</span><small>총점 균형 맞추기</small></button>
+        <button type="button" className={activeSection === 'events' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('events') }><Telescope size={19}/><span>관전 이벤트</span><small>승리 팀 · MVP 예측</small></button>
+        <button type="button" className={activeSection === 'account' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('account')}><UserRound size={19}/><span>내 프로필</span><small>닉네임 · 프로필 사진</small></button>
+        <button type="button" className={activeSection === 'access' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('access')}><DoorOpen size={19}/><span>방 참여 신청</span><small>방 선택 · 승인 상태</small></button>
 
       </nav>
       {isAdmin && <div className="admin-navigation">
         <div className="navigation-heading admin-navigation-heading"><div><span className="navigation-kicker">ADMIN CONTROL</span><h3>운영 도구</h3></div><p>관리자 계정 전용 · 일반 멤버와 팀장에게는 표시되지 않습니다</p></div>
         <nav className="feature-tabs admin-feature-tabs" aria-label="관리자 전용 기능">
-          <button type="button" className={activeSection === 'members' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('members') }><ContactRound size={17}/><span>멤버 관리</span><small>닉네임 · 계정</small></button>
-          <button type="button" className={activeSection === 'tools' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('tools') }><History size={17}/><span>기록 · 백업</span><small>변경 이력 · 복구</small></button>
-          <button type="button" className={activeSection === 'rooms' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('rooms') }><Plus size={17}/><span>방 관리</span><small>경매방 · 팀배정방</small></button>
-          <button type="button" className={activeSection === 'ops' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('ops') }><Activity size={17}/><span>운영 센터</span><small>진행 현황 · 사전 점검</small></button>
+          <button type="button" className={activeSection === 'members' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('members') }><UsersRound size={19}/><span>멤버 관리</span><small>닉네임 · 계정</small></button>
+          <button type="button" className={activeSection === 'tools' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('tools') }><ClipboardList size={19}/><span>기록 · 백업</span><small>변경 이력 · 복구</small></button>
+          <button type="button" className={activeSection === 'rooms' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('rooms') }><Building2 size={19}/><span>방 관리</span><small>경매방 · 팀배정방</small></button>
+          <button type="button" className={activeSection === 'ops' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('ops') }><Settings2 size={19}/><span>운영 센터</span><small>진행 현황 · 사전 점검</small></button>
         </nav>
       </div>}
     </section>
