@@ -58,3 +58,21 @@ test('treats a running auction without a valid auctioning player as an error', (
   });
   assert.equal(checks.find((item) => item.id === 'auction').level, 'error');
 });
+
+
+test('ignores withdrawn players when checking stale team links and roster limits', () => {
+  const checks = buildOperationsChecks({
+    room: { id: 'r1', status: 'setup', team_size: 1 },
+    rooms: [{ id: 'r1' }],
+    teams: [{ id: 't1', name: '1팀', captain_user_id: 'u1', budget: 20 }],
+    players: [
+      { id: 'p1', name: '참가 제외 선수', status: 'withdrawn', team_id: 'deleted-team', captain_team_id: 'missing-team' },
+      { id: 'p2', name: '정상 선수', status: 'available', team_id: 't1' }
+    ],
+    history: [],
+    profiles: [{ id: 'u1' }]
+  });
+
+  assert.equal(checks.find((item) => item.id === 'team-links').level, 'ok');
+  assert.equal(checks.find((item) => item.id === 'roster').level, 'ok');
+});
