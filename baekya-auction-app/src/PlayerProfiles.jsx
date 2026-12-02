@@ -1,29 +1,144 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Trophy, Gavel, Users, Medal, Save, Swords } from 'lucide-react';
+import { Search, Trophy, Gavel, Users, Medal, Save, Plus, Trash2, Gamepad2 } from 'lucide-react';
 import './PlayerProfiles.css';
 
 const GAME_OPTIONS = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
-const blankGame = game => ({ game, position: '', tier: '', favorites: '', notes: '' });
-const GAME_EXAMPLES = {
-  '리그 오브 레전드': ['미드, 정글, 탑, 원딜, 서포터', '에메랄드 2, 다이아몬드 4, 마스터', '아리, 야스오, 리 신', '주로 미드 라인에서 플레이합니다.'],
-  '발로란트': ['타격대, 척후대, 감시자, 전략가', '실버 2, 다이아몬드, 초월자', '제트, 레이나, 소바', '타격대 역할과 엔트리 진입을 선호합니다.'],
-  '오버워치 2': ['돌격, 공격, 지원', '골드 3, 다이아몬드, 마스터', '디바, 트레이서, 아나', '주 포지션과 자주 플레이하는 영웅을 적어 주세요.'],
-  '에이펙스 레전드': ['교전 담당, 정찰, 지원', '골드, 플래티넘, 다이아몬드, 마스터', '레이스, 호라이즌, 블러드하운드', '주 무기나 교전 스타일을 적어 주세요.'],
-  '배틀그라운드': ['오더, 엔트리, 저격, 서포트', '경쟁전 티어', 'M416, 베릴, AWM', '선호 맵이나 팀 역할을 적어 주세요.'],
-  '이터널 리턴': ['딜러, 탱커, 서포터', '브론즈, 골드, 플래티넘, 데미갓', '실비아, 아비게일, 재키', '주 실험체와 선호 무기군을 적어 주세요.'],
-  '기타': ['주 역할 또는 플레이 스타일', '랭크 / 등급 (없으면 비워 두기)', '좋아하는 캐릭터, 무기, 직업 등', '게임 내 강점이나 소개하고 싶은 내용을 적어 주세요.']
+const GAME_RULES = {
+  '리그 오브 레전드': {
+    ranks: ['아이언','브론즈','실버','골드','플래티넘','에메랄드','다이아몬드','마스터','그랜드마스터','챌린저'],
+    divisions: ['4','3','2','1'],
+    divisionUntil: ['아이언','브론즈','실버','골드','플래티넘','에메랄드','다이아몬드'],
+    positions: ['탑','정글','미드','원딜','서포터']
+  },
+  '발로란트': {
+    ranks: ['아이언','브론즈','실버','골드','플래티넘','다이아몬드','초월자','불멸','레디언트'],
+    divisions: ['1','2','3'],
+    divisionUntil: ['아이언','브론즈','실버','골드','플래티넘','다이아몬드','초월자','불멸'],
+    positions: ['타격대','척후대','감시자','전략가']
+  },
+  '오버워치 2': {
+    ranks: ['브론즈','실버','골드','플래티넘','다이아몬드','마스터','그랜드마스터','챔피언'],
+    divisions: ['5','4','3','2','1'],
+    divisionUntil: ['브론즈','실버','골드','플래티넘','다이아몬드','마스터','그랜드마스터','챔피언'],
+    positions: ['돌격','공격','지원']
+  },
+  '에이펙스 레전드': {
+    ranks: ['브론즈','실버','골드','플래티넘','다이아몬드','마스터','프레데터'],
+    divisions: ['4','3','2','1'],
+    divisionUntil: ['브론즈','실버','골드','플래티넘','다이아몬드'],
+    positions: ['돌격','정찰','지원','컨트롤']
+  },
+  '배틀그라운드': {
+    ranks: ['브론즈','실버','골드','플래티넘','다이아몬드','엘리트','마스터','서바이버'],
+    divisions: ['5','4','3','2','1'],
+    divisionUntil: ['브론즈','실버','골드','플래티넘','다이아몬드','엘리트'],
+    positions: ['오더','엔트리','저격','서포트']
+  },
+  '이터널 리턴': {
+    ranks: ['아이언','브론즈','실버','골드','플래티넘','다이아몬드','미스릴','데미갓','이터니티'],
+    divisions: ['4','3','2','1'],
+    divisionUntil: ['아이언','브론즈','실버','골드','플래티넘','다이아몬드'],
+    positions: ['딜러','탱커','서포터','브루저']
+  },
+  '기타': { ranks: [], divisions: [], divisionUntil: [], positions: [] }
 };
-const gameExample = (game, index) => (GAME_EXAMPLES[game] || GAME_EXAMPLES['기타'])[index];
+const FAVORITE_LABEL = {
+  '발로란트': '선호 요원',
+  '배틀그라운드': '선호 무기',
+  '이터널 리턴': '주 실험체',
+  '기타': '선호 캐릭터·무기'
+};
+const blankGame = game => ({ game, rank: '', division: '', tier: '', position: '', favorites: '', notes: '' });
+const normalizeGame = item => ({
+  ...blankGame(item.game || '기타'),
+  ...item,
+  rank: item.rank || item.tier || '',
+  division: item.division || '',
+  tier: item.tier || '',
+  favorites: Array.isArray(item.favorites) ? item.favorites.join(', ') : (item.favorites || '')
+});
+const gameTier = g => {
+  const rank = g.rank || g.tier || '';
+  return rank ? rank + (g.division ? ' ' + g.division : '') : '';
+};
+const profileGames = profile => Array.isArray(profile?.game_profiles) ? profile.game_profiles.map(normalizeGame) : [];
+const legacyGames = player => {
+  const saved = Array.isArray(player?.game_profiles) ? player.game_profiles : [];
+  if (saved.length) return saved.map(normalizeGame);
+  if (player?.main_position || player?.tier || (player?.favorite_champions || []).length) {
+    return [normalizeGame({ game: '리그 오브 레전드', position: player.main_position, tier: player.tier, favorites: player.favorite_champions || [] })];
+  }
+  return [];
+};
+const serializeGames = games => (games || []).map(g => ({
+  game: String(g.game || '기타').trim(),
+  rank: String(g.rank || g.tier || '').trim(),
+  division: String(g.division || '').trim(),
+  tier: gameTier(g),
+  position: String(g.position || '').trim(),
+  favorites: [...new Set(String(g.favorites || '').split(',').map(s => s.trim()).filter(Boolean))].slice(0, 20),
+  notes: String(g.notes || '').trim().slice(0, 240)
+})).filter(g => g.game);
 
-const emptyEdit = p => {
-  const saved = Array.isArray(p.game_profiles) ? p.game_profiles : [];
-  const games = saved.length ? saved.map(g => ({ ...blankGame(g.game || '기타'), ...g, favorites: Array.isArray(g.favorites) ? g.favorites.join(', ') : (g.favorites || '') })) : (
-    (p.main_position || p.tier || (p.favorite_champions || []).length)
-      ? [{ ...blankGame('리그 오브 레전드'), position: p.main_position || '', tier: p.tier || '', favorites: (p.favorite_champions || []).join(', ') }]
-      : []
-  );
-  return { games };
-};
+function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로필 저장' }) {
+  const update = (index, patch) => onChange(games.map((g, i) => i === index ? { ...g, ...patch } : g));
+  const addGame = () => {
+    const next = GAME_OPTIONS.find(game => !games.some(item => item.game === game)) || '기타';
+    onChange([...games, blankGame(next)]);
+  };
+  return <div className="global-profile-editor">
+    <div className="profile-game-editor-heading">
+      <div><strong>내 게임 프로필</strong><p className="tiny">게임별 티어와 포지션을 선택해 저장하세요.</p></div>
+      <button className="btn ghost" type="button" onClick={addGame} disabled={games.length >= GAME_OPTIONS.length}><Plus size={14}/> 게임 추가</button>
+    </div>
+    {games.map((g, index) => {
+      const rules = GAME_RULES[g.game] || GAME_RULES['기타'];
+      const supportsDivision = rules.divisionUntil.includes(g.rank || g.tier);
+      const rankValue = g.rank || g.tier || '';
+      return <div className="profile-game-editor" key={index}>
+        <div className="profile-game-editor-top"><strong>게임 프로필 {index + 1}</strong><button className="btn danger" type="button" onClick={() => onChange(games.filter((_, i) => i !== index))}><Trash2 size={13}/> 삭제</button></div>
+        <label className="field">게임
+          <select value={g.game} onChange={e => update(index, { game: e.target.value, rank: '', tier: '', division: '', position: '' })}>
+            {GAME_OPTIONS.map(game => <option key={game} value={game} disabled={games.some((item, i) => i !== index && item.game === game)}>{game}</option>)}
+          </select>
+        </label>
+        {g.game === '기타' ? <>
+          <label className="field">티어 / 랭크<input value={g.rank || g.tier || ''} maxLength={40} onChange={e => update(index, { rank: e.target.value, tier: e.target.value, division: '' })} placeholder="직접 입력"/></label>
+          <label className="field">포지션 / 역할<input value={g.position || ''} maxLength={50} onChange={e => update(index, { position: e.target.value })} placeholder="직접 입력"/></label>
+        </> : <>
+          <div className="profile-select-grid">
+            <label className="field">티어
+              <select value={rankValue} onChange={e => update(index, { rank: e.target.value, tier: e.target.value, division: '' })}>
+                <option value="">티어 선택</option>
+                {rules.ranks.map(rank => <option key={rank} value={rank}>{rank}</option>)}
+                {rankValue && !rules.ranks.includes(rankValue) && <option value={rankValue}>{rankValue}</option>}
+              </select>
+            </label>
+            <label className="field">세부 단계
+              <select value={supportsDivision ? (g.division || '') : ''} disabled={!supportsDivision} onChange={e => update(index, { division: e.target.value })}>
+                <option value="">{supportsDivision ? '단계 선택' : '단계 없음'}</option>
+                {rules.divisions.map(level => <option key={level} value={level}>{level}단계</option>)}
+              </select>
+            </label>
+          </div>
+          <label className="field">주 포지션 / 역할
+            <select value={g.position || ''} onChange={e => update(index, { position: e.target.value })}>
+              <option value="">포지션 선택</option>
+              {rules.positions.map(position => <option key={position} value={position}>{position}</option>)}
+              {g.position && !rules.positions.includes(g.position) && <option value={g.position}>{g.position}</option>}
+            </select>
+          </label>
+        </>}
+        <label className="field">{FAVORITE_LABEL[g.game] || '선호 캐릭터'} (쉼표로 구분)
+          <input maxLength="500" value={g.favorites || ''} onChange={e => update(index, { favorites: e.target.value })} placeholder={g.game === '발로란트' ? '예: 제트, 레이나, 소바' : g.game === '배틀그라운드' ? '예: M416, 베릴, AWM' : '예: 선호 캐릭터나 주력 선택지'}/>
+        </label>
+        <label className="field">추가 소개<textarea maxLength="240" rows="2" value={g.notes || ''} onChange={e => update(index, { notes: e.target.value })} placeholder="플레이 스타일이나 팀원에게 알리고 싶은 내용을 적어 주세요."/></label>
+      </div>;
+    })}
+    {!games.length && <div className="empty">아직 등록된 게임이 없습니다. 게임 추가를 눌러 시작하세요.</div>}
+    <button className="btn primary full" type="button" disabled={busy} onClick={onSave}><Save size={14}/>{busy ? '저장 중…' : saveLabel}</button>
+  </div>;
+}
 
 export default function PlayerProfiles({ supabase, roomId, room, players = [], teams = [], history = [], isAdmin = false, session = null, onRefresh }) {
   const [tournamentResults, setTournamentResults] = useState([]);
@@ -33,29 +148,30 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState('');
-  const [edits, setEdits] = useState({});
-  const [editingId, setEditingId] = useState('');
   const [discordAvatars, setDiscordAvatars] = useState({});
+  const [globalProfiles, setGlobalProfiles] = useState({});
+  const [myGames, setMyGames] = useState([]);
+  const [myProfileLoaded, setMyProfileLoaded] = useState(false);
+  const myUserId = session?.user?.id || '';
 
-  // Re-read linked Discord profile avatars periodically so profile changes appear without a manual refresh.
   useEffect(() => {
     let cancelled = false;
-    let timer;
-    async function loadDiscordAvatars() {
-      const userIds = [...new Set(players.map(p => p.discord_user_id).filter(Boolean))];
-      if (!supabase || !userIds.length) { setDiscordAvatars({}); return; }
-      const { data, error: avatarError } = await supabase.from('profiles').select('id,avatar_url').in('id', userIds);
-      if (cancelled || avatarError) return;
-      setDiscordAvatars(Object.fromEntries((data || []).map(profile => [profile.id, profile.avatar_url]).filter(([id, url]) => id && url)));
+    async function loadProfiles() {
+      if (!supabase || !myUserId) { setGlobalProfiles({}); setMyGames([]); setMyProfileLoaded(true); return; }
+      const ids = [...new Set([myUserId, ...players.map(p => p.discord_user_id).filter(Boolean)])];
+      const { data, error: profileError } = await supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id', ids);
+      if (cancelled) return;
+      if (profileError) { setError('저장된 선수 프로필을 불러오지 못했습니다: ' + profileError.message); setMyProfileLoaded(true); return; }
+      const map = Object.fromEntries((data || []).map(row => [row.id, row]));
+      setGlobalProfiles(map);
+      const own = map[myUserId];
+      setMyGames(own ? profileGames(own) : []);
+      setMyProfileLoaded(true);
     }
-    loadDiscordAvatars();
-    timer = setInterval(loadDiscordAvatars, 60000);
-    return () => { cancelled = true; if (timer) clearInterval(timer); };
-  }, [supabase, players]);
-
-  useEffect(() => {
-    setEdits(Object.fromEntries(players.map(p => [p.id, emptyEdit(p)])));
-  }, [players]);
+    setMyProfileLoaded(false);
+    loadProfiles();
+    return () => { cancelled = true; };
+  }, [supabase, myUserId, players]);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,7 +180,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       setLoading(true); setError('');
       const { data, error: queryError } = await supabase.from('tournament_results').select('id,title,event_date,team_a,team_b,winner,mvp,score_a,score_b').eq('room_id', roomId).order('event_date', { ascending: false });
       if (cancelled) return;
-      if (queryError) setError('대회 전적을 불러오지 못했습니다: ' + queryError.message);
+      if (queryError) setError('대회 기록을 불러오지 못했습니다: ' + queryError.message);
       else setTournamentResults(data || []);
       setLoading(false);
     }
@@ -79,32 +195,48 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     const team = teams.find(t => t.id === player.team_id);
     const wins = tournamentResults.filter(r => r.winner && r.winner !== '무승부' && r.winner === team?.name).length;
     const appearances = tournamentResults.filter(r => r.team_a === team?.name || r.team_b === team?.name).length;
-    return { ...player, teamName: team?.name || (player.status === 'available' ? '미배정' : '팀 미확인'), auctionRecords, soldRecord, mvpCount, wins, appearances };
-  }).filter(p => (gradeFilter === 'all' || p.grade === gradeFilter) && p.name.toLowerCase().includes(search.trim().toLowerCase())), [players, history, teams, tournamentResults, gradeFilter, search]);
+    const global = globalProfiles[player.discord_user_id];
+    return { ...player, game_profiles: global?.game_profiles?.length ? global.game_profiles : player.game_profiles, teamName: team?.name || (player.status === 'available' ? '미배정' : '팀 미확인'), auctionRecords, soldRecord, mvpCount, wins, appearances };
+  }).filter(p => (gradeFilter === 'all' || p.grade === gradeFilter) && p.name.toLowerCase().includes(search.trim().toLowerCase())), [players, history, teams, tournamentResults, gradeFilter, search, globalProfiles]);
 
-  async function saveProfile(player) {
-    if (!isAdmin && player.discord_user_id !== session?.user?.id) {
-      setError('본인 계정에 연결된 선수 프로필만 수정할 수 있습니다.');
-      return;
-    }
-    const value = edits[player.id] || emptyEdit(player);
-    const game_profiles = (value.games || []).map(g => ({
-      game: String(g.game || '기타').trim().slice(0, 60),
-      position: String(g.position || '').trim().slice(0, 80),
-      tier: String(g.tier || '').trim().slice(0, 80),
-      favorites: [...new Set(String(g.favorites || '').split(',').map(s => s.trim()).filter(Boolean))].slice(0, 20),
-      notes: String(g.notes || '').trim().slice(0, 240)
-    })).filter(g => g.game);
-    const lol = game_profiles.find(g => g.game === '리그 오브 레전드');
-    const main_position = lol?.position || '';
-    const tier = lol?.tier || '';
-    const favorite_champions = lol?.favorites || [];
+  async function saveMyProfile() {
+    if (!myUserId) { setError('디스코드 로그인이 필요합니다.'); return; }
+    const game_profiles = serializeGames(myGames);
+    if (new Set(game_profiles.map(g => g.game)).size !== game_profiles.length) { setError('같은 게임은 한 번만 등록할 수 있습니다.'); return; }
+    setBusyId('me'); setError(''); setNotice('');
+    try {
+      const { error: saveError } = await supabase.rpc('save_my_game_profiles', { p_game_profiles: game_profiles });
+      if (saveError) throw saveError;
+      const lol = game_profiles.find(g => g.game === '리그 오브 레전드');
+      const favorite_champions = lol?.favorites || [];
+      const { error: playerError } = await supabase.from('players').update({
+        game_profiles,
+        main_position: lol?.position || '',
+        tier: lol?.tier || '',
+        favorite_champions
+      }).eq('room_id', roomId).eq('discord_user_id', myUserId);
+      if (playerError && !/0 rows|JSON object requested/i.test(playerError.message || '')) throw playerError;
+      setGlobalProfiles(prev => ({ ...prev, [myUserId]: { ...(prev[myUserId] || {}), id: myUserId, game_profiles } }));
+      setNotice('내 선수 프로필을 저장했습니다. 앞으로 참여하는 방에도 이 정보가 자동으로 적용됩니다.');
+      if (onRefresh) await onRefresh();
+    } catch (e) { setError(e.message || '프로필 저장에 실패했습니다.'); }
+    finally { setBusyId(''); }
+  }
+
+  async function saveOtherProfile(player, games) {
+    if (!isAdmin || !player.discord_user_id) return;
+    const game_profiles = serializeGames(games);
     setBusyId(player.id); setError(''); setNotice('');
     try {
-      const { error: updateError } = await supabase.from('players').update({ game_profiles, main_position, tier, favorite_champions }).eq('id', player.id).eq('room_id', roomId);
-      if (updateError) throw updateError;
-      setNotice(player.name + ' 선수의 게임별 프로필을 저장했습니다.');
-      setEditingId('');
+      const { error: saveError } = await supabase.from('profiles').update({ game_profiles }).eq('id', player.discord_user_id);
+      if (saveError) throw saveError;
+      const lol = game_profiles.find(g => g.game === '리그 오브 레전드');
+      const { error: playerError } = await supabase.from('players').update({
+        game_profiles, main_position: lol?.position || '', tier: lol?.tier || '', favorite_champions: lol?.favorites || []
+      }).eq('room_id', roomId).eq('discord_user_id', player.discord_user_id);
+      if (playerError) throw playerError;
+      setGlobalProfiles(prev => ({ ...prev, [player.discord_user_id]: { ...(prev[player.discord_user_id] || {}), game_profiles } }));
+      setNotice(player.name + ' 선수의 프로필을 저장했습니다.');
       if (onRefresh) await onRefresh();
     } catch (e) { setError(e.message || '프로필 저장에 실패했습니다.'); }
     finally { setBusyId(''); }
@@ -112,8 +244,12 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
 
   return <section className="player-profiles">
     <div className="panel player-profiles-intro">
-      <div><p className="eyebrow">BAEKYA PLAYER HUB</p><h3>선수 프로필</h3><p className="muted">주 포지션, 티어, 선호 챔피언과 현재 방의 경매·대회 기록을 확인합니다.</p></div>
+      <div><p className="eyebrow">BAEKYA PLAYER HUB</p><h3>선수 프로필</h3><p className="muted">게임별 티어와 포지션을 저장하면 새로운 대회·경매 방에도 자동으로 이어집니다.</p></div>
       <span className="pill">{cards.length}명</span>
+    </div>
+    <div className="panel my-global-profile">
+      <div className="panelhead"><div><p className="eyebrow">MY PLAYER DATA</p><h3><Gamepad2 size={18}/> 내 선수 프로필</h3><p className="tiny">계정에 저장되는 정보입니다. 방을 옮기거나 새 대회에 참가해도 유지됩니다.</p></div><span className="pill">계정 영구 저장</span></div>
+      {myProfileLoaded ? <GameProfileEditor games={myGames} onChange={setMyGames} busy={busyId === 'me'} onSave={saveMyProfile}/> : <p className="muted">저장된 프로필을 불러오는 중…</p>}
     </div>
     <div className="profile-tools panel">
       <label className="profile-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="선수 닉네임 검색" aria-label="선수 닉네임 검색"/></label>
@@ -121,19 +257,20 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     </div>
     {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
     {loading && <p className="muted">대회 기록을 불러오는 중…</p>}
-    {cards.length ? <div className="profile-grid">{cards.map(player=>{
-      const edit = edits[player.id] || emptyEdit(player);
+    {cards.length ? <div className="profile-grid">{cards.map(player => {
+      const games = profileGames({ game_profiles: player.game_profiles }).length ? profileGames({ game_profiles: player.game_profiles }) : legacyGames(player);
       return <article className="profile-card" key={player.id}>
         <div className="profile-card-top"><span className={'grade '+player.grade}>{player.grade}</span><span className="pill">{player.status==='sold'?'낙찰 완료':player.status==='auctioning'?'경매 중':player.status==='passed'?'유찰':'대기 중'}</span></div>
-        <div className="profile-identity">{discordAvatars[player.discord_user_id] ? <img className="profile-discord-avatar" src={discordAvatars[player.discord_user_id]} alt={`${player.name} 디스코드 프로필 사진`} loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none'; }} /> : <span className="profile-discord-avatar profile-discord-avatar-fallback" aria-hidden="true">{(player.name || '?').slice(0, 1).toUpperCase()}</span>}<div className="profile-identity-text"><h3>{player.name}</h3><p className="profile-team"><Users size={14}/>{player.teamName}</p></div></div>
+        <div className="profile-identity">{globalProfiles[player.discord_user_id]?.avatar_url ? <img className="profile-discord-avatar" src={globalProfiles[player.discord_user_id].avatar_url} alt={player.name+' 디스코드 프로필 사진'} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display='none';}}/> : <span className="profile-discord-avatar profile-discord-avatar-fallback">{(player.name||'?').slice(0,1).toUpperCase()}</span>}<div className="profile-identity-text"><h3>{player.name}</h3><p className="profile-team"><Users size={14}/>{player.teamName}</p></div></div>
         <div className="profile-game-list">
-          {(Array.isArray(player.game_profiles) && player.game_profiles.length ? player.game_profiles : ((player.main_position || player.tier || (player.favorite_champions || []).length) ? [{game:'리그 오브 레전드',position:player.main_position,tier:player.tier,favorites:player.favorite_champions}] : [])).map((g, index) => <div className="profile-game-item" key={(g.game || 'game') + index}>
-            <div className="profile-game-title"><strong>{g.game || '게임'}</strong>{g.tier && <span>{g.tier}</span>}</div>
+          {games.map((g,index) => <div className="profile-game-item" key={(g.game||'game')+index}>
+            <div className="profile-game-title"><strong>{g.game||'게임'}</strong>{gameTier(g) && <span>{gameTier(g)}</span>}</div>
             {g.position && <p><span>주 포지션</span>{g.position}</p>}
-            {Array.isArray(g.favorites) && g.favorites.length > 0 && <p><span>{g.game === '발로란트' ? '선호 요원' : '선호 캐릭터'}</span>{g.favorites.join(' · ')}</p>}
-            {g.notes && <p><span>메모</span>{g.notes}</p>}
+            {Array.isArray(g.favorites) && g.favorites.length>0 && <p><span>{FAVORITE_LABEL[g.game]||'선호 캐릭터'}</span>{g.favorites.join(' · ')}</p>}
+            {typeof g.favorites === 'string' && g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'선호 캐릭터'}</span>{g.favorites}</p>}
+            {g.notes && <p><span>소개</span>{g.notes}</p>}
           </div>)}
-          {!(Array.isArray(player.game_profiles) && player.game_profiles.length) && !(player.main_position || player.tier || (player.favorite_champions || []).length) && <p className="profile-champions">아직 등록된 게임 프로필이 없습니다.</p>}
+          {!games.length && <p className="profile-champions">아직 등록된 게임 프로필이 없습니다.</p>}
         </div>
         <div className="profile-card-stats">
           <div><small>시작가</small><strong>{player.start_price ?? 0}P</strong></div>
@@ -141,26 +278,22 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           <div><small>MVP</small><strong>{player.mvpCount}회</strong></div>
         </div>
         <div className="profile-card-foot"><span><Trophy size={14}/>대회 MVP {player.mvpCount}회</span><span><Gavel size={14}/>낙찰 기록 {player.auctionRecords.length}건</span><span>팀 승리 {player.wins}/{player.appearances}</span></div>
-        {(isAdmin || player.discord_user_id === session?.user?.id) && <div className="profile-edit">
-          {editingId === player.id ? <>
-            <div className="profile-game-editor-heading"><strong>{isAdmin ? '게임별 프로필 관리' : '내 게임 프로필'}</strong><button className="btn ghost" type="button" onClick={() => setEdits(v=>({...v,[player.id]:{...edit,games:[...(edit.games||[]),blankGame('리그 오브 레전드')]}}))}>+ 게임 추가</button></div>
-            {(edit.games || []).map((gameProfile, gameIndex) => <div className="profile-game-editor" key={gameIndex}>
-              <div className="profile-game-editor-top"><strong>게임 프로필 {gameIndex + 1}</strong><button className="btn danger" type="button" onClick={() => setEdits(v=>({...v,[player.id]:{...edit,games:edit.games.filter((_,i)=>i!==gameIndex)}}))}>삭제</button></div>
-              <label className="field">게임<select value={gameProfile.game} onChange={e=>setEdits(v=>({...v,[player.id]:{...edit,games:edit.games.map((g,i)=>i===gameIndex?{...g,game:e.target.value}:g)}}))}>{[...new Set([...GAME_OPTIONS,gameProfile.game].filter(Boolean))].map(g=><option key={g} value={g}>{g}</option>)}</select></label>
-              <label className="field">주 포지션 / 역할<input maxLength="80" value={gameProfile.position || ''} onChange={e=>setEdits(v=>({...v,[player.id]:{...edit,games:edit.games.map((g,i)=>i===gameIndex?{...g,position:e.target.value}:g)}}))} placeholder={'예: ' + gameExample(gameProfile.game, 0)}/></label>
-              <label className="field">티어 / 랭크<input maxLength="80" value={gameProfile.tier || ''} onChange={e=>setEdits(v=>({...v,[player.id]:{...edit,games:edit.games.map((g,i)=>i===gameIndex?{...g,tier:e.target.value}:g)}}))} placeholder={'예: ' + gameExample(gameProfile.game, 1)}/></label>
-              <label className="field">{gameProfile.game === '발로란트' ? '선호 요원' : gameProfile.game === '배틀그라운드' ? '선호 무기' : gameProfile.game === '마인크래프트' ? '선호 콘텐츠' : '선호 캐릭터'} (쉼표로 구분<input maxLength="500" value={gameProfile.favorites || ''} onChange={e=>setEdits(v=>({...v,[player.id]:{...edit,games:edit.games.map((g,i)=>i===gameIndex?{...g,favorites:e.target.value}:g)}}))} placeholder={'예: ' + gameExample(gameProfile.game, 2)}/></label>
-              <label className="field">추가 소개<textarea maxLength="240" rows="2" value={gameProfile.notes || ''} onChange={e=>setEdits(v=>({...v,[player.id]:{...edit,games:edit.games.map((g,i)=>i===gameIndex?{...g,notes:e.target.value}:g)}}))} placeholder={'예: ' + gameExample(gameProfile.game, 3)}/></label>
-            </div>)}
-            {!edit.games?.length && <p className="tiny">등록할 게임이 없습니다. ‘게임 추가’를 눌러 프로필을 만들어 주세요.</p>}
-            <div className="profile-edit-actions"><button className="btn primary" type="button" disabled={busyId===player.id} onClick={()=>saveProfile(player)}><Save size={14}/>{busyId===player.id?'저장 중…':'프로필 저장'}</button><button className="btn ghost" type="button" onClick={()=>setEditingId('')}>취소</button></div>
-          </> : <button className="btn ghost full" type="button" onClick={()=>{setEdits(v=>({...v,[player.id]:emptyEdit(player)}));setEditingId(player.id);}}>{player.discord_user_id === session?.user?.id && !isAdmin ? '내 게임 프로필 수정' : '게임 프로필 편집'}</button>}
-        </div>}
+        {isAdmin && player.discord_user_id && <AdminProfileEditor player={player} initialGames={games} busy={busyId===player.id} onSave={nextGames=>saveOtherProfile(player,nextGames)}/>}
       </article>;
-    })}</div> : <div className="empty">조건에 맞는 선수가 없습니다.</div>}
+    })}</div> : <div className="empty">현재 방에 표시할 선수가 없습니다.</div>}
     <div className="panel profile-history"><div className="panelhead"><div><h3><Medal size={18}/> 최근 대회 기록</h3><p className="tiny">현재 선택한 방의 대회 결과를 표시합니다.</p></div><span className="pill">{tournamentResults.length}경기</span></div>
       {tournamentResults.length ? <div className="playerlist">{tournamentResults.slice(0,8).map(r=><div className="playerrow" key={r.id}><div className="grow"><strong>{r.team_a} {r.score_a} : {r.score_b} {r.team_b}</strong><small>{r.event_date} · {r.title}{r.mvp ? ' · MVP '+r.mvp : ''}</small></div><span className="pill">{r.winner || '미정'}</span></div>)}</div> : <div className="empty">아직 저장된 대회 전적이 없습니다.</div>}
     </div>
-    <p className="tiny">전적은 현재 방에 저장된 경매·대회 기록을 기준으로 계산됩니다. 팀 승리는 현재 팀명 기준이며, 과거 팀명이 바뀐 기록은 일부 연결되지 않을 수 있습니다.</p>
+    <p className="tiny">전적은 현재 방에 저장된 경매·대회 기록을 기준으로 계산됩니다. 선수 기본 프로필은 계정에, 경매·팀·대회 기록은 각 방에 별도로 저장됩니다.</p>
   </section>;
+}
+
+function AdminProfileEditor({ player, initialGames, busy, onSave }) {
+  const [open, setOpen] = useState(false);
+  const [games, setGames] = useState(initialGames);
+  useEffect(() => { setGames(initialGames); }, [initialGames]);
+  return <div className="profile-edit">
+    {open ? <><GameProfileEditor games={games} onChange={setGames} busy={busy} onSave={() => onSave(games)} saveLabel="선수 프로필 저장"/><button className="btn ghost full" type="button" onClick={() => setOpen(false)}>닫기</button></> :
+      <button className="btn ghost full" type="button" onClick={() => { setGames(initialGames); setOpen(true); }}>관리자 · 프로필 편집</button>}
+  </div>;
 }
