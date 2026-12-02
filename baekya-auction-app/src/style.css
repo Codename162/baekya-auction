@@ -930,3 +930,7 @@ table { border-collapse: separate; border-spacing: 0; }
   .stats { gap: 8px; }
   .stat { padding: 13px; }
 }
+
+
+/* BAEKYA all-games room labels */
+.game-pill { margin-left: 6px; }
