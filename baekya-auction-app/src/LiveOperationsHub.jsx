@@ -77,13 +77,12 @@ export default function LiveOperationsHub({ supabase, roomId, isAdmin, onNavigat
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    if (!supabase) return;
-    const channel = supabase.channel('live-operations-hub' + (roomId ? '-' + roomId : ''))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_announcements' }, load);
-    if (roomId) channel.on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_matches', filter: 'room_id=eq.' + roomId }, load);
-    channel.subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [supabase, roomId, load]);
+    const handleRealtime = event => {
+      if (['community_announcements', 'tournament_matches'].includes(event.detail?.table)) load();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => window.removeEventListener('baekya:data-changed', handleRealtime);
+  }, [load]);
 
   const upcoming = useMemo(() => announcements.filter(item => !item.event_date || new Date(item.event_date).getTime() >= Date.now()).sort((a,b) => (a.event_date || '9999').localeCompare(b.event_date || '9999')), [announcements]);
   const live = matches.filter(item => item.status === 'live');
