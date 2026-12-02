@@ -10,7 +10,7 @@ export function buildOperationsChecks({ room, rooms = [], teams = [], players = 
   const missingCaptains = teams.filter((team) => !team.captain_user_id);
   const duplicateCaptains = Object.entries(teams.reduce((acc, team) => { if (team.captain_user_id) acc[team.captain_user_id] = (acc[team.captain_user_id] || 0) + 1; return acc; }, {})).filter(([, count]) => count > 1);
   const teamIds = new Set(teams.map((team) => team.id));
-  const invalidTeamLinks = players.filter((player) => (player.team_id && !teamIds.has(player.team_id)) || (player.captain_team_id && !teamIds.has(player.captain_team_id)));
+  const invalidTeamLinks = players.filter((player) => player.status !== 'withdrawn' && ((player.team_id && !teamIds.has(player.team_id)) || (player.captain_team_id && !teamIds.has(player.captain_team_id))));
   const negativeBudgets = teams.filter((team) => Number(team.budget) < 0);
   const rosterOverflow = teams.filter((team) => {
     const count = players.filter((player) => player.status !== 'withdrawn' && (player.team_id === team.id || player.captain_team_id === team.id)).length;
