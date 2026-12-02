@@ -47,3 +47,19 @@
 .profile-save-success>span{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:50%;background:#10b981;color:#052e24;font-weight:900;font-size:16px}
 .profile-save-success div{display:grid;gap:2px}.profile-save-success strong{font-size:12px}.profile-save-success small{font-size:11px;color:#a7f3d0;line-height:1.4}
 @keyframes profileSavedIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+
+.saved-profile-section{display:grid;gap:10px;margin:14px 0 18px;padding:14px;border:1px solid #34d39935;border-radius:13px;background:linear-gradient(145deg,#102b2a88,#101a2b)}
+.saved-profile-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.saved-profile-heading strong{font-size:13px;color:#d1fae5}.saved-profile-heading p{margin:4px 0 0}
+.saved-profile-count{font-size:10px;color:#a7f3d0;border:1px solid #34d39940;background:#10b98116;border-radius:999px;padding:5px 9px;white-space:nowrap}
+.saved-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.saved-profile-card{min-width:0;padding:12px;border:1px solid #34d39935;border-radius:10px;background:#071d1c88}
+.saved-profile-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.saved-profile-card-top strong{font-size:12px;color:#f0fdf4}.saved-profile-card-top span{font-size:10px;color:#6ee7b7}
+.saved-profile-rank{display:inline-flex;margin-top:8px;padding:4px 8px;border-radius:7px;background:#10b98120;color:#a7f3d0;font-size:12px;font-weight:700}
+.saved-profile-card p{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0 0;color:#d7e8e4;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.saved-profile-card p span{color:#8bb9aa;flex-shrink:0}
+.saved-profile-empty{padding:15px;border:1px dashed #34d39945;border-radius:10px;color:#9bbab0;text-align:center;font-size:11px}
+.profile-editor-divider{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-top:13px;border-top:1px solid #ffffff18}
+.profile-editor-divider strong{font-size:13px;color:#e5dcff}.profile-editor-divider span{font-size:10px;color:var(--muted);text-align:right}
+@media(max-width:560px){.saved-profile-grid{grid-template-columns:1fr}.saved-profile-section{padding:11px}.profile-editor-divider{align-items:flex-start;flex-direction:column}.profile-editor-divider span{text-align:left}}
