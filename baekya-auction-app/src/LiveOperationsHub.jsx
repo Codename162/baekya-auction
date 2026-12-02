@@ -13,33 +13,66 @@ export default function LiveOperationsHub({ supabase, roomId, isAdmin, onNavigat
     try { return window.localStorage.getItem('baekya-browser-alerts') === 'on'; } catch { return false; }
   });
   const seenRef = useRef({ announcements: new Set(), liveMatches: new Set() });
-  const initialRef = useRef(false);
+  const initialRef = useRef({ announcements: false, liveMatches: false });
+  const loadRequestRef = useRef(0);
 
   const load = useCallback(async () => {
-    if (!supabase) { setAnnouncements([]); setMatches([]); return; }
-    setLoading(true); setError('');
-    const [a, m] = await Promise.all([
-      supabase.from('community_announcements').select('id,title,content,event_date,signup_deadline,status,created_at').in('status', ['published', 'closed']).order('created_at', { ascending: false }).limit(50),
-      roomId
-        ? supabase.from('tournament_matches').select('id,tournament_name,team_a,team_b,score_a,score_b,status,round_number,match_number,created_at').eq('room_id', roomId).order('round_number').order('match_number').limit(20)
-        : Promise.resolve({ data: [], error: null })
-    ]);
-    if (a.error && !/does not exist|schema cache/i.test(a.error.message || '')) setError('공지 일정을 불러오지 못했습니다: ' + a.error.message);
-    if (m.error && !/does not exist|schema cache/i.test(m.error.message || '')) setError((prev) => prev ? prev + ' · 경기 현황도 불러오지 못했습니다.' : '경기 현황을 불러오지 못했습니다: ' + m.error.message);
-    const nextAnnouncements = a.error ? [] : (a.data || []);
-    const nextMatches = m.error ? [] : (m.data || []);
-    if (browserAlerts && 'Notification' in window && Notification.permission === 'granted' && initialRef.current) {
-      nextAnnouncements.forEach(item => {
-        if (!seenRef.current.announcements.has(item.id)) new Notification('백야 대회 공지', { body: item.title });
-      });
-      nextMatches.filter(item => item.status === 'live').forEach(item => {
-        if (!seenRef.current.liveMatches.has(item.id)) new Notification('백야 경기 시작', { body: item.tournament_name + ': ' + item.team_a + ' vs ' + item.team_b });
-      });
+    const requestId = ++loadRequestRef.current;
+    if (!supabase) {
+      setAnnouncements([]);
+      setMatches([]);
+      setLoading(false);
+      return;
     }
-    seenRef.current.announcements = new Set(nextAnnouncements.map(item => item.id));
-    seenRef.current.liveMatches = new Set(nextMatches.filter(item => item.status === 'live').map(item => item.id));
-    initialRef.current = true;
-    setAnnouncements(nextAnnouncements); setMatches(nextMatches); setLoading(false);
+
+    setLoading(true);
+    setError('');
+    try {
+      const [a, m] = await Promise.all([
+        supabase.from('community_announcements').select('id,title,content,event_date,signup_deadline,status,created_at').in('status', ['published', 'closed']).order('created_at', { ascending: false }).limit(50),
+        roomId
+          ? supabase.from('tournament_matches').select('id,tournament_name,team_a,team_b,score_a,score_b,status,round_number,match_number,created_at').eq('room_id', roomId).order('round_number').order('match_number').limit(20)
+          : Promise.resolve({ data: [], error: null })
+      ]);
+
+      // Ignore older requests that finish after a newer refresh or realtime update.
+      if (requestId !== loadRequestRef.current) return;
+
+      const errors = [];
+      if (a.error) errors.push('공지 일정을 불러오지 못했습니다: ' + a.error.message);
+      if (m.error) errors.push('경기 현황을 불러오지 못했습니다: ' + m.error.message);
+      if (errors.length) setError(errors.join(' · '));
+
+      if (!a.error) {
+        const nextAnnouncements = a.data || [];
+        if (browserAlerts && 'Notification' in window && Notification.permission === 'granted' && initialRef.current.announcements) {
+          nextAnnouncements.forEach(item => {
+            if (!seenRef.current.announcements.has(item.id)) new Notification('백야 대회 공지', { body: item.title });
+          });
+        }
+        seenRef.current.announcements = new Set(nextAnnouncements.map(item => item.id));
+        initialRef.current.announcements = true;
+        setAnnouncements(nextAnnouncements);
+      }
+
+      if (!m.error) {
+        const nextMatches = m.data || [];
+        if (browserAlerts && 'Notification' in window && Notification.permission === 'granted' && initialRef.current.liveMatches) {
+          nextMatches.filter(item => item.status === 'live').forEach(item => {
+            if (!seenRef.current.liveMatches.has(item.id)) new Notification('백야 경기 시작', { body: item.tournament_name + ': ' + item.team_a + ' vs ' + item.team_b });
+          });
+        }
+        seenRef.current.liveMatches = new Set(nextMatches.filter(item => item.status === 'live').map(item => item.id));
+        initialRef.current.liveMatches = true;
+        setMatches(nextMatches);
+      }
+    } catch (loadError) {
+      if (requestId === loadRequestRef.current) {
+        setError(loadError?.message || '대회 운영 현황을 불러오지 못했습니다.');
+      }
+    } finally {
+      if (requestId === loadRequestRef.current) setLoading(false);
+    }
   }, [supabase, roomId, browserAlerts]);
 
   useEffect(() => { load(); }, [load]);
