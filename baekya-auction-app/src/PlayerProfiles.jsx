@@ -213,7 +213,14 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     }
     setMyProfileLoaded(false);
     loadProfiles();
-    return () => { cancelled = true; };
+    const handleRealtime = event => {
+      if (event.detail?.table === 'profiles') loadProfiles();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('baekya:data-changed', handleRealtime);
+    };
   }, [supabase, myUserId, players]);
 
   useEffect(() => {
@@ -232,7 +239,14 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       }
     }
     loadAllMemberProfiles();
-    return () => { cancelled = true; };
+    const handleRealtime = event => {
+      if (event.detail?.table === 'profiles') loadAllMemberProfiles();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('baekya:data-changed', handleRealtime);
+    };
   }, [supabase, isAdmin]);
 
   useEffect(() => {
@@ -247,7 +261,14 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       setLoading(false);
     }
     loadResults();
-    return () => { cancelled = true; };
+    const handleRealtime = event => {
+      if (event.detail?.table === 'tournament_results') loadResults();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('baekya:data-changed', handleRealtime);
+    };
   }, [supabase, roomId]);
 
   const cards = useMemo(() => players.filter(p => !p.is_captain && p.status !== 'withdrawn').map(player => {
