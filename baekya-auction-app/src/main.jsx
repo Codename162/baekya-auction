@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
-import { Orbit, Zap, ContactRound, Gem, Shield, Clock, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LockKeyhole, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2 } from 'lucide-react';
+import { Orbit, Zap, ContactRound, Gem, Shield, Clock, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2 } from 'lucide-react';
 import './style.css';
 import SpectatorEvents from './SpectatorEvents.jsx';
 import TeamBalance from './TeamBalance.jsx';
@@ -283,7 +283,10 @@ function App() {
     if (!session || !supabase || !roomId || room?.status !== 'running' || !room?.current_player_id || !room?.auction_started_at) return;
     const tick = async () => {
       if (profile?.role !== 'admin') return;
-      try { await supabase.rpc('auto_finalize_auction', { p_room_id: roomId }); } catch (_) {}
+      const { error: finalizeError } = await supabase.rpc('auto_finalize_auction', { p_room_id: roomId });
+      if (finalizeError) {
+        setError(current => current || '자동 경매 진행에 실패했습니다: ' + finalizeError.message);
+      }
     };
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
