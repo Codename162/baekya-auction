@@ -45,12 +45,13 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
   }, [roomId, mode]);
 
   useEffect(() => {
-    if (!supabase || !roomId || mode !== 'tournament') return;
-    const channel = supabase.channel('tournament-results-' + roomId)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_results', filter: 'room_id=eq.' + roomId }, load)
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [supabase, roomId, mode]);
+    const watchedTable = mode === 'tournament' ? 'tournament_results' : mode === 'events' ? 'community_announcements' : 'event_announcements';
+    const handleRealtime = event => {
+      if (event.detail?.table === watchedTable) load();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => window.removeEventListener('baekya:data-changed', handleRealtime);
+  }, [supabase, roomId, mode, readOnly]);
 
   function resetResult() { setResultForm(emptyResult()); setEditingResult(null); }
   function resetAnnouncement() { setAnnouncementForm(emptyAnnouncement()); setEditingAnnouncement(null); }
