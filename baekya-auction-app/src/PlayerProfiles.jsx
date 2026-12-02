@@ -36,6 +36,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const [edits, setEdits] = useState({});
   const [editingId, setEditingId] = useState('');
   const [discordAvatars, setDiscordAvatars] = useState({});
+  const [savedGameProfiles, setSavedGameProfiles] = useState({});
 
   // Re-read linked Discord profile avatars periodically so profile changes appear without a manual refresh.
   useEffect(() => {
@@ -53,9 +54,32 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     return () => { cancelled = true; if (timer) clearInterval(timer); };
   }, [supabase, players]);
 
+  // Game profiles belong to the Discord account, not to an auction room.
+  // Loading by Discord user ID makes the same profile available in every room.
   useEffect(() => {
-    setEdits(Object.fromEntries(players.map(p => [p.id, emptyEdit(p)])));
-  }, [players]);
+    let cancelled = false;
+    async function loadSavedGameProfiles() {
+      const userIds = [...new Set(players.map(p => p.discord_user_id).filter(Boolean))];
+      if (!supabase || !userIds.length) { setSavedGameProfiles({}); return; }
+      const { data, error: profileError } = await supabase
+        .from('profiles').select('id,game_profiles').in('id', userIds);
+      if (cancelled || profileError) return;
+      setSavedGameProfiles(Object.fromEntries((data || []).map(row => [row.id, row.game_profiles || []])));
+    }
+    loadSavedGameProfiles();
+    return () => { cancelled = true; };
+  }, [supabase, players]);
+
+  const profilePlayers = useMemo(() => players.map(p => ({
+    ...p,
+    game_profiles: p.discord_user_id && savedGameProfiles[p.discord_user_id] !== undefined
+      ? savedGameProfiles[p.discord_user_id]
+      : p.game_profiles
+  })), [players, savedGameProfiles]);
+
+  useEffect(() => {
+    setEdits(Object.fromEntries(profilePlayers.map(p => [p.id, emptyEdit(p)])));
+  }, [profilePlayers]);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,7 +96,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     return () => { cancelled = true; };
   }, [supabase, roomId]);
 
-  const cards = useMemo(() => players.filter(p => !p.is_captain && p.status !== 'withdrawn').map(player => {
+  const cards = useMemo(() => profilePlayers.filter(p => !p.is_captain && p.status !== 'withdrawn').map(player => {
     const auctionRecords = history.filter(h => h.player_id === player.id);
     const soldRecord = auctionRecords.find(h => h.team_id === player.team_id) || auctionRecords[0];
     const mvpCount = tournamentResults.filter(r => (r.mvp || '').trim().toLowerCase() === player.name.trim().toLowerCase()).length;
@@ -80,7 +104,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     const wins = tournamentResults.filter(r => r.winner && r.winner !== '무승부' && r.winner === team?.name).length;
     const appearances = tournamentResults.filter(r => r.team_a === team?.name || r.team_b === team?.name).length;
     return { ...player, teamName: team?.name || (player.status === 'available' ? '미배정' : '팀 미확인'), auctionRecords, soldRecord, mvpCount, wins, appearances };
-  }).filter(p => (gradeFilter === 'all' || p.grade === gradeFilter) && p.name.toLowerCase().includes(search.trim().toLowerCase())), [players, history, teams, tournamentResults, gradeFilter, search]);
+  }).filter(p => (gradeFilter === 'all' || p.grade === gradeFilter) && p.name.toLowerCase().includes(search.trim().toLowerCase())), [profilePlayers, history, teams, tournamentResults, gradeFilter, search]);
 
   async function saveProfile(player) {
     if (!isAdmin && player.discord_user_id !== session?.user?.id) {
@@ -101,9 +125,19 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     const favorite_champions = lol?.favorites || [];
     setBusyId(player.id); setError(''); setNotice('');
     try {
-      const { error: updateError } = await supabase.from('players').update({ game_profiles, main_position, tier, favorite_champions }).eq('id', player.id).eq('room_id', roomId);
-      if (updateError) throw updateError;
-      setNotice(player.name + ' 선수의 게임별 프로필을 저장했습니다.');
+      if (player.discord_user_id) {
+        const { error: profileError } = await supabase.from('profiles')
+          .update({ game_profiles }).eq('id', player.discord_user_id);
+        if (profileError) throw profileError;
+        setSavedGameProfiles(current => ({ ...current, [player.discord_user_id]: game_profiles }));
+      } else {
+        // Temporary players without a Discord account keep the old room-only storage.
+        const { error: updateError } = await supabase.from('players')
+          .update({ game_profiles, main_position, tier, favorite_champions })
+          .eq('id', player.id).eq('room_id', roomId);
+        if (updateError) throw updateError;
+      }
+      setNotice(player.name + ' 선수의 게임별 프로필을 계정에 저장했습니다. 다른 방에서도 자동으로 불러옵니다.');
       setEditingId('');
       if (onRefresh) await onRefresh();
     } catch (e) { setError(e.message || '프로필 저장에 실패했습니다.'); }
