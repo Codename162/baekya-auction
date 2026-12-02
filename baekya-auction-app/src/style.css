@@ -1534,3 +1534,55 @@ footer { color: #7188aa; }
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Compact admin shortcut cards */
+.admin-dashboard > .dashboard-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.admin-dashboard > .dashboard-grid .dashboard-action {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  align-content: center;
+  column-gap: 9px;
+  row-gap: 3px;
+  min-height: 76px;
+  padding: 11px 12px;
+  border-radius: 13px;
+}
+.admin-dashboard > .dashboard-grid .dashboard-action > svg {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+}
+.admin-dashboard > .dashboard-grid .dashboard-action > strong {
+  grid-column: 2;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.admin-dashboard > .dashboard-grid .dashboard-action > span {
+  grid-column: 2;
+  font-size: 10px;
+  line-height: 1.35;
+}
+@media (max-width: 600px) {
+  .admin-dashboard > .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .admin-dashboard > .dashboard-grid .dashboard-action {
+    min-height: 72px;
+    padding: 10px;
+    column-gap: 7px;
+  }
+}
+@media (max-width: 360px) {
+  .admin-dashboard > .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
