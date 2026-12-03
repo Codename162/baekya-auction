@@ -74,6 +74,7 @@ const serializeGames = games => (games || []).map(g => ({
   rank: String(g.rank || g.tier || '').trim(),
   division: String(g.division || '').trim(),
   tier: gameTier(g),
+  grade: ['S','A','B','C','D'].includes(g.grade) ? g.grade : '',
   position: String(g.position || '').trim(),
   favorites: [...new Set(String(g.favorites || '').split(',').map(s => s.trim()).filter(Boolean))].slice(0, 20),
   notes: String(g.notes || '').trim().slice(0, 240)
@@ -375,7 +376,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
         <div className="profile-identity">{globalProfiles[player.discord_user_id]?.avatar_url ? <img className="profile-discord-avatar" src={globalProfiles[player.discord_user_id].avatar_url} alt={player.name+' 디스코드 프로필 사진'} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display='none';}}/> : <span className="profile-discord-avatar profile-discord-avatar-fallback">{(player.name||'?').slice(0,1).toUpperCase()}</span>}<div className="profile-identity-text"><h3>{player.name}</h3><p className="profile-team"><Users size={14}/>{player.teamName}</p></div></div>
         <div className="profile-game-list">
           {games.map((g,index) => <div className="profile-game-item" key={(g.game||'game')+index}>
-            <div className="profile-game-title"><strong>{g.game||'게임'}</strong>{gameTier(g) && <span>{gameTier(g)}</span>}</div>
+            <div className="profile-game-title"><strong>{g.game||'게임'}</strong><div className="profile-game-badges">{g.grade && <span className={`profile-admin-grade grade-${g.grade}`}>{g.grade} 등급</span>}{gameTier(g) && <span>{gameTier(g)}</span>}</div></div>
             {g.position && <p><span>주 포지션</span>{g.position}</p>}
             {Array.isArray(g.favorites) && g.favorites.length>0 && <p><span>{FAVORITE_LABEL[g.game]||'선호 캐릭터'}</span>{g.favorites.join(' · ')}</p>}
             {typeof g.favorites === 'string' && g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'선호 캐릭터'}</span>{g.favorites}</p>}
