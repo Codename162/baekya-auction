@@ -139,7 +139,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
     </div>
     {games.length > 0 && <div className="profile-added-games">
       {games.map((item, index) => <div className="profile-added-game" key={item.game + index}>
-        <div><strong>{item.game}</strong><span>{gameTier(item) || '티어 미설정'}{item.position ? ' · ' + item.position : ''}</span></div>
+        <div><strong>{item.game}</strong><span>{item.grade ? item.grade + ' 등급 · ' : ''}{gameTier(item) || '티어 미설정'}{item.position ? ' · ' + item.position : ''}</span></div>
         <div className="profile-added-game-actions"><button className="btn ghost" type="button" onClick={() => beginEdit(index)}>수정</button><button className="btn danger" type="button" onClick={() => removeGame(index)}><Trash2 size={12}/> 삭제</button></div>
       </div>)}
     </div>}
@@ -342,14 +342,14 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           <div className="saved-profile-heading"><div><strong>저장 완료된 프로필</strong><p className="tiny">현재 계정에 저장되어 있는 게임 정보입니다.</p></div><span className="saved-profile-count">{savedMyGames.length}개 게임</span></div>
           {savedMyGames.length ? <div className="saved-profile-grid">{savedMyGames.map((g,index) => <article className="saved-profile-card" key={(g.game||'game')+index}>
             <div className="saved-profile-card-top"><strong>{g.game}</strong><span>✓ 저장됨</span></div>
-            {gameTier(g) && <div className="saved-profile-rank">{gameTier(g)}</div>}
+            {g.grade && <div className={`saved-profile-rank profile-admin-grade grade-${g.grade}`}>{g.grade} 등급</div>}{gameTier(g) && <div className="saved-profile-rank">{gameTier(g)}</div>}
             {g.position && <p><span>포지션</span>{g.position}</p>}
             {g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'선호 항목'}</span>{Array.isArray(g.favorites) ? g.favorites.join(' · ') : g.favorites}</p>}
             {g.notes && <p><span>소개</span>{g.notes}</p>}
           </article>)}</div> : <div className="saved-profile-empty">아직 저장된 게임 프로필이 없습니다. 아래에서 게임 정보를 등록해 주세요.</div>}
         </div>
         <div className="profile-editor-divider"><strong>프로필 등록 및 수정</strong><span>수정한 내용은 저장 버튼을 눌러야 반영됩니다.</span></div>
-        <GameProfileEditor games={myGames} onChange={next => { setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice}/>
+        <GameProfileEditor games={myGames} onChange={next => { setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice} allowGradeEdit={isAdmin}/>
       </> : <p className="muted">저장된 프로필을 불러오는 중…</p>}
     </div>
     <div className="profile-tools panel">
