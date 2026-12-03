@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Trophy, Gavel, Users, Medal, Save, Plus, Trash2, Gamepad2 } from 'lucide-react';
 import './PlayerProfiles.css';
 
@@ -202,6 +202,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const [savedMyGames, setSavedMyGames] = useState([]);
   const [mySaveNotice, setMySaveNotice] = useState('');
   const [myProfileLoaded, setMyProfileLoaded] = useState(false);
+  const myProfileDirtyRef = useRef(false);
   const myUserId = session?.user?.id || '';
 
   useEffect(() => {
@@ -215,7 +216,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       const map = Object.fromEntries((data || []).map(row => [row.id, row]));
       setGlobalProfiles(map);
       const own = map[myUserId];
-      setMyGames(own ? profileGames(own) : []);
+      if (!myProfileDirtyRef.current) setMyGames(own ? profileGames(own) : []);
       setSavedMyGames(own ? profileGames(own) : []);
       setMyProfileLoaded(true);
     }
@@ -301,6 +302,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       if (!saveResult?.success) throw new Error('프로필 저장 결과를 확인하지 못했습니다. 다시 시도해 주세요.');
       setGlobalProfiles(prev => ({ ...prev, [myUserId]: { ...(prev[myUserId] || {}), id: myUserId, game_profiles } }));
       setSavedMyGames(game_profiles.map(normalizeGame));
+      myProfileDirtyRef.current = false;
       setMySaveNotice('저장되었습니다. 앞으로 참여하는 방에도 자동으로 적용됩니다.');
       if (onRefresh) await onRefresh();
     } catch (e) { setError(e.message || '프로필 저장에 실패했습니다.'); }
@@ -372,7 +374,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           </article>)}</div> : <div className="saved-profile-empty">아직 저장된 게임 프로필이 없습니다. 아래에서 게임 정보를 등록해 주세요.</div>}
         </div>
         <div className="profile-editor-divider"><strong>프로필 등록 및 수정</strong><span>수정한 내용은 저장 버튼을 눌러야 반영됩니다.</span></div>
-        <GameProfileEditor games={myGames} onChange={next => { setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice} allowGradeEdit={isAdmin}/>
+        <GameProfileEditor games={myGames} onChange={next => { myProfileDirtyRef.current = true; setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice} allowGradeEdit={isAdmin}/>
       </> : <p className="muted">저장된 프로필을 불러오는 중…</p>}
     </div>
     <div className="profile-tools panel">
