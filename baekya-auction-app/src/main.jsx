@@ -750,10 +750,10 @@ function PublicDashboard({ room, rooms, teams, players, history, onNavigate }) {
 }
 
 function AdminDashboard({ rooms, allPlayers, history, onNavigate }) {
-  // Count real participants once across rooms. Team captains are participants too;
-  // only withdrawn entries are excluded. Dummy entries fall back to their player ID.
+  // Count regular participants once across rooms. Team captains and withdrawn
+  // entries are excluded; temporary participants fall back to their player ID.
   const countParticipants = list => new Set(
-    list.filter(player => player.status !== 'withdrawn')
+    list.filter(player => !player.is_captain && player.status !== 'withdrawn')
       .map(player => player.discord_user_id || player.id)
       .filter(Boolean)
   ).size;
