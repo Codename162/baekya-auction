@@ -322,6 +322,26 @@ function App() {
     return () => { cancelled = true; };
   }, [session, roomId, isAdmin, activeSection]);
 
+  // Re-check room access as soon as an admin approves the member.
+  // The resulting roomAccess=true immediately triggers player registration.
+  useEffect(() => {
+    if (!session?.user?.id || !supabase || !roomId || isAdmin) return;
+    let cancelled = false;
+    const refreshApprovedAccess = async () => {
+      const { data, error: accessError } = await supabase.rpc('has_room_part_access', { p_room_id: roomId });
+      if (cancelled || accessError) return;
+      setRoomAccess(data === true);
+    };
+    const handleRealtime = event => {
+      if (event.detail?.table === 'room_access_requests') refreshApprovedAccess();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('baekya:data-changed', handleRealtime);
+    };
+  }, [session?.user?.id, roomId, isAdmin]);
+
   useEffect(() => {
     if (!session?.user?.id || !supabase || !roomId) return;
     const selectedRoom = rooms.find(r => r.id === roomId);
