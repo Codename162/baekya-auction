@@ -750,19 +750,26 @@ function PublicDashboard({ room, rooms, teams, players, history, onNavigate }) {
 }
 
 function AdminDashboard({ rooms, allPlayers, history, onNavigate }) {
+  // Count real participants once across rooms. Team captains are participants too;
+  // only withdrawn entries are excluded. Dummy entries fall back to their player ID.
+  const countParticipants = list => new Set(
+    list.filter(player => player.status !== 'withdrawn')
+      .map(player => player.discord_user_id || player.id)
+      .filter(Boolean)
+  ).size;
   const runningRooms = rooms.filter(item => item.status === 'running').length;
   const finishedRooms = rooms.filter(item => item.status === 'finished').length;
   const statusLabel = status => ({ setup: '준비', running: '진행 중', paused: '일시정지', finished: '종료' }[status] || '미확인');
   return <section className="admin-dashboard">
     <div className="dashboard-welcome panel"><div><p className="eyebrow">BAEKYA ADMIN CONTROL</p><h3>백야 운영 현황</h3><p className="muted">참가자 관리와 대회 진행 상황을 한 화면에서 확인합니다.</p></div><span className="status live">● 실시간 운영 현황</span></div>
     <div className="dashboard-metrics">
-      <div className="stat"><div className="stat-icon"><ContactRound/></div><small>전체 참가자</small><strong>{allPlayers.filter(p => !p.is_captain && p.status !== 'withdrawn').length}명</strong><span>모든 방 기준</span></div>
+      <div className="stat"><div className="stat-icon"><ContactRound/></div><small>전체 참가자</small><strong>{countParticipants(allPlayers)}명</strong><span>모든 방 기준</span></div>
       <div className="stat"><div className="stat-icon"><Clock/></div><small>전체 방</small><strong>{rooms.length}개</strong><span>운영 중인 방 포함</span></div>
       <div className="stat"><div className="stat-icon"><Activity/></div><small>진행 중인 방</small><strong>{runningRooms}개</strong><span>전체 {rooms.length}개 방</span></div>
       <div className="stat"><div className="stat-icon"><BadgeCheck/></div><small>종료된 방</small><strong>{finishedRooms}개</strong><span>기록 보관 중</span></div>
     </div>
     <div className="panel dashboard-recent admin-room-progress-panel"><div className="panelhead"><div><h3>전체 방 진행 상황</h3><p className="tiny">방을 선택하면 해당 방의 경매 또는 점수 팀배정 화면으로 바로 이동합니다.</p></div><button type="button" className="btn ghost" onClick={() => onNavigate('rooms')}>방 관리</button></div>
-      {rooms.length ? <div className="admin-room-overview-list">{rooms.map(item => { const roomPlayers = allPlayers.filter(player => player.room_id === item.id && player.status !== 'withdrawn' && !player.is_captain); return <article className="admin-room-overview-row" key={item.id}><div className="admin-room-overview-icon">{item.room_type === 'balance' ? <ContactRound/> : <Zap/>}</div><div className="grow"><strong>{item.name}</strong><small>{item.room_type === 'balance' ? '점수 팀배정' : '선수 경매'} · 참가자 {roomPlayers.length}명</small></div><span className={'room-selection-status ' + (item.status === 'running' ? 'running' : '')}>{statusLabel(item.status)}</span><button type="button" className="btn ghost" onClick={() => onNavigate(item.room_type === 'balance' ? 'balance' : 'auction', item.id)}>열기</button></article>; })}</div> : <div className="empty">생성된 방이 없습니다. 방 관리에서 첫 대회 방을 만들어 주세요.</div>}
+      {rooms.length ? <div className="admin-room-overview-list">{rooms.map(item => { const roomPlayers = allPlayers.filter(player => player.room_id === item.id); const roomParticipantCount = countParticipants(roomPlayers); return <article className="admin-room-overview-row" key={item.id}><div className="admin-room-overview-icon">{item.room_type === 'balance' ? <ContactRound/> : <Zap/>}</div><div className="grow"><strong>{item.name}</strong><small>{item.room_type === 'balance' ? '점수 팀배정' : '선수 경매'} · 참가자 {roomParticipantCount}명</small></div><span className={'room-selection-status ' + (item.status === 'running' ? 'running' : '')}>{statusLabel(item.status)}</span><button type="button" className="btn ghost" onClick={() => onNavigate(item.room_type === 'balance' ? 'balance' : 'auction', item.id)}>열기</button></article>; })}</div> : <div className="empty">생성된 방이 없습니다. 방 관리에서 첫 대회 방을 만들어 주세요.</div>}
     </div>
     <div className="dashboard-grid">
       <button type="button" className="dashboard-action panel" onClick={() => onNavigate('members')}><ContactRound/><strong>참가자 · 멤버 관리</strong><span>현재 방 선수, 팀장 지정 관리</span></button>
