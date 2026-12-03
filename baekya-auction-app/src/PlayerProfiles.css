@@ -71,3 +71,27 @@
 .profile-added-game span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
 .profile-added-game-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}
 .profile-added-game-actions .btn{padding:6px 8px;font-size:10px}
+
+
+/* Compact, paginated admin member directory */
+.admin-all-profiles{display:grid;gap:12px}
+.admin-profile-search{width:100%;box-sizing:border-box;min-height:42px}
+.admin-profile-list{display:grid;gap:8px}
+.admin-member-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,auto);align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:linear-gradient(120deg,#ffffff07,#8b5cf608)}
+.admin-member-summary{display:flex;align-items:center;gap:10px;min-width:0}
+.admin-member-summary .profile-discord-avatar{width:40px;height:40px;flex-basis:40px}
+.admin-member-name{display:grid;gap:4px;min-width:0}
+.admin-member-name strong{font-size:13px;overflow-wrap:anywhere}
+.admin-member-name span{font-size:10px;color:var(--muted)}
+.admin-member-row .profile-edit{margin:0;padding:0;border:0;min-width:145px}
+.admin-member-row .profile-edit .btn{white-space:nowrap;padding:8px 10px;font-size:11px}
+.admin-profile-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding-top:5px}
+.admin-profile-pagination>span{font-size:11px;color:#e5dcff;font-weight:700}
+.admin-profile-pagination small{color:var(--muted);font-weight:400}
+.admin-profile-pagination .btn{padding:7px 12px;font-size:11px}
+@media(max-width:560px){
+  .admin-member-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+  .admin-member-row .profile-edit{min-width:0}
+  .admin-member-row .profile-edit .btn{width:100%}
+  .admin-profile-pagination{gap:10px}
+}
