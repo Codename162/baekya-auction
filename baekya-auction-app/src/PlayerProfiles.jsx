@@ -409,8 +409,6 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           {!games.length && <p className="profile-champions">아직 등록된 게임 프로필이 없습니다.</p>}
         </div>
         <div className="profile-card-stats">
-          <div><small>시작가</small><strong>{player.start_price ?? 0}P</strong></div>
-          <div><small>낙찰가</small><strong>{player.sold_price != null ? player.sold_price+'P' : player.soldRecord ? player.soldRecord.price+'P' : '—'}</strong></div>
           <div><small>MVP</small><strong>{player.mvpCount}회</strong></div>
         </div>
         <div className="profile-card-foot"><span><Trophy size={14}/>대회 MVP {player.mvpCount}회</span><span><Gavel size={14}/>낙찰 기록 {player.auctionRecords.length}건</span><span>팀 승리 {player.wins}/{player.appearances}</span></div>
