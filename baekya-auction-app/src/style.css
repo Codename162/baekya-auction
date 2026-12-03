@@ -2041,3 +2041,6 @@ button, .btn { -webkit-tap-highlight-color: transparent; }
 .profile-admin-grade.grade-D,.auction-grade-chip.grade-D{color:#f0c5d1;background:#512b3c;border-color:#db829f55}
 .auction-detail-chip.auction-grade-chip{font-weight:900}
 .auction-grade-chip b{opacity:.78}
+
+.profile-game-badges>span{display:inline-flex;align-items:center;padding:3px 8px;border:1px solid #a99cff35;border-radius:999px;background:#a78bfa18;color:#ddd6fe;font-size:10px;white-space:nowrap}
+.profile-game-badges>.profile-admin-grade{font-weight:900}
