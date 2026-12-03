@@ -87,6 +87,7 @@ function App() {
     : (currentPlayer?.favorite_champions || []).filter(Boolean).slice(0, 3);
   const currentGamePosition = currentGameProfile?.position || currentPlayer?.main_position || '';
   const currentGameTier = currentGameProfile?.tier || currentPlayer?.tier || '';
+  const currentGameGrade = ['S','A','B','C','D'].includes(currentGameProfile?.grade) ? currentGameProfile.grade : '';
   const currentGameNotes = currentGameProfile?.notes?.trim() || '';
   const highestBid = bids.filter(b => b.player_id === currentPlayer?.id).sort((a,b) => b.amount-a.amount || new Date(b.created_at)-new Date(a.created_at))[0] || null;
   const currentPrice = highestBid?.amount ?? currentPlayer?.start_price ?? null;
@@ -645,7 +646,8 @@ function App() {
       {currentPlayerProfile?.discord_username ? `@${currentPlayerProfile.discord_username} · ` : ""}
       선수 · 시작가 {currentPlayer.start_price}P
     </p>
-    {(currentGameTier || currentGamePosition || currentGameFavorites.length > 0) && <div className="auction-player-details">
+    {(currentGameGrade || currentGameTier || currentGamePosition || currentGameFavorites.length > 0) && <div className="auction-player-details">
+      {currentGameGrade && <span className={`auction-detail-chip auction-grade-chip grade-${currentGameGrade}`}><b>등급</b>{currentGameGrade}</span>}
       {currentGameTier && <span className="auction-detail-chip"><b>티어</b>{currentGameTier}</span>}
       {currentGamePosition && <span className="auction-detail-chip"><b>포지션</b>{currentGamePosition}</span>}
       {currentGameFavorites.length > 0 && <span className="auction-detail-chip auction-detail-favorites"><b>선호</b>{currentGameFavorites.join(" · ")}</span>}
