@@ -79,7 +79,7 @@ const serializeGames = games => (games || []).map(g => ({
   notes: String(g.notes || '').trim().slice(0, 240)
 })).filter(g => g.game);
 
-function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로필 저장', saveNotice = '' }) {
+function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로필 저장', saveNotice = '', allowGradeEdit = false }) {
   const nextAvailableGame = () => GAME_OPTIONS.find(game => !games.some(item => item.game === game)) || '기타';
   const [draft, setDraft] = useState(() => blankGame(nextAvailableGame()));
   const [editingIndex, setEditingIndex] = useState(null);
@@ -168,6 +168,13 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
           </select>
         </label>
       </>}
+      {allowGradeEdit && <label className="field">관리자 지정 등급
+        <select value={g.grade || ''} onChange={e => updateDraft({ grade: e.target.value })}>
+          <option value="">등급 미설정</option>
+          {['S','A','B','C','D'].map(grade => <option key={grade} value={grade}>{grade} 등급</option>)}
+        </select>
+        <small className="tiny">이 등급은 해당 게임 경매에 표시됩니다.</small>
+      </label>}
       <label className="field">{FAVORITE_LABEL[g.game] || '선호 캐릭터'} (쉼표로 구분)
         <input maxLength="500" value={g.favorites || ''} onChange={e => updateDraft({ favorites: e.target.value })} placeholder={g.game === '발로란트' ? '예: 제트, 레이나, 소바' : g.game === '배틀그라운드' ? '예: M416, 베릴, AWM' : '예: 선호 캐릭터나 주력 선택지'}/>
       </label>
@@ -352,7 +359,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       {adminProfiles.length ? <div className="profile-grid">{adminProfiles.map(member => <article className="profile-card" key={member.id}>
         <div className="profile-identity">{member.avatar_url ? <img className="profile-discord-avatar" src={member.avatar_url} alt="" loading="lazy" referrerPolicy="no-referrer"/> : <span className="profile-discord-avatar profile-discord-avatar-fallback">{(member.discord_username || '?').slice(0,1).toUpperCase()}</span>}<div className="profile-identity-text"><h3>{member.discord_username || '이름 없는 멤버'}</h3><p className="profile-team">계정 저장 프로필</p></div></div>
         <div className="profile-game-list">{profileGames(member).map((g,index) => <div className="profile-game-item" key={g.game+index}>
-          <div className="profile-game-title"><strong>{g.game}</strong>{gameTier(g) && <span>{gameTier(g)}</span>}</div>
+          <div className="profile-game-title"><strong>{g.game}</strong><div className="profile-game-badges">{g.grade && <span className={`profile-admin-grade grade-${g.grade}`}>{g.grade} 등급</span>}{gameTier(g) && <span>{gameTier(g)}</span>}</div></div>
           {g.position && <p><span>주 포지션</span>{g.position}</p>}
           {g.favorites && <p><span>{FAVORITE_LABEL[g.game] || '선호 항목'}</span>{Array.isArray(g.favorites) ? g.favorites.join(' · ') : g.favorites}</p>}
           {g.notes && <p><span>소개</span>{g.notes}</p>}
@@ -397,7 +404,7 @@ function AdminProfileEditor({ player, initialGames, busy, onSave }) {
   const [games, setGames] = useState(initialGames);
   useEffect(() => { setGames(initialGames); }, [initialGames]);
   return <div className="profile-edit">
-    {open ? <><GameProfileEditor games={games} onChange={setGames} busy={busy} onSave={() => onSave(games)} saveLabel="선수 프로필 저장"/><button className="btn ghost full" type="button" onClick={() => setOpen(false)}>닫기</button></> :
+    {open ? <><GameProfileEditor games={games} onChange={setGames} busy={busy} onSave={() => onSave(games)} saveLabel="선수 프로필 저장" allowGradeEdit/><button className="btn ghost full" type="button" onClick={() => setOpen(false)}>닫기</button></> :
       <button className="btn ghost full" type="button" onClick={() => { setGames(initialGames); setOpen(true); }}>관리자 · 프로필 편집</button>}
   </div>;
 }
