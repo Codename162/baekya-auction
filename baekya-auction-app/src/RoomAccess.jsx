@@ -23,7 +23,18 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
     if (ids.length) {
       const { data: profileRows, error: profileError } = await supabase.from('profiles').select('id,discord_username,avatar_url').in('id', ids);
       if (profileError) throw profileError;
-      setProfiles(Object.fromEntries((profileRows || []).map(profile => [profile.id, profile])));
+      const profileMap = Object.fromEntries((profileRows || []).map(profile => [profile.id, profile]));
+      // Some Discord accounts may have submitted a request before a public
+      // profile row was created. Resolve those names from auth metadata (admin-only RPC).
+      const missingIds = ids.filter(id => !profileMap[id]?.discord_username);
+      if (isAdmin && missingIds.length) {
+        const { data: authProfiles, error: authProfileError } = await supabase.rpc('get_room_access_request_profiles', { p_user_ids: missingIds });
+        if (authProfileError) throw authProfileError;
+        (authProfiles || []).forEach(profile => {
+          profileMap[profile.id] = { ...profileMap[profile.id], ...profile };
+        });
+      }
+      setProfiles(profileMap);
     } else setProfiles({});
   }
 
