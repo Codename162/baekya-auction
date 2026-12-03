@@ -330,6 +330,29 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     finally { setBusyId(''); }
   }
 
+  async function saveGlobalMemberProfile(member, games) {
+    if (!isAdmin || !member?.id) return;
+    const game_profiles = serializeGames(games);
+    if (new Set(game_profiles.map(g => g.game)).size !== game_profiles.length) {
+      setError('같은 게임은 한 번만 등록할 수 있습니다.');
+      return;
+    }
+    setBusyId(member.id); setError(''); setNotice('');
+    try {
+      const { data: saveResult, error: saveError } = await supabase.rpc('admin_save_member_game_profiles', {
+        p_user_id: member.id,
+        p_game_profiles: game_profiles
+      });
+      if (saveError) throw saveError;
+      if (!saveResult?.success) throw new Error('프로필 저장 결과를 확인하지 못했습니다. 다시 시도해 주세요.');
+      setGlobalProfiles(prev => ({ ...prev, [member.id]: { ...(prev[member.id] || {}), ...member, game_profiles } }));
+      setAdminProfiles(prev => prev.map(item => item.id === member.id ? { ...item, game_profiles } : item));
+      setNotice((member.discord_username || '멤버') + '님의 게임별 프로필 등급을 저장했습니다.');
+      if (onRefresh) await onRefresh();
+    } catch (e) { setError(e.message || '프로필 저장에 실패했습니다.'); }
+    finally { setBusyId(''); }
+  }
+
   return <section className="player-profiles">
     <div className="panel player-profiles-intro">
       <div><p className="eyebrow">BAEKYA PLAYER HUB</p><h3>선수 프로필</h3><p className="muted">게임별 티어와 포지션을 저장하면 새로운 대회·경매 방에도 자동으로 이어집니다.</p></div>
@@ -365,6 +388,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           {g.favorites && <p><span>{FAVORITE_LABEL[g.game] || '선호 항목'}</span>{Array.isArray(g.favorites) ? g.favorites.join(' · ') : g.favorites}</p>}
           {g.notes && <p><span>소개</span>{g.notes}</p>}
         </div>)}</div>
+        <AdminProfileEditor player={{ id: member.id, discord_user_id: member.id, name: member.discord_username || '멤버' }} initialGames={profileGames(member)} busy={busyId===member.id} onSave={nextGames=>saveGlobalMemberProfile(member,nextGames)}/>
       </article>)}</div> : <div className="empty">아직 게임 프로필을 등록한 멤버가 없습니다.</div>}
     </section>}
     {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
