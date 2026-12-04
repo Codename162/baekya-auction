@@ -24,6 +24,21 @@ test('14 player rows classify into 3 captains, 9 eligible, and 2 missing profile
   assert.match(formatRoomSummary(result), /등록 선수 14명 \(팀장 3 · 경매 대상 9 · 프로필 미등록 2\)/);
 });
 
+test('balance rooms label eligible players as assignment targets', () => {
+  const result = classifyRoomPlayers([
+    { id: 'captain', status: 'available', is_captain: true },
+    { id: 'player-1', status: 'available', game_profiles: [] },
+    { id: 'player-2', status: 'available', game_profiles: [] }
+  ], { game: null });
+  const summary = formatRoomSummary(
+    result,
+    { pendingCount: 0 },
+    { targetLabel: '배정 대상' }
+  );
+  assert.match(summary, /배정 대상 2/);
+  assert.doesNotMatch(summary, /경매 대상/);
+});
+
 test('applicant counts include unique pending and approved users, excluding rejected', () => {
   const requests = [
     { room_id: 'r1', user_id: 'a', status: 'pending' },
