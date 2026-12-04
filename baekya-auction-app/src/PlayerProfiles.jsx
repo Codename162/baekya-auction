@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Trophy, Gavel, Users, Medal, Save, Plus, Trash2, Gamepad2 } from 'lucide-react';
 import './PlayerProfiles.css';
+import { getDiscordAvatarUrl } from './discordAvatar.js';
 
 const GAME_OPTIONS = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
 const GAME_RULES = {
@@ -212,6 +213,15 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
   </div>;
 }
 
+function DiscordAvatar({ profile, authUser = null, name = '', className = 'profile-discord-avatar' }) {
+  const src = getDiscordAvatarUrl(profile, authUser);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  return src && !failed
+    ? <img className={className} src={src} alt={name ? name + ' 디스코드 프로필 사진' : ''} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>
+    : <span className={className + ' profile-discord-avatar-fallback'} aria-label={name ? name + ' 프로필 기본 이미지' : '기본 프로필 이미지'}>{(name || '?').slice(0,1).toUpperCase()}</span>;
+}
+
 export default function PlayerProfiles({ supabase, roomId, room, players = [], teams = [], history = [], isAdmin = false, session = null, onRefresh }) {
   const [tournamentResults, setTournamentResults] = useState([]);
   const [search, setSearch] = useState('');
@@ -219,7 +229,6 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState('');
-  const [discordAvatars, setDiscordAvatars] = useState({});
   const [globalProfiles, setGlobalProfiles] = useState({});
   const [adminProfiles, setAdminProfiles] = useState([]);
   const [adminSearch, setAdminSearch] = useState('');
@@ -418,7 +427,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       {filteredAdminProfiles.length ? <>
         <div className="admin-profile-list">{visibleAdminProfiles.map(member => <article className="admin-member-row" key={member.id}>
           <div className="admin-member-summary">
-            {member.avatar_url ? <img className="profile-discord-avatar" src={member.avatar_url} alt="" loading="lazy" referrerPolicy="no-referrer"/> : <span className="profile-discord-avatar profile-discord-avatar-fallback">{(member.discord_username || '?').slice(0,1).toUpperCase()}</span>}
+            <DiscordAvatar profile={member} authUser={member.id === myUserId ? session?.user : null} name={member.discord_username || '멤버'}/>
             <div className="admin-member-name"><strong>{member.discord_username || '이름 없는 멤버'}</strong><span>{profileGames(member).length ? profileGames(member).length + '개 게임 프로필 등록' : '아직 등록된 프로필이 없습니다'}</span></div>
           </div>
           <AdminProfileEditor player={{ id: member.id, discord_user_id: member.id, name: member.discord_username || '멤버' }} initialGames={profileGames(member)} busy={busyId===member.id} onSave={nextGames=>saveGlobalMemberProfile(member,nextGames)}/>
@@ -436,7 +445,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       const games = profileGames({ game_profiles: player.game_profiles }).length ? profileGames({ game_profiles: player.game_profiles }) : legacyGames(player);
       return <article className="profile-card" key={player.id}>
         <div className="profile-card-top"><span className="pill">{player.status==='sold'?'낙찰 완료':player.status==='auctioning'?'경매 중':player.status==='passed'?'유찰':'대기 중'}</span></div>
-        <div className="profile-identity">{globalProfiles[player.discord_user_id]?.avatar_url ? <img className="profile-discord-avatar" src={globalProfiles[player.discord_user_id].avatar_url} alt={player.name+' 디스코드 프로필 사진'} loading="lazy" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display='none';}}/> : <span className="profile-discord-avatar profile-discord-avatar-fallback">{(player.name||'?').slice(0,1).toUpperCase()}</span>}<div className="profile-identity-text"><h3>{player.name}</h3><p className="profile-team"><Users size={14}/>{player.teamName}</p></div></div>
+        <div className="profile-identity"><DiscordAvatar profile={globalProfiles[player.discord_user_id]} authUser={player.discord_user_id === myUserId ? session?.user : null} name={player.name}/><div className="profile-identity-text"><h3>{player.name}</h3><p className="profile-team"><Users size={14}/>{player.teamName}</p></div></div>
         <div className="profile-game-list">
           {games.map((g,index) => <div className="profile-game-item" key={(g.game||'game')+index}>
             <div className="profile-game-title"><strong>{g.game||'게임'}</strong><div className="profile-game-badges">{g.grade && <span className={`profile-admin-grade grade-${g.grade}`}>{g.grade} 등급</span>}{gameTier(g) && <span>{gameTier(g)}</span>}</div></div>
