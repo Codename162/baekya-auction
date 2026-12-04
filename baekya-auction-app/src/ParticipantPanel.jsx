@@ -22,7 +22,7 @@ export default function ParticipantPanel({
     })),
     ...classification.tempParticipant.map(player => ({
       ...player,
-      reason: 'Discord 미연동 임시 참가자입니다. 관리자에게 게임 정보를 요청해 주세요.',
+      reason: 'Discord 미연동 임시 참가자라 이 방의 경매 대상에서 제외됩니다.',
       kind: 'temporary'
     }))
   ];
@@ -44,7 +44,7 @@ export default function ParticipantPanel({
           <AlertCircle size={17}/>
           <span>이 방의 게임 프로필이 없어 경매 대상에서 제외되어 있습니다.</span>
           <button type="button" className="btn ghost" onClick={() => onNavigate?.('profiles')}>
-            <UserRound size={14}/> 내 프로필
+            <UserRound size={14}/> 게임 프로필 등록
           </button>
         </div>
       )}
@@ -60,9 +60,9 @@ export default function ParticipantPanel({
                 <strong>{player.name || '이름 없는 참가자'}</strong>
                 <small>{player.reason}</small>
               </div>
-              <span className="participant-excluded-tag">
-                {player.kind === 'profile' ? '프로필 필요' : '관리자 설정'}
-              </span>
+              {player.kind === 'profile' && (
+                <span className="participant-excluded-tag">프로필 필요</span>
+              )}
             </div>
           ))}
         </div>
