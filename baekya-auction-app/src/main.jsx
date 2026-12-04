@@ -85,7 +85,7 @@ function App() {
   const currentPlayerAvatarUrl = currentPlayer ? getDiscordAvatarUrl(currentPlayerProfile, currentPlayer.discord_user_id === session?.user?.id ? session?.user : null) : '';
   const getRoomGameProfile = player => (Array.isArray(player?.game_profiles) ? player.game_profiles : []).find(g => g?.game === (room?.game || '리그 오브 레전드')) || null;
   const getAuctionStartPrice = player => {
-    const grade = getRoomGameProfile(player)?.grade;
+    const grade = getRoomGameProfile(player)?.grade || player?.grade;
     return Number(room?.grade_prices?.[grade] ?? PRICE[grade] ?? player?.start_price ?? PRICE.B);
   };
   const currentGameProfile = currentPlayer ? getRoomGameProfile(currentPlayer) : null;
