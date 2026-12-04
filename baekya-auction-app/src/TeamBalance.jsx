@@ -1,1 +1,103 @@
-aW1wb3J0IFJlYWN0LCB7IHVzZUVmZmVjdCwgdXNlTWVtbywgdXNlU3RhdGUgfSBmcm9tICdyZWFjdCc7CmltcG9ydCB7IFNjYWxlLCBVc2VycywgU2F2ZSwgV2FuZFNwYXJrbGVzLCBSZWZyZXNoQ3csIFNoaWVsZENoZWNrIH0gZnJvbSAnbHVjaWRlLXJlYWN0JzsKaW1wb3J0IERpc2NvcmRUZWFtUmVzdWx0cyBmcm9tICcuL0Rpc2NvcmRUZWFtUmVzdWx0cy5qc3gnOwoKY29uc3QgZ3JhZGVEZWZhdWx0ID0geyBTOiAxMDAsIEE6IDgwLCBCOiA2MCwgQzogNDAsIEQ6IDIwIH07CgpleHBvcnQgZGVmYXVsdCBmdW5jdGlvbiBUZWFtQmFsYW5jZSh7CiAgc3VwYWJhc2UsCiAgcm9vbUlkLAogIHJvb20sCiAgdGVhbXMsCiAgcGxheWVycywKICBoaXN0b3J5LAogIGlzQWRtaW4sCiAgb25SZWZyZXNoLAp9KSB7CiAgY29uc3QgW3Njb3Jlcywgc2V0U2NvcmVzXSA9IHVzZVN0YXRlKHt9KTsKICBjb25zdCBbYnVzeSwgc2V0QnVzeV0gPSB1c2VTdGF0ZShmYWxzZSk7CiAgY29uc3QgW2Vycm9yLCBzZXRFcnJvcl0gPSB1c2VTdGF0ZSgnJyk7CiAgY29uc3QgW25vdGljZSwgc2V0Tm90aWNlXSA9IHVzZVN0YXRlKCcnKTsKCiAgdXNlRWZmZWN0KCgpID0+IHsKICAgIHNldFNjb3JlcygKICAgICAgT2JqZWN0LmZyb21FbnRyaWVzKAogICAgICAgIHBsYXllcnMKICAgICAgICAgIC5maWx0ZXIocCA9PiBwLnN0YXR1cyAhPT0gJ3dpdGhkcmF3bicpCiAgICAgICAgICAubWFwKHAgPT4gW3AuaWQsIE51bWJlcihwLnNraWxsX3Njb3JlID8/IGdyYWRlRGVmYXVsdFtwLmdyYWRlXSA/PyA1MCldKSwKICAgICAgKSwKICAgICk7CiAgfSwgW3BsYXllcnNdKTsKCiAgY29uc3QgYWN0aXZlUGxheWVycyA9IHBsYXllcnMuZmlsdGVyKHAgPT4gcC5zdGF0dXMgIT09ICd3aXRoZHJhd24nKTsKICBjb25zdCB0ZWFtU3RhdHMgPSB1c2VNZW1vKAogICAgKCkgPT4KICAgICAgdGVhbXMubWFwKHRlYW0gPT4gewogICAgICAgIGNvbnN0IHJvc3RlciA9IGFjdGl2ZVBsYXllcnMuZmlsdGVyKAogICAgICAgICAgcCA9PiBwLnRlYW1faWQgPT09IHRlYW0uaWQgfHwgcC5jYXB0YWluX3RlYW1faWQgPT09IHRlYW0uaWQsCiAgICAgICAgKTsKICAgICAgICByZXR1cm4gewogICAgICAgICAgLi4udGVhbSwKICAgICAgICAg¶»§q«^u•M$¬ØÙ¤àÝ-%=ÄÁ=ÕµÉ=å•­Í¡-QÍ½)aÍ°ÕÍ¡)ÝœÝ%MœÝ%¥dØÙ\á%=ÕQÍ•Õ¡¹”ÉYÑÍ¼ÝéÍ¡1©ÍµÁEÕAå­…ad­¥%%%%%Á%½-½%%%%%%	éˆÍ(Ái]IE‰Õia)é1´Å¡¡Ý%À­%-%%%%%%%ái°É%9Íea9éQµÑiPÁ¥eµÍe\Õ©iLÅÝ‰Õia%¥%Ñ±•PÄÝÕÁi À­¥%%%%%%%áŒÍ	¡‰¥	©‰éŒÀÕ¡‰]Tå•å‘¹µ­iM¹%Í-!Õ…a9™dÉÝ‘Á‰¥½%‘UQ=¥	Ý1µ‘åe]I±-`À­¥%%%%%%%%!ÑÝ1µ±é`É9¡!I¡…\ÑAå¹YÝ¹%½Õ¹µ­i`Á-%%%%%%%%ÝÙŒÍ	¡‰¨Ñ-%%%%%%%%á­…aedÉá¡ŒÍ9=e\Å±AM)¹´äÍ%¨Ñ-%%%%%%%%A!8Á´åÕièÑ-%%%%%%%%%ÝÕÕe\Å±™E½%%%%%%%%%!ÑÝ1µ±é`É9¡!I¡…\ÑAå¹%5,Í%<É5=å•ÁM=¥¹(ÌÁ-%%%%%%%%Aåé‘!)Ù‰µŒ­¥%%%%%%%%áé‰]Í‰Ñ-%%%%%%%%%ÝÕÁŒÄå©eaÁe]±Õ¥%%%%%%%%%½%™Ñ©%Í¹ÅUœÙÉ=œÝ-Y%=ÕÝÍ=å±M-%%%%%%%%%%½(­å­=å%µ=ÅÝÉ¡Á1Í¹eQÍ¥)©É½hÁœÝeå%<ÉYÅ•Åé¡ÅÌÑQÍÉÍ°ÕœØÐÉU%<É	É=Åå©ÉÍ)©Íµ%¹™E½%%%%%%%%á0Í9Ñe]áÍA½%%%%%%%Aå­…ad­¥%%%%%%%á‰¥i]ÝdÉá¡ŒÍ9=e\Å±AM)édÈååiLÅÁ‰¹Å‘$­¥%%%%%%%%áéÕ%9Íea9éQµÑiPÁ¥ŒÍ%ÑˆÈÕÍ•M$­”ÍÕ‰µÑi`ÁœÝ-DÝ%¥eAåéÕA½%%%%%%%%á…\ÕÝ‘aE-%%%%%%%%%	¡µ±¡1]á¡eµYÍAaÑÝ1´Õ¡‰]U-å¹%=å­=å%µå¥%%%%%%%%‘!±ÝiPÁ¥‰¹YÑeµYå%½%%%žÚîÆ­y
+import React, { useEffect, useMemo, useState } from 'react';
+import { Scale, Users, Save, WandSparkles, RefreshCw, ShieldCheck } from 'lucide-react';
+import DiscordTeamResults from './DiscordTeamResults.jsx';
+
+const gradeDefault = { S: 100, A: 80, B: 60, C: 40, D: 20 };
+
+export default function TeamBalance({ supabase, roomId, room, teams, players, history, isAdmin, onRefresh }) {
+  const [scores, setScores] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    setScores(Object.fromEntries(players.filter(p => p.status !== 'withdrawn').map(p => [p.id, Number(p.skill_score ?? gradeDefault[p.grade] ?? 50)])));
+  }, [players]);
+
+  const activePlayers = players.filter(p => p.status !== 'withdrawn');
+  const teamStats = useMemo(() => teams.map(team => {
+    const roster = activePlayers.filter(p => p.team_id === team.id || p.captain_team_id === team.id);
+    return { ...team, roster, total: roster.reduce((sum, p) => sum + Number(scores[p.id] ?? p.skill_score ?? gradeDefault[p.grade] ?? 50), 0) };
+  }), [teams, activePlayers, scores]);
+
+  const hasAuction = history.length > 0 || activePlayers.some(p => !p.is_captain && p.status !== 'available');
+  const canBalance = isAdmin && room?.status === 'setup' && !hasAuction && teams.length >= 2;
+  const sortedPlayers = useMemo(() => [...activePlayers].sort((a,b) => Number(scores[b.id] ?? 0) - Number(scores[a.id] ?? 0) || a.name.localeCompare(b.name, 'ko')), [players, scores]);
+
+  async function saveScores() {
+    for (const p of players.filter(p => p.status !== 'withdrawn')) {
+      const score = Number(scores[p.id]);
+      if (!Number.isInteger(score) || score < 0 || score > 100) throw new Error(p.name + ' ì ìˆ˜ëŠ” 0~100 ì‚¬ì´ì˜ ì •ìˆ˜ì—¬ì•¼ í•©ë‹ˆë‹¤.');
+    }
+    const results = await Promise.all(players.filter(p => p.status !== 'withdrawn').map(p => supabase.from('players').update({ skill_score: Number(scores[p.id]) }).eq('id', p.id).eq('room_id', roomId)));
+    const failed = results.find(r => r.error);
+    if (failed?.error) throw failed.error;
+  }
+
+  async function handleSave() {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await saveScores();
+      if (onRefresh) await onRefresh();
+      setNotice('ì„ ìˆ˜ ì ìˆ˜ë¥¼ ì €ìž¥í–ˆìŠµë‹ˆë‹¤.');
+    } catch (e) { setError(e.message || 'ì ìˆ˜ ì €ìž¥ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.'); }
+    finally { setBusy(false); }
+  }
+
+  async function handleBalance() {
+    if (!canBalance) return;
+    if (!window.confirm('ìž…ë ¥í•œ ì ìˆ˜ë¥¼ ì €ìž¥í•œ ë’¤, íŒ€ìž¥ì„ í˜„ìž¬ íŒ€ì— ìœ ì§€í•˜ë©´ì„œ ë‚˜ë¨¸ì§€ ì„ ìˆ˜ë“¤ì„ ì ìˆ˜ í•©ê³„ê°€ ê· í˜•ì„ ì´ë£¨ë„ë¡ ë‹¤ì‹œ ë°°ì •í• ê¹Œìš”?')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await saveScores();
+      const { data, error: rpcError } = await supabase.rpc('balance_teams_by_score', { p_room_id: roomId });
+      if (rpcError) throw rpcError;
+      setNotice(typeof data === 'string' ? data : 'ì ìˆ˜ ê· í˜• íŒ€ ë°°ì •ì„ ì™„ë£Œí–ˆìŠµë‹ˆë‹¤.');
+      if (onRefresh) await onRefresh();
+    } catch (e) { setError(e.message || 'íŒ€ ë°°ì •ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.'); }
+    finally { setBusy(false); }
+  }
+
+  return <>
+  <section className="panel team-balance-panel">
+    <div className="panelhead">
+      <div className="balance-heading"><div className="balance-icon"><Scale size={18}/></div><div><h3>ì ìˆ˜ë³„ íŒ€ ë°°ì •</h3><p className="tiny">ê²½ë§¤ ì—†ì´ ì„ ìˆ˜ ì ìˆ˜ í•©ê³„ë¥¼ ê¸°ì¤€ìœ¼ë¡œ íŒ€ì„ ìžë™ êµ¬ì„±í•©ë‹ˆë‹¤.</p></div></div>
+      <span className="pill">ê´€ë¦¬ìž ì „ìš©</span>
+    </div>
+    {error && <div className="alert balance-message">{error}</div>}
+    {notice && <div className="success balance-message">{notice}</div>}
+    {!isAdmin && <div className="empty balance-empty"><ShieldCheck size={22}/><p>ê´€ë¦¬ìžë§Œ ì„ ìˆ˜ ì ìˆ˜ ìˆ˜ì • ë° íŒ€ ìžë™ ë°°ì •ì„ í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.</p></div>}
+    {isAdmin && <>
+      <div className="balance-rules">
+        <div><Users size={16}/><span>íŒ€ ìˆ˜ <strong>{teams.length}</strong></span></div>
+        <div><Scale size={16}/><span>ì„ ìˆ˜ ì ìˆ˜ <strong>0~100ì </strong></span></div>
+        <div><ShieldCheck size={16}/><span>íŒ€ìž¥ <strong>í˜„ìž¬ íŒ€ ìœ ì§€</strong></span></div>
+      </div>
+      {(room?.status !== 'setup' || hasAuction) && <div className="balance-warning">ì ìˆ˜ ë°°ì •ì€ ê²½ë§¤ ì‹œìž‘ ì „ ì¤€ë¹„ ìƒíƒœì—ì„œë§Œ ì‚¬ìš©í•  ìˆ˜ ìžˆì–´. ê²½ë§¤ ê¸°ë¡ì´ ìžˆëŠ” ë°©ì€ ê¸°ì¡´ ë°°ì • ë³´í˜¸ë¥¼ ìœ„í•´ ìž ê²¨ ìžˆì–´.</div>}
+      <div className="balance-content">
+        <div className="balance-score-list">
+          <div className="balance-subhead"><strong>ì„ ìˆ˜ë³„ ì ìˆ˜</strong><span className="tiny">{activePlayers.length}ëª… Â· ì ìˆ˜ ì§ì ‘ ìž…ë ¥</span></div>
+          {!activePlayers.length ? <div className="empty">ë¨¼ì € ê´€ë¦¬ìž ì„¤ì •ì—ì„œ ì„ ìˆ˜ë¥¼ ë“±ë¡í•´ ì£¼ì„¸ìš”.</div> : sortedPlayers.map(p => <div className="balance-player" key={p.id}>
+            <span className={'grade ' + (p.is_captain ? 'TL' : p.grade)}>{p.is_captain ? 'TL' : p.grade}</span>
+            <div className="grow"><strong>{p.name}{p.is_captain ? ' Â· íŒ€ìž¥' : ''}</strong><small>{p.is_captain ? 'íŒ€ìž¥ ê³ ì • ë°°ì •' : 'ì ìˆ˜ê°€ ë†’ì„ìˆ˜ë¡ íŒ€ í•©ê³„ ê³„ì‚°ì— ë” í¬ê²Œ ë°˜ì˜'}</small></div>
+            <label className="score-input"><span className="sr-only">{p.name} ì ìˆ˜</span><input aria-label={p.name + ' ì ìˆ˜'} type="number" min="0" max="100" step="1" value={scores[p.id] ?? 50} disabled={busy} onChange={e=>setScores(v=>({...v,[p.id]:e.target.value}))}/><small>ì </small></label>
+          </div>)}
+          <div className="balance-buttons"><button className="btn ghost" type="button" disabled={busy || !activePlayers.length} onClick={handleSave}><Save size={15}/>{busy ? 'ì²˜ë¦¬ ì¤‘â€¦' : 'ì ìˆ˜ ì €ìž¥'}</button><button className="btn primary" type="button" disabled={busy || !canBalance || !players.length} onClick={handleBalance}><WandSparkles size={15}/>ì ìˆ˜ ê· í˜• íŒ€ ìžë™ ë°°ì •</button></div>
+        </div>
+        <div className="balance-team-list">
+          <div className="balance-subhead"><strong>í˜„ìž¬ íŒ€ë³„ í•©ê³„</strong><button className="btn ghost balance-refresh" type="button" disabled={busy} onClick={onRefresh}><RefreshCw size={13}/>ìƒˆë¡œê³ ì¹¨</button></div>
+          {teamStats.map(team => <article className="balance-team" key={team.id}>
+            <div className="balance-team-head"><strong>{team.name}</strong><span><b>{team.total}</b>ì </span></div>
+            <div className="balance-meter"><span style={{width:Math.min(100,team.total/Math.max(1,teamStats.reduce((m,t)=>Math.max(m,t.total),0))*100)+'%'}}/></div>
+            <p className="tiny">{team.roster.length}ëª… Â· íŒ€ìž¥ {team.captain_name || 'ë¯¸ì§€ì •'}</p>
+            <div className="balance-roster">{team.roster.length ? team.roster.map(p=><span key={p.id}>{p.name} <b>{Number(scores[p.id] ?? p.skill_score ?? gradeDefault[p.grade] ?? 50)}</b></span>) : <span className="tiny">ì•„ì§ ë°°ì •ëœ ì„ ìˆ˜ê°€ ì—†ìŠµë‹ˆë‹¤.</span>}</div>
+          </article>)}
+          {teamStats.length > 1 && <p className="balance-difference">í˜„ìž¬ ìµœê³ Â·ìµœì € íŒ€ í•©ê³„ ì°¨ì´: <strong>{Math.max(...teamStats.map(t=>t.total))-Math.min(...teamStats.map(t=>t.total))}ì </strong></p>}
+        </div>
+      </div>
+      <p className="tiny balance-footnote">ê¸°ë³¸ ì ìˆ˜ëŠ” S=100, A=80, B=60, C=40, D=20ìœ¼ë¡œ ì‹œìž‘í•˜ë©° ì§ì ‘ ë°”ê¿€ ìˆ˜ ìžˆì–´. ìžë™ ë°°ì •ì€ ë†’ì€ ì ìˆ˜ ì„ ìˆ˜ë¶€í„° í˜„ìž¬ í•©ê³„ê°€ ê°€ìž¥ ë‚®ì€ íŒ€ì— ë°°ì •í•˜ê³ , íŒ€ìž¥ì€ ê¸°ì¡´ íŒ€ì— ìœ ì§€í•´. íŒ€ì› ìˆ˜ ì œí•œë„ ì ìš©ë¼.</p>
+    </>}
+  </section>
+  <DiscordTeamResults supabase={supabase} room={room} teams={teams} players={players} isAdmin={isAdmin} />
+  </>;
+}

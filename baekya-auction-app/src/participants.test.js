@@ -1,1 +1,114 @@
-aW1wb3J0IHRlc3QgZnJvbSAnbm9kZTp0ZXN0JzsKaW1wb3J0IGFzc2VydCBmcm9tICdub2RlOmFzc2VydC9zdHJpY3QnOwppbXBvcnQgeyBjbGFzc2lmeVJvb21QbGF5ZXJzLCBjb3VudEFwcGxpY2FudHMsIGZvcm1hdFJvb21TdW1tYXJ5IH0gZnJvbSAnLi9wYXJ0aWNpcGFudHMuanMnOwoKY29uc3QgcGxheWVycyA9IFsKICB7CiAgICBpZDogJ2FkbWluJywKICAgIG5hbWU6ICfqtIDrpqzsnpAnLAogICAgc3RhdHVzOiAnYXZhaWxhYmxlJywKICAgIGRpc2NvcmRfdXNlcl9pZDogJ3UtYWRtaW4nLAogICAgZ2FtZV9wcm9maWxlczogW3sgZ2FtZTogJ+umrOq3uCDsmKTruIwg66CI7KCE65OcJyB9XSwKICB9LAogIC4uLlsxLCAyLCAzXS5tYXAobiA9PiAoewogICAgaWQ6IGBjYXB0YWluLSR7bn1gLAogICAgc3RhdHVzOiAnYXZhaWxhYmxlJywKICAgIGRpc2NvcmRfdXNlcl9pZDogYGNhcHRhaW4tdXNlci0ke259YCwKICAgIGdhbWVfcHJvZmlsZXM6IFt7IGdhbWU6ICfrpqzqt7gg7Jik67iMIOugiOyghOuTnCcgfV0sCiAgfSkpLAogIC4uLkFycmF5LmZyb20oeyBsZW5ndGg6IDggfSwgKF8sIG4pID0+ICh7CiAgICBpZDogYGVsaWdpYmxlLSR7bn1gLAogICAgc3RhdHVzOiAnYXZhaWxhYmxlJywKICAgIGRpc2NvcmRfdXNlcl9pZDogYGVsaWdpYmxlLXVzZXItJHtufWAsCiAgICBnYW1lX3Byb2ZpbGVzOiBbeyBnYW1lOiAn66as6re4IOyYpOu4jCDroIjsoITrk5wnIH1dLAogIH0pKSwKICAuLi5bMSwgMl0ubWFwKG4gPT4gKHsKICAgIGlkOiBgbWlzc2luZy0ke259YCwKICAgIHN0YXR1czogJ2F2YWlsYWJsZScsCiAgICBkaXNjb3JkX3VzZXJfaWQ6IGBtaXNzaW5nLXVzZXItJHtufWAsCiAgICBnYW1lX3Byb2ZpbGVzOiBbXSwKICB9KSksCl07CmNvbnN0IGNhcHRhaW5Vc2VySWRzID0gWydjYXB0YWluLXVzZXItMScsICdjYXB0YWluLXVzZXItMicsICdjYXB0YWluLXVzZXItMyddOwoKdGVzdCgnMTQgcGxheWVyIHJvd3MgY2xhc3NpZnkgaW50byAzIGNhcHRhaW5zLCA5IGVsaWdpYmxlLCBhbmQgMiBtaXNzaW5nIHByb2ZpbGVzJywgKCkgPT4gewogIGNvbnN0IHJlc3VsdCA9IGNsYXNzaWZ5Um9vbVBsYXllcnMocGxheWVycywgeyBnYW1lOiAn66as6re4IOyYpOu4jCDroIjs¶»§q«^u%eµ%±­äÕÁ‰µ9Í‘]I±å¡İ1µIÁŒÉ9ÙµI™‘a9±°åÁi­Á%eµ¥%%¡hÉÑiMá™½Ea)åea­Õ…a9	¹)¡•M¡İ1µ‘¡‰]Y™!)Ùiµ±Íia5Á%eµ%!ÕhÉÑiXåİ´åµ…]á±äÕéˆÈÅ±-APÑièáÕhÉÑiMåAPÁhÉÑiM­Á-Mİ-%Á=İ½%éŒÉYå‘Õ­i]YİIaÅe]İ½¥%	åia8Å‰!EÕi]áÁhÉ±¥‰UÕ‰]İ-!APÑÕÁi­Í¥%	Íi]‘¡dÍ­Õ‰]İ-!APÑÕÁi­Í¥-QÍ-™M¬İœôô
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './participants.js';
+
+const players = [
+  { id: 'admin', name: 'ê´€ë¦¬ì', status: 'available', discord_user_id: 'u-admin', game_profiles: [{ game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ' }] },
+  ...[1, 2, 3].map(n => ({ id: `captain-${n}`, status: 'available', discord_user_id: `captain-user-${n}`, game_profiles: [{ game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ' }] })),
+  ...Array.from({ length: 8 }, (_, n) => ({ id: `eligible-${n}`, status: 'available', discord_user_id: `eligible-user-${n}`, game_profiles: [{ game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ' }] })),
+  ...[1, 2].map(n => ({ id: `missing-${n}`, status: 'available', discord_user_id: `missing-user-${n}`, game_profiles: [] }))
+];
+const captainUserIds = ['captain-user-1', 'captain-user-2', 'captain-user-3'];
+
+test('14 player rows classify into 3 captains, 9 eligible, and 2 missing profiles', () => {
+  const result = classifyRoomPlayers(players, { game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ', captainUserIds });
+  assert.equal(result.total, 14);
+  assert.equal(result.registered, 14);
+  assert.equal(result.captains.length, 3);
+  assert.equal(result.eligible.length, 9);
+  assert.equal(result.missingProfile.length, 2);
+  assert.equal(result.tempParticipant.length, 0);
+  assert.equal(new Set([
+    ...result.withdrawn, ...result.captains, ...result.tempParticipant, ...result.missingProfile, ...result.eligible
+  ]).size, players.length);
+  assert.match(formatRoomSummary(result), /ë“±ë¡ ì„ ìˆ˜ 14ëª… \(íŒ€ì¥ 3 Â· ê²½ë§¤ ëŒ€ìƒ 9 Â· í”„ë¡œí•„ ë¯¸ë“±ë¡ 2\)/);
+});
+
+test('balance rooms label eligible players as assignment targets', () => {
+  const result = classifyRoomPlayers([
+    { id: 'captain', status: 'available', is_captain: true },
+    { id: 'player-1', status: 'available', game_profiles: [] },
+    { id: 'player-2', status: 'available', game_profiles: [] }
+  ], { game: null });
+  const summary = formatRoomSummary(
+    result,
+    { pendingCount: 0 },
+    { targetLabel: 'ë°°ì • ëŒ€ìƒ' }
+  );
+  assert.match(summary, /ë°°ì • ëŒ€ìƒ 2/);
+  assert.doesNotMatch(summary, /ê²½ë§¤ ëŒ€ìƒ/);
+});
+
+test('applicant counts include unique pending and approved users, excluding rejected', () => {
+  const requests = [
+    { room_id: 'r1', user_id: 'a', status: 'pending' },
+    { room_id: 'r1', user_id: 'a', status: 'approved' },
+    { room_id: 'r1', user_id: 'b', status: 'approved' },
+    { room_id: 'r1', user_id: 'c', status: 'rejected' },
+    { room_id: 'r1', user_id: 'd', status: 'pending' },
+    { room_id: 'r2', user_id: 'z', status: 'approved' }
+  ];
+  assert.deepEqual(countApplicants(requests, 'r1'), { totalCount: 3, pendingCount: 2 });
+  assert.deepEqual(countApplicants(requests), { totalCount: 4, pendingCount: 2 });
+});
+
+test('temporary participant without a matching game profile is separated; matching profile is eligible', () => {
+  const result = classifyRoomPlayers([
+    { id: 'temp-no-profile', status: 'available', discord_user_id: null, game_profiles: [] },
+    { id: 'temp-with-profile', status: 'available', discord_user_id: null, game_profiles: [{ game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ' }] }
+  ], { game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ' });
+  assert.deepEqual(result.tempParticipant.map(p => p.id), ['temp-no-profile']);
+  assert.deepEqual(result.eligible.map(p => p.id), ['temp-with-profile']);
+});
+
+test('game-unset rooms preserve legacy eligibility, including temporary participants', () => {
+  const sample = [
+    { id: 'regular', status: 'available', discord_user_id: 'u1', game_profiles: [] },
+    { id: 'temporary', status: 'available', discord_user_id: null, game_profiles: [] },
+    { id: 'captain', status: 'available', is_captain: true },
+    { id: 'withdrawn', status: 'withdrawn', discord_user_id: 'u2' }
+  ];
+  const game = null;
+  const result = classifyRoomPlayers(sample, { game });
+  const legacy = sample.filter(p =>
+    !p.is_captain && p.status !== 'withdrawn' &&
+    (!game || (Array.isArray(p.game_profiles) && p.game_profiles.some(g => g?.game === game)))
+  );
+  assert.deepEqual(result.eligible.map(p => p.id), legacy.map(p => p.id));
+  assert.equal(result.missingProfile.length, 0);
+  assert.deepEqual(result.tempParticipant, []);
+});
+
+test('withdrawn players are classified only as withdrawn, even if captain', () => {
+  const result = classifyRoomPlayers([
+    { id: 'withdrawn-captain', status: 'withdrawn', is_captain: true }
+  ], { game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ' });
+  assert.deepEqual(result.withdrawn.map(p => p.id), ['withdrawn-captain']);
+  assert.equal(result.captains.length, 0);
+  assert.equal(result.eligible.length, 0);
+});
+
+test('captainUserIds alone is sufficient to classify a captain', () => {
+  const result = classifyRoomPlayers([
+    { id: 'captain', status: 'available', discord_user_id: 'team-lead', game_profiles: [] }
+  ], { game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ', captainUserIds: ['team-lead'] });
+  assert.equal(result.captains.length, 1);
+  assert.equal(result.missingProfile.length, 0);
+});
+
+test('eligible list matches the existing auction eligibility predicate', () => {
+  const sample = [
+    ...players,
+    { id: 'temporary-no-profile', status: 'available', discord_user_id: null, game_profiles: [] },
+    { id: 'withdrawn', status: 'withdrawn', discord_user_id: 'withdrawn-user', game_profiles: [{ game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ' }] }
+  ];
+  const game = 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ';
+  const ids = ['captain-user-1', 'captain-user-2', 'captain-user-3'];
+  const result = classifyRoomPlayers(sample, { game, captainUserIds: ids });
+  const legacy = sample.filter(p =>
+    !p.is_captain && p.status !== 'withdrawn' &&
+    !(p.discord_user_id && ids.includes(p.discord_user_id)) &&
+    (!game || (Array.isArray(p.game_profiles) && p.game_profiles.some(g => g?.game === game)))
+  );
+  assert.deepEqual(result.eligible.map(p => p.id), legacy.map(p => p.id));
+});

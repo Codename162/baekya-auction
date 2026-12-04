@@ -1,1 +1,78 @@
-aW1wb3J0IHRlc3QgZnJvbSAnbm9kZTp0ZXN0JzsKaW1wb3J0IGFzc2VydCBmcm9tICdub2RlOmFzc2VydC9zdHJpY3QnOwppbXBvcnQgeyBidWlsZE9wZXJhdGlvbnNDaGVja3MgfSBmcm9tICcuL29wZXJhdGlvbnNDaGVja3MuanMnOwoKdGVzdCgncmVwb3J0cyBtaXNzaW5nIHRlYW1zIGFuZCBjYXB0YWlucyBiZWZvcmUgZXZlbnQgc3RhcnRzJywgKCkgPT4gewogIGNvbnN0IGNoZWNrcyA9IGJ1aWxkT3BlcmF0aW9uc0NoZWNrcyh7CiAgICByb29tOiB7IGlkOiAncjEnLCBzdGF0dXM6ICdzZXR1cCcsIHRlYW1fc2l6ZTogNSB9LAogICAgcm9vbXM6IFt7IGlkOiAncjEnIH1dLAogICAgdGVhbXM6IFt7IGlkOiAndDEnLCBuYW1lOiAnMe2MgCcgfV0sCiAgICBwbGF5ZXJzOiBbXSwKICAgIGhpc3Rvcnk6IFtdLAogICAgcHJvZmlsZXM6IFtdLAogIH0pOwogIGFzc2VydC5lcXVhbChjaGVja3MuZmluZChpdGVtID0+IGl0ZW0uaWQgPT09ICd0ZWFtcycpLmxldmVsLCAnZXJyb3InKTsKICBhc3NlcnQuZXF1YWwoY2hlY2tzLmZpbmQoaXRlbSA9PiBpdGVtLmlkID09PSAnY2FwdGFpbnMnKS5sZXZlbCwgJ3dhcm4nKTsKfSk7Cgp0ZXN0KCdkZXRlY3RzIG92ZXJmaWxsZWQgcm9zdGVyIGFuZCBkdXBsaWNhdGUgbGlua2VkIERpc2NvcmQgYWNjb3VudHMnLCAoKSA9PiB7CiAgY29uc3QgY2hlY2tzID0gYnVpbGRPcGVyYXRpb25zQ2hlY2tzKHsKICAgIHJvb206IHsgaWQ6ICdyMScsIHN0YXR1czogJ3NldHVwJywgdGVhbV9zaXplOiAyIH0sCiAgICByb29tczogW3sgaWQ6ICdyMScgfV0sCiAgICB0ZWFtczogW3sgaWQ6ICd0MScsIG5hbWU6ICcx7YyAJywgY2FwdGFpbl91c2VyX2lkOiAndTEnIH1dLAogICAgcGxheWVyczogWwogICAgICB7IGlkOiAncDEnLCBuYW1lOiAn6rCAJywgdGVhbV9pZDogJ3QxJywgZGlzY29yZF91c2VyX2lkOiAndTInIH0sCiAgICAgIHsgaWQ6ICdwMicsIG5hbWU6ICfrgpgnLCB0ZWFtX2lkOiAndDEnLCBkaXNjb3JkX3VzZXJfaWQ6ICd1MicgfSwKICAgICAgeyBpZDogJ3AzJywgbmFtZTogJ+uLpCcsIHRlYW1faWQ6ICd0MScsIGRpc2NvcmRfdXNlcl9pZDogJ3UzJyB9LAogICAgXSwKICAgIGhpc3Rvcnk6IFtdLAogICAgcHJvZmlsZXM6IFtdLAogIH0pOwog���q�^
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildOperationsChecks } from './operationsChecks.js';
+
+test('reports missing teams and captains before event starts', () => {
+  const checks = buildOperationsChecks({ room: { id: 'r1', status: 'setup', team_size: 5 }, rooms: [{ id: 'r1' }], teams: [{ id: 't1', name: '1팀' }], players: [], history: [], profiles: [] });
+  assert.equal(checks.find((item) => item.id === 'teams').level, 'error');
+  assert.equal(checks.find((item) => item.id === 'captains').level, 'warn');
+});
+
+test('detects overfilled roster and duplicate linked Discord accounts', () => {
+  const checks = buildOperationsChecks({
+    room: { id: 'r1', status: 'setup', team_size: 2 }, rooms: [{ id: 'r1' }],
+    teams: [{ id: 't1', name: '1팀', captain_user_id: 'u1' }],
+    players: [
+      { id: 'p1', name: '가', team_id: 't1', discord_user_id: 'u2' },
+      { id: 'p2', name: '나', team_id: 't1', discord_user_id: 'u2' },
+      { id: 'p3', name: '다', team_id: 't1', discord_user_id: 'u3' }
+    ], history: [], profiles: []
+  });
+  assert.equal(checks.find((item) => item.id === 'roster').level, 'error');
+  assert.equal(checks.find((item) => item.id === 'duplicates').level, 'warn');
+});
+
+test('detects sold players without a team and missing active auction player', () => {
+  const checks = buildOperationsChecks({
+    room: { id: 'r1', status: 'running', current_player_id: 'missing', team_size: 5 },
+    rooms: [{ id: 'r1' }], teams: [{ id: 't1', name: '1팀', captain_user_id: 'u1' }],
+    players: [{ id: 'p1', name: '미배정', status: 'sold', is_captain: false }], history: [], profiles: [{ id: 'u1' }]
+  });
+  assert.equal(checks.find((item) => item.id === 'unassigned').level, 'error');
+  assert.equal(checks.find((item) => item.id === 'auction').level, 'error');
+});
+
+test('flags duplicate captains, invalid team links, and negative budgets', () => {
+  const checks = buildOperationsChecks({
+    room: { id: 'r1', status: 'setup', team_size: 5 },
+    rooms: [{ id: 'r1' }],
+    teams: [
+      { id: 't1', name: '1팀', captain_user_id: 'u1', budget: 30 },
+      { id: 't2', name: '2팀', captain_user_id: 'u1', budget: -1 }
+    ],
+    players: [{ id: 'p1', name: '잘못된 소속', status: 'available', team_id: 'missing-team' }],
+    history: [], profiles: []
+  });
+  assert.equal(checks.find((item) => item.id === 'captain-duplicates').level, 'error');
+  assert.equal(checks.find((item) => item.id === 'team-links').level, 'error');
+  assert.equal(checks.find((item) => item.id === 'budget').level, 'error');
+});
+
+test('treats a running auction without a valid auctioning player as an error', () => {
+  const checks = buildOperationsChecks({
+    room: { id: 'r1', status: 'running', current_player_id: 'p1', team_size: 5 },
+    rooms: [{ id: 'r1' }],
+    teams: [{ id: 't1', name: '1팀', captain_user_id: 'u1' }, { id: 't2', name: '2팀', captain_user_id: 'u2' }],
+    players: [{ id: 'p1', name: '대기 선수', status: 'available' }],
+    history: [], profiles: [{ id: 'u1' }]
+  });
+  assert.equal(checks.find((item) => item.id === 'auction').level, 'error');
+});
+
+
+test('ignores withdrawn players when checking stale team links and roster limits', () => {
+  const checks = buildOperationsChecks({
+    room: { id: 'r1', status: 'setup', team_size: 1 },
+    rooms: [{ id: 'r1' }],
+    teams: [{ id: 't1', name: '1팀', captain_user_id: 'u1', budget: 20 }],
+    players: [
+      { id: 'p1', name: '참가 제외 선수', status: 'withdrawn', team_id: 'deleted-team', captain_team_id: 'missing-team' },
+      { id: 'p2', name: '정상 선수', status: 'available', team_id: 't1' }
+    ],
+    history: [],
+    profiles: [{ id: 'u1' }]
+  });
+
+  assert.equal(checks.find((item) => item.id === 'team-links').level, 'ok');
+  assert.equal(checks.find((item) => item.id === 'roster').level, 'ok');
+});

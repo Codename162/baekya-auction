@@ -1,1 +1,72 @@
-aW1wb3J0IFJlYWN0IGZyb20gJ3JlYWN0JzsKaW1wb3J0IHsgQWxlcnRDaXJjbGUsIFVzZXJSb3VuZCwgVXNlcnNSb3VuZCB9IGZyb20gJ2x1Y2lkZS1yZWFjdCc7CmltcG9ydCB7IGZvcm1hdFJvb21TdW1tYXJ5IH0gZnJvbSAnLi9wYXJ0aWNpcGFudHMuanMnOwppbXBvcnQgJy4vUGFydGljaXBhbnRzLmNzcyc7CgpleHBvcnQgZGVmYXVsdCBmdW5jdGlvbiBQYXJ0aWNpcGFudFBhbmVsKHsKICBjbGFzc2lmaWNhdGlvbiwKICBhcHBsaWNhbnRTdW1tYXJ5LAogIHNlc3Npb25Vc2VySWQsCiAgb25OYXZpZ2F0ZSwKICBjb21wYWN0ID0gZmFsc2UsCn0pIHsKICBpZiAoIWNsYXNzaWZpY2F0aW9uKSByZXR1cm4gbnVsbDsKICBjb25zdCBtaW5lTmVlZHNQcm9maWxlID0gY2xhc3NpZmljYXRpb24ubWlzc2luZ1Byb2ZpbGUuc29tZSgKICAgIHBsYXllciA9PiBwbGF5ZXIuZGlzY29yZF91c2VyX2lkID09PSBzZXNzaW9uVXNlcklkLAogICk7CiAgY29uc3QgZXhjbHVkZWQgPSBbCiAgICAuLi5jbGFzc2lmaWNhdGlvbi5taXNzaW5nUHJvZmlsZS5tYXAocGxheWVyID0+ICh7CiAgICAgIC4uLnBsYXllciwKICAgICAgcmVhc29uOiAn7J20IOuwqeyXkOyEnCDsgqzsmqntlZjripQg6rKM7J6EIO2UhOuhnO2VhOydtCDsl4bsirXri4jri6QuJywKICAgICAga2luZDogJ3Byb2ZpbGUnLAogICAgfSkpLAogICAgLi4uY2xhc3NpZmljYXRpb24udGVtcFBhcnRpY2lwYW50Lm1hcChwbGF5ZXIgPT4gKHsKICAgICAgLi4ucGxheWVyLAogICAgICByZWFzb246ICdEaXNjb3JkIOuvuOyXsOuPmSDsnoTsi5wg7LC46rCA7J6Q6528IOydtCDrsKnsnZgg6rK966ekIOuMgOyDgeyXkOyEnCDsoJzsmbjrkKnri4jri6QuJywKICAgICAga2luZDogJ3RlbXBvcmFyeScsCiAgICB9KSksCiAgXTsKCiAgcmV0dXJuICgKICAgIDxzZWN0aW9uIGNsYXNzTmFtZT17YHBhcnRpY2lwYW50LXBhbmVsIHBhbmVsICR7Y29tcGFjdCA/ICdwYXJ0aWNpcGFudC1wYW5lbC1jb21wYWN0JyA6ICcnfWB9PgogICAgICA8ZGl2IGNsYXNzTmFtZT0icGFydGljaXBhbnQtcGFuZWwtaGVhZGluZyI+CiAgICAgICAgPGRpdj4KICAgICAgICAgIDxwIGNsYXNzTmFtZT0iZXllYnJvdyI+Uk9PTSBQQVJUSUNJUEFOVFM8L3A+CiAgICAg���q�^
+import React from 'react';
+import { AlertCircle, UserRound, UsersRound } from 'lucide-react';
+import { formatRoomSummary } from './participants.js';
+import './Participants.css';
+
+export default function ParticipantPanel({
+  classification,
+  applicantSummary,
+  sessionUserId,
+  onNavigate,
+  compact = false
+}) {
+  if (!classification) return null;
+  const mineNeedsProfile = classification.missingProfile.some(
+    player => player.discord_user_id === sessionUserId
+  );
+  const excluded = [
+    ...classification.missingProfile.map(player => ({
+      ...player,
+      reason: '이 방에서 사용하는 게임 프로필이 없습니다.',
+      kind: 'profile'
+    })),
+    ...classification.tempParticipant.map(player => ({
+      ...player,
+      reason: 'Discord 미연동 임시 참가자라 이 방의 경매 대상에서 제외됩니다.',
+      kind: 'temporary'
+    }))
+  ];
+
+  return (
+    <section className={`participant-panel panel ${compact ? 'participant-panel-compact' : ''}`}>
+      <div className="participant-panel-heading">
+        <div>
+          <p className="eyebrow">ROOM PARTICIPANTS</p>
+          <h3><UsersRound size={17}/> 참가자 현황</h3>
+        </div>
+        <span className="participant-panel-count">{classification.registered}명 등록</span>
+      </div>
+      <p className="participant-panel-summary">
+        {formatRoomSummary(classification, applicantSummary)}
+      </p>
+      {mineNeedsProfile && !compact && (
+        <div className="participant-profile-notice" role="status">
+          <AlertCircle size={17}/>
+          <span>이 방의 게임 프로필이 없어 경매 대상에서 제외되어 있습니다.</span>
+          <button type="button" className="btn ghost" onClick={() => onNavigate?.('profiles')}>
+            <UserRound size={14}/> 게임 프로필 등록
+          </button>
+        </div>
+      )}
+      {!compact && excluded.length > 0 && (
+        <div className="participant-excluded-list">
+          <strong>경매 대상 제외 인원</strong>
+          {excluded.map(player => (
+            <div className="participant-excluded-row" key={player.id}>
+              <span className={`participant-excluded-icon ${player.kind}`}>
+                {player.kind === 'profile' ? <AlertCircle size={15}/> : <UserRound size={15}/>}
+              </span>
+              <div>
+                <strong>{player.name || '이름 없는 참가자'}</strong>
+                <small>{player.reason}</small>
+              </div>
+              {player.kind === 'profile' && (
+                <span className="participant-excluded-tag">프로필 필요</span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
