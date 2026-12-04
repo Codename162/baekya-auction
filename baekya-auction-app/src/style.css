@@ -2044,3 +2044,14 @@ button, .btn { -webkit-tap-highlight-color: transparent; }
 
 .profile-game-badges>span{display:inline-flex;align-items:center;padding:3px 8px;border:1px solid #a99cff35;border-radius:999px;background:#a78bfa18;color:#ddd6fe;font-size:10px;white-space:nowrap}
 .profile-game-badges>.profile-admin-grade{font-weight:900}
+
+
+/* Game tier and admin grade labels in auction room rosters */
+.roster-profile-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:11px;line-height:1.4;color:var(--muted,#9ca3af)}
+.roster-profile-meta>span,.roster-profile-meta>b{display:inline-flex;align-items:center;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:999px;padding:2px 7px;font-weight:700}
+.roster-profile-meta>b{color:var(--text,#f3f4f6)}
+.roster-profile-meta .grade-S{color:#f4d06f;border-color:rgba(244,208,111,.4);background:rgba(244,208,111,.1)}
+.roster-profile-meta .grade-A{color:#c4a7ff;border-color:rgba(196,167,255,.35);background:rgba(196,167,255,.1)}
+.roster-profile-meta .grade-B{color:#8fc7ff;border-color:rgba(143,199,255,.35);background:rgba(143,199,255,.1)}
+.roster-profile-meta .grade-C{color:#8fe0c0;border-color:rgba(143,224,192,.35);background:rgba(143,224,192,.1)}
+.roster-profile-meta .grade-D,.roster-profile-meta .grade-unset{color:var(--muted,#9ca3af)}
