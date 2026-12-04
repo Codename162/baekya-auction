@@ -15,6 +15,7 @@ import AccountSettings from './AccountSettings.jsx';
 import RoomAccess from './RoomAccess.jsx';
 import ParticipantPanel from './ParticipantPanel.jsx';
 import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './participants.js';
+import { getDiscordAvatarUrl } from './discordAvatar.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -81,6 +82,7 @@ function App() {
   const myTeam = teams.find(t => t.captain_user_id === session?.user?.id);
   const currentPlayer = players.find(p => p.id === room?.current_player_id) || null;
   const currentPlayerProfile = currentPlayer ? profiles.find(p => p.id === currentPlayer.discord_user_id) : null;
+  const currentPlayerAvatarUrl = currentPlayer ? getDiscordAvatarUrl(currentPlayerProfile, currentPlayer.discord_user_id === session?.user?.id ? session?.user : null) : '';
   const getRoomGameProfile = player => (Array.isArray(player?.game_profiles) ? player.game_profiles : []).find(g => g?.game === (room?.game || '리그 오브 레전드')) || null;
   const currentGameProfile = currentPlayer ? getRoomGameProfile(currentPlayer) : null;
   const currentGameFavorites = Array.isArray(currentGameProfile?.favorites)
@@ -310,7 +312,14 @@ function App() {
         setError('계정 권한 정보를 불러오지 못했습니다: ' + profileError.message);
         return;
       }
-      setProfile(data || null);
+      const avatarUrl = getDiscordAvatarUrl(data, session.user);
+      let nextProfile = data || null;
+      if (data && avatarUrl && data.avatar_url !== avatarUrl) {
+        const { error: avatarUpdateError } = await supabase.from('profiles')
+          .update({ avatar_url: avatarUrl }).eq('id', session.user.id);
+        if (!avatarUpdateError) nextProfile = { ...data, avatar_url: avatarUrl };
+      }
+      setProfile(nextProfile);
     })();
     return () => { cancelled = true; };
   }, [session?.user?.id]);
@@ -636,9 +645,8 @@ function App() {
     <section className="auction-insights"><div className="stat"><small>총 낙찰</small><strong>{auctionStats?.total_sold ?? history.length}명</strong><span>현재 경매방</span></div><div className="stat"><small>평균 낙찰가</small><strong>{auctionStats?.average_price ?? (history.length ? (history.reduce((s,h)=>s+Number(h.price||0),0)/history.length).toFixed(1) : '0')}P</strong><span>전체 선수 기준</span></div><div className="stat"><small>최고 낙찰가</small><strong>{auctionStats?.highest_price ?? (history.length ? Math.max(...history.map(h=>Number(h.price||0))) : 0)}P</strong><span>{auctionStats?.highest_player || (history.length ? [...history].sort((a,b)=>Number(b.price)-Number(a.price))[0]?.player_name : '기록 없음')}</span></div><div className="stat"><small>총 사용 포인트</small><strong>{auctionStats?.total_spent ?? history.reduce((s,h)=>s+Number(h.price||0),0)}P</strong><span>모든 팀 합계</span></div></section>
     <div className="columns"><section className="panel"><div className="panelhead"><h3>현재 경매</h3><span className="pill">최대 +5P 입찰</span></div>{currentPlayer ? <div className={`auction auction-live ${auctionSecondsLeft <= 5 ? 'auction-ending' : ''}`}><div className="auction-ambient" aria-hidden="true"/><div className="playerhead auction-playerhead">
   <div className="auction-profile-frame">
-    {currentPlayerProfile?.avatar_url
-      ? <img className="auction-player-avatar" src={currentPlayerProfile.avatar_url} alt={`${currentPlayer.name} 프로필`} onError={e=>{e.currentTarget.style.display="none";}}/>
-      : <div className="avatar">{currentPlayer.name.slice(0,1).toUpperCase()}</div>}
+    {currentPlayerAvatarUrl ? <img className="auction-player-avatar" src={currentPlayerAvatarUrl} alt={`${currentPlayer.name} 프로필`} onError={e=>{e.currentTarget.style.display="none"; const fallback=e.currentTarget.nextElementSibling; if(fallback) fallback.style.display="flex";}}/> : null}
+    <div className="avatar" style={{display:currentPlayerAvatarUrl?'none':'flex'}}>{currentPlayer.name.slice(0,1).toUpperCase()}</div>
   </div>
   <div className="auction-player-identity">
     <div className="auction-player-eyebrow">
