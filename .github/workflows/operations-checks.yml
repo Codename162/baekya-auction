@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
-      - run: node --test src/operationsChecks.test.js
+      - run: npm test
         working-directory: baekya-auction-app
       - run: npm install --ignore-scripts && npm run build
         working-directory: baekya-auction-app
