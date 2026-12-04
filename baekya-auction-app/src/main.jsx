@@ -342,6 +342,23 @@ function App() {
     return () => { cancelled = true; };
   }, [session, roomId, isAdmin, activeSection]);
 
+  // Register the signed-in member in each auction room as soon as access is granted.
+  // The RPC is idempotent, so revisiting the room safely refreshes an existing player.
+  useEffect(() => {
+    if (!session?.user?.id || !supabase || !roomId || roomAccess !== true || room?.room_type !== 'auction') return;
+    let cancelled = false;
+    (async () => {
+      const { error: registerError } = await supabase.rpc('register_discord_player', { p_room_id: roomId });
+      if (cancelled) return;
+      if (registerError) {
+        setError(current => current || '경매 선수 등록에 실패했습니다: ' + registerError.message);
+        return;
+      }
+      await loadAll();
+    })();
+    return () => { cancelled = true; };
+  }, [session?.user?.id, roomId, roomAccess, room?.room_type]);
+
   // Re-check room access as soon as an admin approves the member.
   // The resulting roomAccess=true immediately triggers player registration.
   useEffect(() => {
