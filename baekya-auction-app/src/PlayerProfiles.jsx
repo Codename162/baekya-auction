@@ -80,7 +80,7 @@ const serializeGames = games => (games || []).map(g => ({
   notes: String(g.notes || '').trim().slice(0, 240)
 })).filter(g => g.game);
 
-function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로필 저장', saveNotice = '', allowGradeEdit = false }) {
+function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로필 저장', saveNotice = '', allowGradeEdit = false, editorTitle = '게임 프로필', editorDescription = '게임별 정보를 등록하고 수정할 수 있습니다.' }) {
   const nextAvailableGame = () => GAME_OPTIONS.find(game => !games.some(item => item.game === game)) || '기타';
   const [draft, setDraft] = useState(() => blankGame(nextAvailableGame()));
   const [editingIndex, setEditingIndex] = useState(null);
@@ -158,7 +158,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
 
   return <div className="global-profile-editor">
     <div className="profile-game-editor-heading">
-      <div><strong>내 게임 프로필</strong><p className="tiny">게임을 하나씩 추가하면 아래 목록에 차곡차곡 쌓입니다.</p></div>
+      <div><strong>{editorTitle}</strong><p className="tiny">{editorDescription}</p></div>
       <button className="btn ghost" type="button" onClick={beginAdd} disabled={games.length >= GAME_OPTIONS.length}><Plus size={14}/> 게임 추가</button>
     </div>
     {games.length > 0 && <div className="profile-added-games">
@@ -271,7 +271,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
         setError('전체 멤버 프로필을 불러오지 못했습니다: ' + queryError.message);
         setAdminProfiles([]);
       } else {
-        setAdminProfiles((data || []).filter(row => Array.isArray(row.game_profiles) && row.game_profiles.length > 0));
+        setAdminProfiles(data || []);
       }
     }
     loadAllMemberProfiles();
@@ -406,7 +406,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           </article>)}</div> : <div className="saved-profile-empty">아직 저장된 게임 프로필이 없습니다. 아래에서 게임 정보를 등록해 주세요.</div>}
         </div>
         <div className="profile-editor-divider"><strong>프로필 등록 및 수정</strong><span>수정한 내용은 저장 버튼을 눌러야 반영됩니다.</span></div>
-        <GameProfileEditor games={myGames} onChange={next => { myProfileDirtyRef.current = true; setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice} allowGradeEdit={isAdmin}/>
+        <GameProfileEditor games={myGames} onChange={next => { myProfileDirtyRef.current = true; setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice} allowGradeEdit={isAdmin} editorTitle="내 게임 프로필 편집" editorDescription="게임을 선택해 티어와 포지션을 입력하세요. 수정 후 변경사항 저장을 누르면 완료됩니다." saveLabel="내 프로필 저장"/>
       </> : <p className="muted">저장된 프로필을 불러오는 중…</p>}
     </div>
     <div className="profile-tools panel">
@@ -419,7 +419,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
         <div className="admin-profile-list">{visibleAdminProfiles.map(member => <article className="admin-member-row" key={member.id}>
           <div className="admin-member-summary">
             {member.avatar_url ? <img className="profile-discord-avatar" src={member.avatar_url} alt="" loading="lazy" referrerPolicy="no-referrer"/> : <span className="profile-discord-avatar profile-discord-avatar-fallback">{(member.discord_username || '?').slice(0,1).toUpperCase()}</span>}
-            <div className="admin-member-name"><strong>{member.discord_username || '이름 없는 멤버'}</strong><span>{profileGames(member).length}개 게임 프로필 등록</span></div>
+            <div className="admin-member-name"><strong>{member.discord_username || '이름 없는 멤버'}</strong><span>{profileGames(member).length ? profileGames(member).length + '개 게임 프로필 등록' : '아직 등록된 프로필이 없습니다'}</span></div>
           </div>
           <AdminProfileEditor player={{ id: member.id, discord_user_id: member.id, name: member.discord_username || '멤버' }} initialGames={profileGames(member)} busy={busyId===member.id} onSave={nextGames=>saveGlobalMemberProfile(member,nextGames)}/>
         </article>)}</div>
@@ -428,7 +428,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           <span>{adminPage} / {adminPageCount} 페이지 <small>· {filteredAdminProfiles.length}명</small></span>
           <button className="btn ghost" type="button" disabled={adminPage >= adminPageCount} onClick={() => setAdminPage(p => Math.min(adminPageCount, p + 1))}>다음</button>
         </div>
-      </> : <div className="empty">{adminProfiles.length ? '검색 결과가 없습니다.' : '아직 게임 프로필을 등록한 멤버가 없습니다.'}</div>}
+      </> : <div className="empty">{adminProfiles.length ? '검색 결과가 없습니다.' : '표시할 멤버가 없습니다.'}</div>}
     </section>}
     {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
     {loading && <p className="muted">대회 기록을 불러오는 중…</p>}
@@ -466,7 +466,7 @@ function AdminProfileEditor({ player, initialGames, busy, onSave }) {
   const [games, setGames] = useState(initialGames);
   useEffect(() => { setGames(initialGames); }, [initialGames]);
   return <div className="profile-edit">
-    {open ? <><GameProfileEditor games={games} onChange={setGames} busy={busy} onSave={nextGames => onSave(nextGames ?? games)} saveLabel="선수 프로필 저장" allowGradeEdit/><button className="btn ghost full" type="button" onClick={() => setOpen(false)}>닫기</button></> :
-      <button className="btn ghost full" type="button" onClick={() => { setGames(initialGames); setOpen(true); }}>관리자 · 프로필 편집</button>}
+    {open ? <><GameProfileEditor games={games} onChange={setGames} busy={busy} onSave={nextGames => onSave(nextGames ?? games)} saveLabel="변경사항 저장" allowGradeEdit editorTitle="회원 게임 프로필" editorDescription="게임별 티어와 관리자 지정 등급을 한곳에서 수정할 수 있습니다."/><button className="btn ghost full" type="button" onClick={() => setOpen(false)}>닫기</button></> :
+      <button className="btn ghost full" type="button" onClick={() => { setGames(initialGames); setOpen(true); }}>프로필 관리</button>}
   </div>;
 }
