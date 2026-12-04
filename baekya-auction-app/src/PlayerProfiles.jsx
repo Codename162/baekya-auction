@@ -85,6 +85,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
   const [draft, setDraft] = useState(() => blankGame(nextAvailableGame()));
   const [editingIndex, setEditingIndex] = useState(null);
   const [formOpen, setFormOpen] = useState(games.length === 0);
+  const [draftChanged, setDraftChanged] = useState(false);
 
   useEffect(() => {
     if (!games.length && editingIndex === null) setFormOpen(true);
@@ -94,15 +95,20 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
     }
   }, [games.length]);
 
-  const updateDraft = patch => setDraft(current => ({ ...current, ...patch }));
+  const updateDraft = patch => {
+    setDraftChanged(true);
+    setDraft(current => ({ ...current, ...patch }));
+  };
   const beginAdd = () => {
     setEditingIndex(null);
     setDraft(blankGame(nextAvailableGame()));
+    setDraftChanged(false);
     setFormOpen(true);
   };
   const beginEdit = index => {
     setEditingIndex(index);
     setDraft(normalizeGame(games[index]));
+    setDraftChanged(false);
     setFormOpen(true);
   };
   const removeGame = index => {
@@ -125,7 +131,25 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
     setEditingIndex(null);
     const remaining = GAME_OPTIONS.find(game => game !== normalized.game && !games.some(item => item.game === game));
     setDraft(blankGame(remaining || '기타'));
+    setDraftChanged(false);
     setFormOpen(false);
+  };
+
+  const saveAll = () => {
+    let nextGames = games;
+    if (formOpen && draftChanged) {
+      const normalized = normalizeGame(draft);
+      const duplicate = games.some((item, index) => item.game === normalized.game && index !== editingIndex);
+      if (duplicate) {
+        window.alert('같은 게임은 한 번만 등록할 수 있습니다.');
+        return;
+      }
+      nextGames = editingIndex === null
+        ? [...games, normalized]
+        : games.map((item, index) => index === editingIndex ? normalized : item);
+      onChange(nextGames);
+    }
+    onSave(nextGames);
   };
 
   const g = draft;
@@ -183,7 +207,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
       <button className="btn primary full" type="button" onClick={addToList}>{editingIndex === null ? '이 게임 추가' : '수정 내용 적용'}</button>
     </div>}
     {!games.length && !formOpen && <div className="empty">아직 등록된 게임이 없습니다. 게임 추가를 눌러 시작하세요.</div>}
-    <button className="btn primary full" type="button" disabled={busy} onClick={onSave}><Save size={14}/>{busy ? '저장 중…' : saveLabel}</button>
+    <button className="btn primary full" type="button" disabled={busy} onClick={saveAll}><Save size={14}/>{busy ? '저장 중…' : saveLabel}</button>
     {saveNotice && <div className="profile-save-success" role="status"><span>✓</span><div><strong>저장 완료</strong><small>{saveNotice}</small></div></div>}
   </div>;
 }
