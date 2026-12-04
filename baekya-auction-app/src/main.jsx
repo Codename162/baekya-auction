@@ -70,7 +70,6 @@ function App() {
   const [newRoomTeamCount, setNewRoomTeamCount] = useState('3');
   const [newRoomType, setNewRoomType] = useState('auction');
   const [newRoomGame, setNewRoomGame] = useState('리그 오브 레전드');
-  const [autoRegisteredKey, setAutoRegisteredKey] = useState('');
   const [timerNow, setTimerNow] = useState(Date.now());
   const [auctionStats, setAuctionStats] = useState(null);
   const [celebration, setCelebration] = useState(false);
@@ -352,30 +351,6 @@ function App() {
     };
   }, [session?.user?.id, roomId, isAdmin]);
 
-  useEffect(() => {
-    if (!session?.user?.id || !supabase || !roomId) return;
-    const selectedRoom = rooms.find(r => r.id === roomId);
-    if (!selectedRoom || selectedRoom.status === 'finished') return;
-    const registrationKey = `${session.user.id}:${roomId}`;
-    if (autoRegisteredKey === registrationKey || roomAccess !== true) return;
-    let cancelled = false;
-    (async () => {
-      const { data, error: registrationError } = await supabase.rpc('register_discord_player', { p_room_id: roomId });
-      if (cancelled) return;
-      if (registrationError) {
-        setError('선수 자동 등록에 실패했습니다: ' + registrationError.message);
-        return;
-      }
-      setAutoRegisteredKey(registrationKey);
-      if (data?.status === 'registered') {
-        setNotice(`${data.name || 'Discord 사용자'}님이 선수 목록에 자동 등록되었습니다.`);
-      }
-      // Reload even if the member was already registered, so the approved
-      // member appears in the selected room without a manual page refresh.
-      await loadAll();
-    })();
-    return () => { cancelled = true; };
-  }, [session, roomId, rooms, autoRegisteredKey, roomAccess, activeSection ]);
   useEffect(() => {
     const timer = window.setInterval(() => setTimerNow(Date.now()), 250);
     return () => window.clearInterval(timer);

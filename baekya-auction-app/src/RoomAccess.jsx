@@ -76,10 +76,31 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
   async function reviewRequest(request, status) {
     setBusy(true); setError(''); setNotice('');
     try {
-      const { error: updateError } = await supabase.from('room_access_requests').update({ status, reviewed_at: new Date().toISOString(), reviewed_by: session.user.id }).eq('id', request.id);
-      if (updateError) throw updateError;
+      const { error: reviewError } = await supabase.rpc('review_room_access_request', {
+        p_request_id: request.id,
+        p_status: status
+      });
+      if (reviewError) throw reviewError;
+
+      if (status === 'approved') {
+        const { data: memberProfile, error: profileError } = await supabase
+          .from('profiles')
+          .select('game_profiles')
+          .eq('id', request.user_id)
+          .maybeSingle();
+        if (profileError) throw profileError;
+
+        const { error: syncError } = await supabase.rpc('admin_save_member_game_profiles', {
+          p_user_id: request.user_id,
+          p_game_profiles: memberProfile?.game_profiles || []
+        });
+        if (syncError) throw syncError;
+      }
+
       await loadRequests();
-      setNotice(status === 'approved' ? '방 참여를 승인했습니다.' : '방 참여를 거절했습니다.');
+      setNotice(status === 'approved'
+        ? '참여 승인과 선수 등록을 완료했습니다. 기존 게임 프로필도 경매 선수에게 연결했습니다.'
+        : '방 참여 신청을 거절했습니다.');
     } catch (err) { setError(err.message || '승인 처리에 실패했습니다.'); }
     finally { setBusy(false); }
   }
@@ -101,7 +122,7 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
     </div>
     {isAdmin && <div className="panel"><div className="panelhead"><div><h3>승인 대기 신청</h3><p className="tiny">신청한 방을 기준으로 승인 여부를 결정합니다.</p></div><span className="pill">{pending.length}건</span></div>
       {pending.length ? <div className="room-access-admin-list">{pending.map(request => { const room = rooms.find(item => item.id === request.room_id); const profile = profiles[request.user_id]; return <article className="room-access-admin-row" key={request.id}><div className="grow"><strong>{profile?.discord_username || '디스코드 사용자'}</strong><small>{room?.name || '삭제된 방'} · {room?.room_type === 'balance' ? '점수 팀배정' : '선수 경매'} · {new Date(request.created_at).toLocaleString('ko-KR')}</small></div><button type="button" className="btn primary" disabled={busy || !room} onClick={() => reviewRequest(request,'approved')}><Check size={15}/> 승인</button><button type="button" className="btn danger" disabled={busy} onClick={() => reviewRequest(request,'rejected')}><X size={15}/> 거절</button></article>; })}</div> : <div className="empty">현재 승인 대기 중인 신청이 없습니다.</div>}
-      <div className="room-access-history"><h4>최근 처리된 신청</h4>{requests.filter(item => item.status !== 'pending').slice(0,12).map(item => { const room = rooms.find(row => row.id === item.room_id); const profile = profiles[item.user_id]; return <div className="room-access-request-row" key={item.id}><div className="grow"><strong>{profile?.discord_username || '디스코드 사용자'}</strong><small>{room?.name || '삭제된 방'}</small></div><span className={'room-access-status ' + statusClass(item.status)}>{statusText(item.status)}</span></div>; })}</div>
+      <div className="room-access-history"><h4>최근 처리된 신청</h4>{requests.filter(item => item.status !== 'pending').slice(0,12).map(item => { const room = rooms.find(row => row.id === item.room_id); const profile = profiles[item.user_id]; return <div className="room-access-request-row" key={item.id}><div className="grow"><strong>{profile?.discord_username || '디스코드 사용자'}</strong><small>{room?.name || '삭제된 방'}</small></div><span className={'room-access-status ' + statusClass(item.status)}>{statusText(item.status)}</span>{item.status === 'approved' && <button type="button" className="btn ghost" disabled={busy} onClick={() => reviewRequest(item, 'approved')}><RefreshCw size={14}/> 선수 등록 보정</button>}</div>; })}</div>
     </div>}
     {error && <div className="notice error">{error}</div>}
     {notice && <div className="notice success">{notice}</div>}
