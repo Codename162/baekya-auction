@@ -61,10 +61,10 @@ export function countApplicants(requests = [], roomId = null) {
   };
 }
 
-export function formatRoomSummary(classification, applicantSummary = { pendingCount: 0 }) {
+export function formatRoomSummary(classification, applicantSummary = { pendingCount: 0 }, { targetLabel = '경매 대상' } = {}) {
   const parts = [];
   if (classification.captains.length) parts.push(`팀장 ${classification.captains.length}`);
-  parts.push(`경매 대상 ${classification.eligible.length}`);
+  parts.push(`${targetLabel} ${classification.eligible.length}`);
   if (classification.missingProfile.length) {
     parts.push(`프로필 미등록 ${classification.missingProfile.length}`);
   }
