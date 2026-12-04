@@ -66,7 +66,7 @@ test('game-unset rooms preserve legacy eligibility, including temporary particip
 test('withdrawn players are classified only as withdrawn, even if captain', () => {
   const result = classifyRoomPlayers([
     { id: 'withdrawn-captain', status: 'withdrawn', is_captain: true }
-  ], { game: '리그 오브 Legends' });
+  ], { game: '리그 오브 레전드' });
   assert.deepEqual(result.withdrawn.map(p => p.id), ['withdrawn-captain']);
   assert.equal(result.captains.length, 0);
   assert.equal(result.eligible.length, 0);
