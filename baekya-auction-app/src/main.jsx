@@ -190,7 +190,7 @@ function App() {
 
     const failedQuery = [
       teamResult, playerResult, bidResult, historyResult,
-      profileResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult, allTeamsResult
+      profileResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult
     ].find(result => result.error);
 
     if (failedQuery) {
@@ -206,7 +206,7 @@ function App() {
 
     if (allRoomPlayersResult.data) setAllPlayers(allRoomPlayersResult.data);
     if (allRoomRequestsResult.data) setAllRoomRequests(allRoomRequestsResult.data);
-    if (allTeamsResult.data) setAllTeams(allTeamsResult.data);
+    setAllTeams(allTeamsResult.error ? [] : (allTeamsResult.data || []));
 
     if (teamResult.data) {
       const loadedTeams = teamResult.data.map(team => ({
@@ -774,7 +774,7 @@ function AdminDashboard({ rooms, allPlayers = [], allTeams = [], allRoomRequests
       <div className="stat"><div className="stat-icon"><BadgeCheck/></div><small>종료된 방</small><strong>{finishedRooms}개</strong><span>기록 보관 중</span></div>
     </div>
     <div className="panel dashboard-recent admin-room-progress-panel"><div className="panelhead"><div><h3>전체 방 진행 상황</h3><p className="tiny">신청 수가 아닌 방에 등록된 선수와 게임별 경매 대상 기준으로 표시합니다.</p></div><button type="button" className="btn ghost" onClick={() => onNavigate('rooms')}>방 관리</button></div>
-      {rooms.length ? <div className="admin-room-overview-list">{rooms.map(item => { const roomPlayers = allPlayers.filter(player => player.room_id === item.id); const captainUserIds = allTeams.filter(team => team.room_id === item.id).map(team => team.captain_user_id).filter(Boolean); const classification = classifyRoomPlayers(roomPlayers, { game: item.game || null, captainUserIds }); const applicants = countApplicants(allRoomRequests, item.id); return <article className="admin-room-overview-row" key={item.id}><div className="admin-room-overview-icon">{item.room_type === 'balance' ? <ContactRound/> : <Zap/>}</div><div className="grow"><strong>{item.name}</strong><small>{item.room_type === 'balance' ? '점수 팀배정' : '선수 경매'} · {formatRoomSummary(classification, applicants)}</small></div><span className={'room-selection-status ' + (item.status === 'running' ? 'running' : '')}>{statusLabel(item.status)}</span><button type="button" className="btn ghost" onClick={() => onNavigate(item.room_type === 'balance' ? 'balance' : 'auction', item.id)}>열기</button></article>; })}</div> : <div className="empty">생성된 방이 없습니다. 방 관리에서 첫 대회 방을 만들어 주세요.</div>}
+      {rooms.length ? <div className="admin-room-overview-list">{rooms.map(item => { const roomPlayers = allPlayers.filter(player => player.room_id === item.id); const captainUserIds = allTeams.filter(team => team.room_id === item.id).map(team => team.captain_user_id).filter(Boolean); const classification = classifyRoomPlayers(roomPlayers, { game: item.game || null, captainUserIds }); const applicants = countApplicants(allRoomRequests, item.id); return <article className="admin-room-overview-row" key={item.id}><div className="admin-room-overview-icon">{item.room_type === 'balance' ? <ContactRound/> : <Zap/>}</div><div className="grow"><strong>{item.name}</strong><small>{item.room_type === 'balance' ? '점수 팀배정' : '선수 경매'} · {formatRoomSummary(classification, applicants, { targetLabel: item.room_type === 'balance' ? '배정 대상' : '경매 대상' })}</small></div><span className={'room-selection-status ' + (item.status === 'running' ? 'running' : '')}>{statusLabel(item.status)}</span><button type="button" className="btn ghost" onClick={() => onNavigate(item.room_type === 'balance' ? 'balance' : 'auction', item.id)}>열기</button></article>; })}</div> : <div className="empty">생성된 방이 없습니다. 방 관리에서 첫 대회 방을 만들어 주세요.</div>}
     </div>
     <div className="dashboard-grid">
       <button type="button" className="dashboard-action panel" onClick={() => onNavigate('members')}><ContactRound/><strong>참가자 · 멤버 관리</strong><span>현재 방 선수, 팀장 지정 관리</span></button>
