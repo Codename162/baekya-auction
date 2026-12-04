@@ -322,9 +322,9 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     return { ...player, game_profiles: global?.game_profiles?.length ? global.game_profiles : player.game_profiles, teamName: team?.name || (player.status === 'available' ? '미배정' : '팀 미확인'), auctionRecords, soldRecord, mvpCount, wins, appearances };
   }).filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase())), [players, history, teams, tournamentResults, search, globalProfiles]);
 
-  async function saveMyProfile() {
+  async function saveMyProfile(gamesToSave = myGames) {
     if (!myUserId) { setError('디스코드 로그인이 필요합니다.'); return; }
-    const game_profiles = serializeGames(myGames);
+    const game_profiles = serializeGames(gamesToSave);
     if (new Set(game_profiles.map(g => g.game)).size !== game_profiles.length) { setError('같은 게임은 한 번만 등록할 수 있습니다.'); return; }
     setBusyId('me'); setError(''); setNotice(''); setMySaveNotice('');
     try {
@@ -332,6 +332,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       if (saveError) throw saveError;
       if (!saveResult?.success) throw new Error('프로필 저장 결과를 확인하지 못했습니다. 다시 시도해 주세요.');
       setGlobalProfiles(prev => ({ ...prev, [myUserId]: { ...(prev[myUserId] || {}), id: myUserId, game_profiles } }));
+      setMyGames(game_profiles.map(normalizeGame));
       setSavedMyGames(game_profiles.map(normalizeGame));
       myProfileDirtyRef.current = false;
       setMySaveNotice('저장되었습니다. 앞으로 참여하는 방에도 자동으로 적용됩니다.');
@@ -465,7 +466,7 @@ function AdminProfileEditor({ player, initialGames, busy, onSave }) {
   const [games, setGames] = useState(initialGames);
   useEffect(() => { setGames(initialGames); }, [initialGames]);
   return <div className="profile-edit">
-    {open ? <><GameProfileEditor games={games} onChange={setGames} busy={busy} onSave={() => onSave(games)} saveLabel="선수 프로필 저장" allowGradeEdit/><button className="btn ghost full" type="button" onClick={() => setOpen(false)}>닫기</button></> :
+    {open ? <><GameProfileEditor games={games} onChange={setGames} busy={busy} onSave={nextGames => onSave(nextGames ?? games)} saveLabel="선수 프로필 저장" allowGradeEdit/><button className="btn ghost full" type="button" onClick={() => setOpen(false)}>닫기</button></> :
       <button className="btn ghost full" type="button" onClick={() => { setGames(initialGames); setOpen(true); }}>관리자 · 프로필 편집</button>}
   </div>;
 }
