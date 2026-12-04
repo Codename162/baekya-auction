@@ -39,7 +39,7 @@ export default function ParticipantPanel({
       <p className="participant-panel-summary">
         {formatRoomSummary(classification, applicantSummary)}
       </p>
-      {mineNeedsProfile && (
+      {mineNeedsProfile && !compact && (
         <div className="participant-profile-notice" role="status">
           <AlertCircle size={17}/>
           <span>이 방의 게임 프로필이 없어 경매 대상에서 제외되어 있습니다.</span>
