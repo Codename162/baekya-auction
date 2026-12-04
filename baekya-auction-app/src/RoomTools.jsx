@@ -1,96 +1,1 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Archive, ClipboardList, Download, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
-import './RoomTools.css';
-
-function downloadJson(name, value) {
-  const blob = new Blob([JSON.stringify(value, null, 2)], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
-export default function RoomTools({ supabase, roomId, room, isAdmin, onRefresh }) {
-  const [backups, setBackups] = useState([]);
-  const [logs, setLogs] = useState([]);
-  const [label, setLabel] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const load = useCallback(async () => {
-    if (!supabase || !roomId || !isAdmin) return;
-    setLoading(true); setError('');
-    const [b, a] = await Promise.all([
-      supabase.from('room_backups').select('id,room_id,created_by,label,snapshot,created_at').eq('room_id', roomId).order('created_at', { ascending: false }).limit(30),
-      supabase.from('room_audit_logs').select('id,actor_name,entity_type,entity_id,action,before_data,after_data,created_at').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
-    ]);
-    if (b.error) setError('ë°±ì—… ëª©ë¡ì„ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + b.error.message);
-    else setBackups(b.data || []);
-    if (a.error) setError(v => v || ('ë³€ê²½ ê¸°ë¡ì„ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + a.error.message));
-    else setLogs(a.data || []);
-    setLoading(false);
-  }, [supabase, roomId, isAdmin]);
-
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    const handleRealtime = event => {
-      if (['room_backups', 'room_audit_logs'].includes(event.detail?.table)) load();
-    };
-    window.addEventListener('baekya:data-changed', handleRealtime);
-    return () => window.removeEventListener('baekya:data-changed', handleRealtime);
-  }, [load]);
-
-  async function createBackup(e) {
-    e.preventDefault();
-    setBusy('create'); setError(''); setNotice('');
-    try {
-      const { data, error: rpcError } = await supabase.rpc('create_room_backup', { p_room_id: roomId, p_label: label.trim() || null });
-      if (rpcError) throw rpcError;
-      const { data: createdBackup, error: readError } = await supabase.from('room_backups').select('label,snapshot').eq('id', data).single();
-      await load();
-      setLabel('');
-      setNotice('í˜„ì¬ ë°©ì˜ ë°±ì—…ì„ ì €ì¥í–ˆìŠµë‹ˆë‹¤.');
-      if (!readError && createdBackup?.snapshot) downloadJson('baekya-room-backup-' + roomId + '.json', createdBackup.snapshot);
-    } catch (e) { setError(e.message || 'ë°±ì—…ì„ ë§Œë“¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤.'); }
-    finally { setBusy(''); }
-  }
-
-  async function restoreBackup(item) {
-    if (!window.confirm('ã€Œ' + item.label + 'ã€ ë°±ì—…ìœ¼ë¡œ í˜„ì¬ ë°©ì„ ë³µêµ¬í• ê¹Œìš”? í˜„ì¬ ì…ì°°Â·ë‚™ì°°Â·ëŒ€íšŒ ì „ì Â·ê³µì§€ ê¸°ë¡ì´ ë°±ì—… ì‹œì ì˜ ë‚´ìš©ìœ¼ë¡œ êµì²´ë©ë‹ˆë‹¤. ì§„í–‰ ì¤‘ì¸ ê²½ë§¤ì—ì„œëŠ” ë³µêµ¬í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤.')) return;
-    setBusy(item.id); setError(''); setNotice('');
-    try {
-      const { data, error: rpcError } = await supabase.rpc('restore_room_backup', { p_backup_id: item.id });
-      if (rpcError) throw rpcError;
-      setNotice(typeof data === 'string' ? data : 'ë°±ì—… ë³µêµ¬ë¥¼ ì™„ë£Œí–ˆìŠµë‹ˆë‹¤.');
-      await load();
-      if (onRefresh) await onRefresh();
-    } catch (e) { setError(e.message || 'ë°±ì—… ë³µêµ¬ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.'); }
-    finally { setBusy(''); }
-  }
-
-  if (!isAdmin) return <section className="panel"><div className="empty"><ShieldCheck size={22}/><p>ê´€ë¦¬ìë§Œ ë³€ê²½ ê¸°ë¡ê³¼ ë°±ì—…ì„ í™•ì¸í•  ìˆ˜ ìˆìŠµë‹ˆë‹¤.</p></div></section>;
-
-  return <section className="room-tools">
-    <div className="panel room-tools-intro"><div><p className="eyebrow">BAEKYA SAFETY CENTER</p><h3>ë³€ê²½ ê¸°ë¡ Â· ë°ì´í„° ë°±ì—…</h3><p className="tiny">í˜„ì¬ ì„ íƒí•œ ë°©: {room?.name || 'ë¯¸ì„ íƒ'} Â· ë°±ì—…ê³¼ ë³µêµ¬ëŠ” ë°©ë³„ë¡œ ë¶„ë¦¬ë©ë‹ˆë‹¤.</p></div><button className="btn ghost" type="button" onClick={load} disabled={loading}><RefreshCw size={15}/>{loading ? 'ë¶ˆëŸ¬ì˜¤ëŠ” ì¤‘â€¦' : 'ìƒˆë¡œê³ ì¹¨'}</button></div>
-    {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
-    <div className="panel">
-      <div className="panelhead"><div><h3><Archive size={17}/> ë°© ë°±ì—…</h3><p className="tiny">ì„ ìˆ˜Â·íŒ€Â·ì˜ˆì‚°Â·ì…ì°°Â·ë‚™ì°°Â·ëŒ€íšŒ ì „ì Â·ì´ë²¤íŠ¸ ê³µì§€ë¥¼ ì €ì¥í•©ë‹ˆë‹¤.</p></div><span className="pill">{backups.length}ê°œ ë°±ì—…</span></div>
-      <form className="room-backup-form" onSubmit={createBackup}><label className="field">ë°±ì—… ì´ë¦„<input value={label} onChange={e=>setLabel(e.target.value)} placeholder="ì˜ˆ: ë¡¤ ë‚´ì „ ì‹œì‘ ì „ ë°±ì—…" maxLength={100}/></label><button className="btn primary" type="submit" disabled={!!busy || !roomId || room?.status === 'running'}><Archive size={15}/>{busy === 'create' ? 'ë°±ì—… ì¤‘â€¦' : 'ì§€ê¸ˆ ë°±ì—…í•˜ê¸°'}</button></form>
-      {room?.status === 'running' && <p className="tiny room-tool-warning">ê²½ë§¤ ì§„í–‰ ì¤‘ì—ëŠ” ë°±ì—…í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤. ë¨¼ì € ê²½ë§¤ë¥¼ ì¼ì‹œì •ì§€í•˜ê±°ë‚˜ ì¢…ë£Œí•´ ì£¼ì„¸ìš”.</p>}
-      <p className="tiny">ë°±ì—…ì€ ì„œë²„ì— ì €ì¥ë˜ë©° JSONìœ¼ë¡œ ë‚´ë ¤ë°›ì„ ìˆ˜ ìˆìŠµë‹ˆë‹¤. ë³µêµ¬ë¥¼ ì‹¤í–‰í•˜ë©´ í˜„ì¬ ë°© ìƒíƒœë¥¼ ë¨¼ì € ìë™ ë°±ì—…í•œ ë’¤ ì„ íƒí•œ ì‹œì ìœ¼ë¡œ êµì²´í•©ë‹ˆë‹¤. ë³µêµ¬ê°€ ì‹¤íŒ¨í•˜ë©´ ìë™ ë°±ì—…ê³¼ ê¸°ì¡´ ë°ì´í„°ë„ í•¨ê»˜ ë¡¤ë°±ë©ë‹ˆë‹¤. ìµœê·¼ 30ê°œ ë°±ì—…ì„ í‘œì‹œí•©ë‹ˆë‹¤.</p>
-      <div className="room-tool-list">{backups.map(item=><article className="room-tool-row" key={item.id}><div className="grow"><strong>{item.label}</strong><small>{new Date(item.created_at).toLocaleString('ko-KR')}</small><small>{Array.isArray(item.snapshot?.players) ? item.snapshot.players.length : 0}ëª… Â· {Array.isArray(item.snapshot?.teams) ? item.snapshot.teams.length : 0}íŒ€</small></div><div className="room-tool-actions"><button className="btn ghost" type="button" onClick={()=>downloadJson('baekya-backup-'+item.id+'.json',item.snapshot)}><Download size={14}/> JSON</button><button className="btn danger" type="button" disabled={!!busy || room?.status === 'running'} onClick={()=>restoreBackup(item)}><RotateCcw size={14}/>{busy===item.id?'ë³µêµ¬ ì¤‘â€¦':'ë³µêµ¬'}</button></div></article>)}
-      {!backups.length && !loading && <div className="empty">ì €ì¥ëœ ë°±ì—…ì´ ì—†ìŠµë‹ˆë‹¤.</div>}</div>
-    </div>
-    <div className="panel">
-      <div className="panelhead"><div><h3><ClipboardList size={17}/> ë³€ê²½ ê¸°ë¡</h3><p className="tiny">íŒ€ì¥ ì§€ì •Â·í•´ì œ, ì„ ìˆ˜ ì ìˆ˜Â·ë“±ê¸‰Â·ë‹‰ë„¤ì„ ë³€ê²½, ë°© ì„¤ì •ê³¼ ì „ì  ë³€ê²½ ë“±ì„ ê¸°ë¡í•©ë‹ˆë‹¤.</p></div><span className="pill">ìµœê·¼ {logs.length}ê±´</span></div>
-      <div className="room-tool-list">{logs.map(log=><article className="audit-row" key={log.id}><div className="audit-mark">{log.action === 'DELETE' ? 'ì‚­ì œ' : log.action === 'INSERT' ? 'ì¶”ê°€' : log.action === 'RESTORE' ? 'ë³µêµ¬' : 'ìˆ˜ì •'}</div><div className="grow"><strong>{({players:'ì„ ìˆ˜',teams:'íŒ€',rooms:'ë°© ì„¤ì •',tournament_results:'ëŒ€íšŒ ì „ì ',event_announcements:'ì´ë²¤íŠ¸ ê³µì§€',spectator_events:'ê´€ì „ì ì´ë²¤íŠ¸',room_backup:'ë°±ì—…'})[log.entity_type] || log.entity_type} Â· {log.entity_id?.slice(0,8) || 'ê¸°ë¡'}</strong><small>{log.actor_name || 'ì‹œìŠ¤í…œ'} Â· {new Date(log.created_at).toLocaleString('ko-KR')}</small>{log.before_data && log.after_data && <small>{Object.keys(log.after_data).filter(k=>JSON.stringify(log.before_data[k])!==JSON.stringify(log.after_data[k]) && !['updated_at','last_bid_at'].includes(k)).slice(0,5).map(k=>k.replaceAll('_',' ')).join(' Â· ') || 'ë³€ê²½ ë‚´ìš© ê¸°ë¡ë¨'}</small>}</div><span className="pill">{log.action}</span></article>)}
-      {!logs.length && !loading && <div className="empty">ì•„ì§ ê¸°ë¡ì´ ì—†ìŠµë‹ˆë‹¤. ì•ìœ¼ë¡œì˜ ë³€ê²½ ì‚¬í•­ì´ ìë™ìœ¼ë¡œ ê¸°ë¡ë©ë‹ˆë‹¤.</div>}</div>
-    </div>
-  </section>;
-}
+aW1wb3J0IFJlYWN0LCB7IHVzZUNhbGxiYWNrLCB1c2VFZmZlY3QsIHVzZVN0YXRlIH0gZnJvbSAncmVhY3QnOwppbXBvcnQgeyBBcmNoaXZlLCBDbGlwYm9hcmRMaXN0LCBEb3dubG9hZCwgUmVmcmVzaEN3LCBSb3RhdGVDY3csIFNoaWVsZENoZWNrIH0gZnJvbSAnbHVjaWRlLXJlYWN0JzsKaW1wb3J0ICcuL1Jvb21Ub29scy5jc3MnOwoKZnVuY3Rpb24gZG93bmxvYWRKc29uKG5hbWUsIHZhbHVlKSB7CiAgY29uc3QgYmxvYiA9IG5ldyBCbG9iKFtKU09OLnN0cmluZ2lmeSh2YWx1ZSwgbnVsbCwgMildLCB7CiAgICB0eXBlOiAnYXBwbGljYXRpb24vanNvbjtjaGFyc2V0PXV0Zi04JywKICB9KTsKICBjb25zdCB1cmwgPSBVUkwuY3JlYXRlT2JqZWN0VVJMKGJsb2IpOwogIGNvbnN0IGxpbmsgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCdhJyk7CiAgbGluay5ocmVmID0gdXJsOwogIGxpbmsuZG93bmxvYWQgPSBuYW1lOwogIGRvY3VtZW50LmJvZHkuYXBwZW5kQ2hpbGQobGluayk7CiAgbGluay5jbGljaygpOwogIGxpbmsucmVtb3ZlKCk7CiAgVVJMLnJldm9rZU9iamVjdFVSTCh1cmwpOwp9CgpleHBvcnQgZGVmYXVsdCBmdW5jdGlvbiBSb29tVG9vbHMoeyBzdXBhYmFzZSwgcm9vbUlkLCByb29tLCBpc0FkbWluLCBvblJlZnJlc2ggfSkgewogIGNvbnN0IFtiYWNrdXBzLCBzZXRCYWNrdXBzXSA9IHVzZVN0YXRlKFtdKTsKICBjb25zdCBbbG9ncywgc2V0TG9nc10gPSB1c2VTdGF0ZShbXSk7CiAgY29uc3QgW2xhYmVsLCBzZXRMYWJlbF0gPSB1c2VTdGF0ZSgnJyk7CiAgY29uc3QgW2xvYWRpbmcsIHNldExvYWRpbmddID0gdXNlU3RhdGUoZmFsc2UpOwogIGNvbnN0IFtidXN5LCBzZXRCdXN5XSA9IHVzZVN0YXRlKCcnKTsKICBjb25zdCBbZXJyb3IsIHNldEVycm9yXSA9IHVzZVN0YXRlKCcnKTsKICBjb25zdCBbbm90aWNlLCBzZXROb3RpY2VdID0gdXNlU3RhdGUoJycpOwoKICBjb25zdCBsb2FkID0gdXNlQ2FsbGJhY2soYXN5bmMgKCkgPT4gewogICAgaWYgKCFzdXBhYmFzZSB8fCAhcm9vbUlkIHx8ICFpc0FkbWluKSByZXR1cm47CiAgICBzZXRMb2FkaW5nKHRydWUpOwogICAgc2V0RXJyb3IoJycpOwogICAgY29uc3QgW2IsIGFdID0gYXdhaXQgUHJvbWlzZS5hbGwoWwog¶»§q«^u(­å¹=ÄÑ¥ÉÍ1!Í°ÑaÑ±i©ÅÕ1¹™E½%%%Aå¥‘aHÁˆÈĞ­¥%%AåµˆÍ)ÑA½%%%!ÑåˆÈåÑAäÕé‘Á‘a5APÀå%‘å‘\ÕÕ…\Õ¹)åµ)¥½¥%%%á	©‰éŒÀÕ¡‰]Tå%¹IÁ‰¹­´åÙ‰LÄÁˆÈåÍ1a‘¡´ÕÁ‰µ¥A½%%%%ÅÍÈÍÉÀÙEœİ-•İi…)%=å­­•åa­=Õ-±ÉÍ1!Í°ÑaÑ±…œİ%¥e%=åa¡Õå-Ñ•Õ1¥=Õ1ÁÑœØÙ¤àİ-%=ÅåÙ•Õ¹Á=Õ±ÙÍ¹‰éÍ¤ÕéÍ½)aÍÀÑÑ±i©ÅÍ‰ÉÁœİ--ØÙ=4İi\Á%=å©Ù=åÕ=å…±Ñ-%%%%İÙÑ-%%%Á™E½%%%áİ%9Íea9éQµÑiPÁ¥‘±Õ•M$­¥%%%ÉÍ1!Í°ÑaÍ¹eœİ%MŒØİ-İ)•E%=å=å•Á•ÕEµ=ÕÁÍ	-TÀå<İ)äàØÙ%=ÕÑ=ÕÁ=Õİ´­å‘¡Í¥)œİ(Ù$İ%ÄÄØÑÕ$ØÑÕ­1¥ÉÌİaÅÑ…éÉÁ‰İœİ%Õ¬İi…(İi]dØÙ´Á%<Ée¡=å•ÉÉÍ-­œİ%=İe=ŒØÙ\á%=Õ½Ù=å½%%%œİ(ÙDØĞ­i%=ÕİÍ•åa¡”ÉY¹É­ÅEœİ%Mœİe=İi]%=å1¹=å­=åÙ=Õ¡¹ÅÑiÍÍÉQÑ±…¹É¤Ñ©É¤ÙEÕ%=ÕéÑ•ÄÅÉ=ÅİÍ¤ÙQÑ©-©Ñ±i©ÉÅ‰Eœİ(ÙDØĞ­i%=ÕİÍ•åa¡•ÅéÙÅÕ1Í½‰EœØĞÉÜİ(ÈÀİeMÜØĞ­%<ÉYÅ=Äİµ½%%%œØÙ¬ØİàØÕÀØÑÕ$ØÑÕ­1¥ÍÑiéÅĞİİ5éÅÍ)İœØİàİ)•İ(É%<ÉI¹=å1¹<ÉYÅ•Õ1¥=Õ1ÁÑ-%%%á0Í­¥%%AIÁ‘¥	©‰éŒÀÕ¡‰]Tå%¹)ÙˆÈÁÑ‘åÙ‰ÅÍ…a8Á%¨Ñ-%%%%!Ñ¥e]9É‘a	é1´Å¡¡Á‘YÑ%À­%-%%%%Aå‘±©‰UdÉá¡ŒÍ9=e\Å±AM)åˆÈåÑ1aIÙˆÉİÑ´äÍ%¥	Éia¬å”É°Ái\ÁÕ…]HåA½%%%%%á­…aedÉá¡ŒÍ9=e\Å±AM)¹´äÍ%¨Ñ-%%%%%%áé‘!)Ù‰µŒ­”É°Ái\ÁÕ‰¥i]àåAåé‘!)Ù‰µŒ­¥%%%%%áŒÈÅ¡‰Ü­”ÈÕ±‘å	eaI±-°Ái\ÁÕdÍ)±eaI±iå¡‘­Õ‘å5ˆÉ9¡‰YQ‘!)Á‰µ½(ÉÑÙ1UÑM)å°åAåé‰]Í‰Ñ-%%%%%%áé‰]Í‰Ñ-%%%%%%”ÁåµÕ1µ±éEa)åea­½…aI±‰LÕé‰µİŒÉ¡Ù‘áÕá¡•]Yåå­Aå	Á‘YÑ1¹9Õea	é…äÁ1¹	Íea±±¹5Õ‰YÕhÍI½%½5 ÍÉÅ½UİÉİ)å¹™E½%%%%ÚîÆ­y

@@ -1,67 +1,1 @@
-import React, { useMemo } from 'react';
-import { Activity, AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, ClipboardCheck, Crown, ShieldCheck, Users, Zap } from 'lucide-react';
-import { buildOperationsChecks } from './operationsChecks.js';
-
-const statusLabel = (status) => ({ setup: 'ì¤€ë¹„', running: 'ì§„í–‰ ì¤‘', paused: 'ì¼ì‹œì •ì§€', finished: 'ì¢…ë£Œ' }[status] || status || 'ë¯¸í™•ì¸');
-
-export default function OperationsCenter({ room, rooms = [], teams = [], players = [], history = [], profiles = [], onNavigate = () => {} }) {
-  const checks = useMemo(() => buildOperationsChecks({ room, rooms, teams, players, history, profiles }), [room, rooms, teams, players, history, profiles]);
-  const issues = checks.filter((item) => item.level !== 'ok');
-  const runningRooms = rooms.filter((item) => item.status === 'running').length;
-  const sold = players.filter((item) => !item.is_captain && item.status === 'sold').length;
-  const pending = players.filter((item) => !item.is_captain && item.status === 'available').length;
-
-  return <section className="ops-center">
-    <div className="ops-hero panel">
-      <div className="ops-hero-icon"><Activity size={24}/></div>
-      <div className="ops-hero-copy">
-        <p className="eyebrow">BAEKYA OPERATIONS Â· READINESS CHECK</p>
-        <h3>ëŒ€íšŒ ì§„í–‰ í†µí•© ëŒ€ì‹œë³´ë“œ</h3>
-        <p className="muted">ìš´ì˜ ìƒíƒœë¥¼ í•œê³³ì—ì„œ í™•ì¸í•˜ê³ , ì‹œìž‘ ì „ ëˆ„ë½ëœ ì„¤ì •ì„ ì ê²€í•©ë‹ˆë‹¤. ì´ í™”ë©´ì€ ì§„ë‹¨ ì „ìš©ì´ë©° ë°ì´í„°ë¥¼ ë³€ê²½í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤.</p>
-      </div>
-      <div className={'ops-health ' + (issues.length ? 'needs-attention' : 'healthy')}>
-        {issues.length ? <AlertTriangle size={17}/> : <CheckCircle2 size={17}/>}
-        <strong>{issues.length ? 'í™•ì¸ í•„ìš”' : 'ì ê²€ í†µê³¼'}</strong>
-        <span>{issues.length}ê°œ í•­ëª©</span>
-      </div>
-    </div>
-
-    <div className="ops-metrics">
-      <div className="stat"><div className="stat-icon"><ClipboardCheck/></div><small>ì „ì²´ ë°©</small><strong>{rooms.length}ê°œ</strong><span>{runningRooms}ê°œ ì§„í–‰ ì¤‘</span></div>
-      <div className="stat"><div className="stat-icon"><Users/></div><small>í˜„ìž¬ ë°© ì„ ìˆ˜</small><strong>{players.length}ëª…</strong><span>íŒ€ìž¥ í¬í•¨</span></div>
-      <div className="stat"><div className="stat-icon"><Zap/></div><small>ê²½ë§¤ ì§„í–‰</small><strong>{sold}ëª… ë‚™ì°°</strong><span>{pending}ëª… ëŒ€ê¸°</span></div>
-      <div className="stat"><div className="stat-icon"><Crown/></div><small>íŒ€ êµ¬ì„±</small><strong>{teams.length}íŒ€</strong><span>{teams.filter((team) => team.captain_user_id).length}íŒ€ íŒ€ìž¥ ì§€ì •</span></div>
-    </div>
-
-    <div className="panel ops-check-panel">
-      <div className="panelhead"><div><h3><ShieldCheck size={18}/> ìš´ì˜ ì „ ì ê²€</h3><p className="tiny">í˜„ìž¬ ì„ íƒí•œ ë°©: {room?.name || 'ë°© ë¯¸ì„ íƒ'} Â· {statusLabel(room?.status)}</p></div><span className="pill">{checks.length - issues.length}/{checks.length} í†µê³¼</span></div>
-      <div className="ops-check-list">
-        {checks.map((item) => <article className={'ops-check-row ' + item.level} key={item.id}>
-          <span className="ops-check-icon">{item.level === 'ok' ? <CheckCircle2 size={18}/> : <AlertTriangle size={18}/>}</span>
-          <div className="grow"><strong>{item.title}</strong><p>{item.detail}</p></div>
-          <span className={'ops-check-status ' + item.level}>{item.level === 'ok' ? 'ì •ìƒ' : item.level === 'warn' ? 'í™•ì¸' : 'ì£¼ì˜'}</span>
-        </article>)}
-      </div>
-      <p className="tiny ops-disclaimer">ìžë™ ì ê²€ì€ í™”ë©´ì— ë¡œë“œëœ ë°ì´í„° ê¸°ì¤€ìž…ë‹ˆë‹¤. ê³„ì •ë³„ ê¶Œí•œ, ì‹¤ì œ ë™ì‹œ ìž…ì°°, DB íŠ¸ëžœìž­ì…˜ ë° ì €ìž¥ ì§€ì†ì„±ì€ ì´ í™”ë©´ë§Œìœ¼ë¡œ ë³´ì¦í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤.</p>
-    </div>
-
-    <div className="panel ops-rooms-panel">
-      <div className="panelhead"><div><h3>ë°©ë³„ ì§„í–‰ ìƒí™©</h3><p className="tiny">ê° ë°©ì˜ ìƒíƒœë¥¼ í™•ì¸í•˜ê³  í•„ìš”í•œ ê´€ë¦¬ í™”ë©´ìœ¼ë¡œ ì´ë™í•˜ì„¸ìš”.</p></div><span className="pill">{rooms.length}ê°œ ë°©</span></div>
-      {rooms.length ? <div className="ops-room-list">{rooms.map((item) => <article className="ops-room-row" key={item.id}>
-        <div className="ops-room-type">{item.room_type === 'balance' ? <Users size={18}/> : <Zap size={18}/>}</div>
-        <div className="grow"><strong>{item.name}</strong><small>{item.room_type === 'balance' ? 'ì ìˆ˜ íŒ€ë°°ì •' : 'ì„ ìˆ˜ ê²½ë§¤'} Â· {item.created_at ? new Date(item.created_at).toLocaleDateString('ko-KR') + ' ìƒì„±' : 'ìƒì„±ì¼ ë¯¸ìƒ'}</small></div>
-        <span className={'ops-room-status ' + item.status}>{statusLabel(item.status)}</span>
-        <button type="button" className="btn ghost" onClick={() => onNavigate(item.room_type === 'balance' ? 'balance' : 'auction', item.id)}>ì—´ê¸° <ArrowRight size={15}/></button>
-      </article>)}</div> : <div className="empty">ë“±ë¡ëœ ë°©ì´ ì—†ìŠµë‹ˆë‹¤.</div>}
-    </div>
-
-    <div className="ops-shortcuts">
-      <button className="panel ops-shortcut" type="button" onClick={() => onNavigate('rooms')}><ClipboardCheck/><strong>ë°© ê´€ë¦¬</strong><span>ë°© ìƒì„±Â·ì´ë¦„Â·ìƒíƒœ í™•ì¸</span><ArrowRight size={16}/></button>
-      <button className="panel ops-shortcut" type="button" onClick={() => onNavigate('auction')}><Zap/><strong>ê²½ë§¤ ê´€ë¦¬</strong><span>ìž…ì°°Â·ë‚™ì°°Â·ìž”ì—¬ ì„ ìˆ˜</span><ArrowRight size={16}/></button>
-      <button className="panel ops-shortcut" type="button" onClick={() => onNavigate('tournament')}><Crown/><strong>ëŒ€íšŒ ì „ì </strong><span>ê²½ê¸° ê²°ê³¼Â·ìˆœìœ„Â·MVP</span><ArrowRight size={16}/></button>
-      <button className="panel ops-shortcut" type="button" onClick={() => onNavigate('tools')}><BadgeCheck/><strong>ê¸°ë¡Â·ë°±ì—…</strong><span>ë³€ê²½ ì´ë ¥ê³¼ ë³µêµ¬ ê´€ë¦¬</span><ArrowRight size={16}/></button>
-      <button className="panel ops-shortcut" type="button" onClick={() => onNavigate('members')}><Users/><strong>ë©¤ë²„ ê´€ë¦¬</strong><span>ì„ ìˆ˜Â·ê³„ì •Â·íŒ€ìž¥ ê´€ë¦¬</span><ArrowRight size={16}/></button>
-      <button className="panel ops-shortcut" type="button" onClick={() => onNavigate('events')}><CalendarDays/><strong>ê´€ì „ìž ì´ë²¤íŠ¸</strong><span>ì˜ˆì¸¡Â·ë³´ìƒ í˜„í™©</span><ArrowRight size={16}/></button>
-    </div>
-  </section>;
-}
+aW1wb3J0IFJlYWN0LCB7IHVzZU1lbW8gfSBmcm9tICdyZWFjdCc7CmltcG9ydCB7CiAgQWN0aXZpdHksCiAgQWxlcnRUcmlhbmdsZSwKICBBcnJvd1JpZ2h0LAogIEJhZGdlQ2hlY2ssCiAgQ2FsZW5kYXJEYXlzLAogIENoZWNrQ2lyY2xlMiwKICBDbGlwYm9hcmRDaGVjaywKICBDcm93biwKICBTaGllbGRDaGVjaywKICBVc2VycywKICBaYXAsCn0gZnJvbSAnbHVjaWRlLXJlYWN0JzsKaW1wb3J0IHsgYnVpbGRPcGVyYXRpb25zQ2hlY2tzIH0gZnJvbSAnLi9vcGVyYXRpb25zQ2hlY2tzLmpzJzsKCmNvbnN0IHN0YXR1c0xhYmVsID0gc3RhdHVzID0+CiAgKHsgc2V0dXA6ICfspIDruYQnLCBydW5uaW5nOiAn7KeE7ZaJIOykkScsIHBhdXNlZDogJ+ydvOyLnOygleyngCcsIGZpbmlzaGVkOiAn7KKF66OMJyB9KVtzdGF0dXNdIHx8CiAgc3RhdHVzIHx8CiAgJ+uvuO2ZleyduCc7CgpleHBvcnQgZGVmYXVsdCBmdW5jdGlvbiBPcGVyYXRpb25zQ2VudGVyKHsKICByb29tLAogIHJvb21zID0gW10sCiAgdGVhbXMgPSBbXSwKICBwbGF5ZXJzID0gW10sCiAgaGlzdG9yeSA9IFtdLAogIHByb2ZpbGVzID0gW10sCiAgb25OYXZpZ2F0ZSA9ICgpID0+IHt9LAp9KSB7CiAgY29uc3QgY2hlY2tzID0gdXNlTWVtbygKICAgICgpID0+IGJ1aWxkT3BlcmF0aW9uc0NoZWNrcyh7IHJvb20sIHJvb21zLCB0ZWFtcywgcGxheWVycywgaGlzdG9yeSwgcHJvZmlsZXMgfSksCiAgICBbcm9vbSwgcm9vbXMsIHRlYW1zLCBwbGF5ZXJzLCBoaXN0b3J5LCBwcm9maWxlc10sCiAgKTsKICBjb25zdCBpc3N1ZXMgPSBjaGVja3MuZmlsdGVyKGl0ZW0gPT4gaXRlbS5sZXZlbCAhPT0gJ29rJyk7CiAgY29uc3QgcnVubmluZ1Jvb21zID0gcm9vbXMuZmlsdGVyKGl0ZW0gPT4gaXRlbS5zdGF0dXMgPT09ICdydW5uaW5nJykubGVuZ3RoOwogIGNvbnN0IHNvbGQgPSBwbGF5ZXJzLmZpbHRlcihpdGVtID0+ICFpdGVtLmlzX2NhcHRhaW4gJiYgaXRlbS5zdGF0dXMgPT09ICdzb2xkJykubGVuZ3RoOwogIGNvbnN0IHBlbmRpbmcgPSBwbGF5ZXJzLmZpbHRlcihpdGVtID0+ICFpdGVtLmlzX2NhcHRhaW4gJiYgaXRlbS5zdGF0dXMgPT09ICdhdmFpbGFibGUnKS5sZW5ndGg7CgogIHJldHVybiAoCiAgICA8c2VjdGlvbiBj¶»§q«^u%‘¥e]á¡‰µ9±)åÙ%‘¡‘]8Á…\åÕ)åÝ…aI±‰LÕÁi­-%%%%%%™E½%%%%%A½%%%%%%Í°ÝQÅÕ1Aå´äÍUµ±¹…!EŒÉ°ÙiPÄÝ5QXå%à­¥%%%%%á0É(Å‘!IÙ‰¨Ñ-%%%%%á0Éå‘±©‰T­¥%%%%­Á™E½%%%Aå­…ad­¥%%-MÙ%-%%%%á­…aedÉá¡ŒÍ9=e\Å±AM)±‰aÁ•M$¬ØÕ=àØÙØÕ%=ÕÝÅ•å‘ÑÍ°Ñ‰Í¥ÉaÉ¤Ñ©É¤ÙEÕAå­…ad­¥%%-`Á-%%Aå­…ad­½%%ái°É%9Íea9éQµÑiPÁ¥ˆÍ	é1a9½ˆÍ(ÁdÍXÁå$­¥%%A(Å‘!IÙ‰¥	©‰éŒÀÕ¡‰]Tå%¹	¡‰µYÍ%åÝäÅé…åå‘8Å‘%‘!±ÝiPÁ¥e¹XÁ‘åÕ%¥	Ù‰­9Í…]9ÉAaÍ½-MåA¥	Ù‰¬Õ¡‘µ±¹eaI±-‘åˆÈåÑåÁ™PÑ-%%%%á‰±Ýe´å¡µI…Y©…åÙA½%%%A!8Á´åÕièÝÉÍ-­œÙÉMØÙ…ÍAåé‘!)Ù‰µŒ­¥%%%áŒÍ	¡‰¨ÝÉÍ-­œÝ%=Ý%MáÝÉ™Í¹‰QÉÁ½QÐ­å”É¹ÑµiaÍ¹‰œá0Í9Ýe\Ð­¥%%%áEa)åˆÍ‘M…]‘½‘	é…aÁ±AaÍá9¸Á1èÑ-%%%á0É(Å‘!IÙ‰¨Ñ-%%%áe¹XÁ‘åÕ%9Íea9éQµÑiPÁ¥Õi]ÝˆÍ	é1a9½ˆÍ(ÁdÍXÁ%¥Á•a	±AM)¥‘aHÁˆÈÑ¥%åÕDÉáÁdÉÌå•åÁ%À­%åÕQµÉ…]‘¡‘U½(ÉÅdÍIÁˆÈÑ¹-`À­¥%%%á]µÝ%à­¥%%%áŒÍIåˆÈÕ¹AÕÅåÙ•Õ¹ÁÅÑ%ÉÁÅÜá0Í8Á´åÕièÑ-%%%%áéÕAÕå•¡•åÝÍ5,ÌØÑ-hÝ1ÝÝÉ™Í¹ÁQÍ°ÙÝœÝ%MœÝ%¥eAåéÕA½%%%Aå´äÍUµ±¹…!EŒÉ°ÙiPÄÝ5Qhå%à­¥%%Aå¥‘aHÁˆÈÐ­¥%%A(Å‘!IÙ‰½%%%dÉá¡ŒÍ9=e\Å±AM)Ýe\Õ±‰	Ù!5ÑŒÉ¡Ù¹I©‘aE¥¥%%%Á•a	±AM)¥‘aHÁˆÈÑ¥¥%%%	Ù‰­9Í…]9ÉAaÍ½-MåA¥	Ù‰¬Õ¡‘µ±¹eaI±-ÁˆÍYå‰µÑi\ÔÁ)å°å¥%%A½%%%A9åˆÍ‘Õ%à­¥%%%áŒÍIåˆÈÕ¹AÕÕ5<É…©Í½%QÍ½%á0Í8Á´åÕièÑ-%%%%áéÕAÕÅåÙ•ÄÑÍÅÍÉÅÌÝéÚîÆ­y

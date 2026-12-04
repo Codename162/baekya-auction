@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+supabase/migrations
+
+.env.example
+
+src/main.jsx
+src/style.css

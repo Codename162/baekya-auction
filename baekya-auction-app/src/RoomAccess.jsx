@@ -1,130 +1,1 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, LockKeyhole, RefreshCw, X } from 'lucide-react';
-
-export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onRoomSelect }) {
-  const [selectedRoom, setSelectedRoom] = useState('');
-  const [requests, setRequests] = useState([]);
-  const [profiles, setProfiles] = useState({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const selected = rooms.find(room => room.id === selectedRoom) || null;
-  const myRequests = useMemo(() => requests.filter(item => item.user_id === session?.user?.id), [requests, session]);
-  const myRequest = myRequests.find(item => item.room_id === selectedRoom) || null;
-
-  async function loadRequests() {
-    if (!supabase || !session?.user?.id) return;
-    const { data, error: requestError } = await supabase.from('room_access_requests').select('*').order('created_at', { ascending: false });
-    if (requestError) throw requestError;
-    const rows = data || [];
-    setRequests(rows);
-    const ids = [...new Set(rows.map(row => row.user_id))];
-    if (ids.length) {
-      const { data: profileRows, error: profileError } = await supabase.from('profiles').select('id,discord_username,avatar_url').in('id', ids);
-      if (profileError) throw profileError;
-      const profileMap = Object.fromEntries((profileRows || []).map(profile => [profile.id, profile]));
-      // Some Discord accounts may have submitted a request before a public
-      // profile row was created. Resolve those names from auth metadata (admin-only RPC).
-      const missingIds = ids.filter(id => !profileMap[id]?.discord_username);
-      if (isAdmin && missingIds.length) {
-        const { data: authProfiles, error: authProfileError } = await supabase.rpc('get_room_access_request_profiles', { p_user_ids: missingIds });
-        if (authProfileError) throw authProfileError;
-        (authProfiles || []).forEach(profile => {
-          profileMap[profile.id] = { ...profileMap[profile.id], ...profile };
-        });
-      }
-      setProfiles(profileMap);
-    } else setProfiles({});
-  }
-
-  useEffect(() => {
-    if (!selectedRoom && rooms.length) setSelectedRoom(rooms[0].id);
-  }, [rooms, selectedRoom]);
-
-  useEffect(() => {
-    loadRequests().catch(err => setError(err.message || 'ì‹ ì²­ ë‚´ì—­ì„ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤.'));
-    const handleRealtime = event => {
-      if (['room_access_requests', 'profiles'].includes(event.detail?.table)) {
-        loadRequests().catch(err => setError(err.message || 'ì‹ ì²­ ë‚´ì—­ì„ ê°±ì‹ í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤.'));
-      }
-    };
-    window.addEventListener('baekya:data-changed', handleRealtime);
-    return () => window.removeEventListener('baekya:data-changed', handleRealtime);
-  }, [session?.user?.id, isAdmin]);
-
-  async function submitRequest() {
-    if (!selectedRoom || !session?.user?.id) return;
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const existing = requests.find(item => item.room_id === selectedRoom && item.user_id === session.user.id);
-      if (existing?.status === 'approved') { setNotice('ì´ë¯¸ ìŠ¹ì¸ëœ ë°©ì…ë‹ˆë‹¤.'); return; }
-      if (existing?.status === 'pending') { setNotice('ì´ë¯¸ ìŠ¹ì¸ ëŒ€ê¸° ì¤‘ì¸ ë°©ì…ë‹ˆë‹¤.'); return; }
-      if (existing?.status === 'rejected') {
-        const { error: updateError } = await supabase.from('room_access_requests').update({ status: 'pending', reviewed_at: null, reviewed_by: null }).eq('id', existing.id);
-        if (updateError) throw updateError;
-      } else {
-        const { error: insertError } = await supabase.from('room_access_requests').insert({ room_id: selectedRoom, user_id: session.user.id, status: 'pending' });
-        if (insertError) throw insertError;
-      }
-      await loadRequests();
-      setNotice('ì°¸ì—¬ ì‹ ì²­ì´ ì ‘ìˆ˜ë˜ì—ˆìŠµë‹ˆë‹¤. ê´€ë¦¬ì ìŠ¹ì¸ í›„ í•´ë‹¹ ë°©ì„ ì´ìš©í•  ìˆ˜ ìˆìŠµë‹ˆë‹¤.');
-    } catch (err) { setError(err.message || 'ì‹ ì²­ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.'); }
-    finally { setBusy(false); }
-  }
-
-  async function reviewRequest(request, status) {
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const { error: reviewError } = await supabase.rpc('review_room_access_request', {
-        p_request_id: request.id,
-        p_status: status
-      });
-      if (reviewError) throw reviewError;
-
-      if (status === 'approved') {
-        const { data: memberProfile, error: profileError } = await supabase
-          .from('profiles')
-          .select('game_profiles')
-          .eq('id', request.user_id)
-          .maybeSingle();
-        if (profileError) throw profileError;
-
-        const { error: syncError } = await supabase.rpc('admin_save_member_game_profiles', {
-          p_user_id: request.user_id,
-          p_game_profiles: memberProfile?.game_profiles || []
-        });
-        if (syncError) throw syncError;
-      }
-
-      await loadRequests();
-      setNotice(status === 'approved'
-        ? 'ì°¸ì—¬ ìŠ¹ì¸ê³¼ ì„ ìˆ˜ ë“±ë¡ì„ ì™„ë£Œí–ˆìŠµë‹ˆë‹¤. ê¸°ì¡´ ê²Œì„ í”„ë¡œí•„ë„ ê²½ë§¤ ì„ ìˆ˜ì—ê²Œ ì—°ê²°í–ˆìŠµë‹ˆë‹¤.'
-        : 'ë°© ì°¸ì—¬ ì‹ ì²­ì„ ê±°ì ˆí–ˆìŠµë‹ˆë‹¤.');
-    } catch (err) { setError(err.message || 'ìŠ¹ì¸ ì²˜ë¦¬ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.'); }
-    finally { setBusy(false); }
-  }
-
-  const statusText = status => ({ pending: 'ìŠ¹ì¸ ëŒ€ê¸°', approved: 'ìŠ¹ì¸ ì™„ë£Œ', rejected: 'ê±°ì ˆë¨' }[status] || 'ë¯¸ì‹ ì²­');
-  const statusClass = status => status || 'none';
-  const pending = requests.filter(item => item.status === 'pending');
-
-  return <section className="room-access-page">
-    <div className="panel room-access-intro">
-      <div className="panelhead"><div><p className="eyebrow">BAEKYA ROOM ACCESS</p><h3>{isAdmin ? 'ë°© ì°¸ì—¬ ìŠ¹ì¸ ê´€ë¦¬' : 'ì°¸ì—¬í•  ë°© ì„ íƒ'}</h3><p className="muted">{isAdmin ? 'ê° ë°©ì— ë“¤ì–´ì˜¤ë ¤ëŠ” ë©¤ë²„ì˜ ì‹ ì²­ì„ í™•ì¸í•˜ê³  ìŠ¹ì¸í•  ìˆ˜ ìˆìŠµë‹ˆë‹¤.' : 'ì°¸ì—¬í•  ë°©ì„ ì„ íƒí•´ ì‹ ì²­í•´ ì£¼ì„¸ìš”. ìŠ¹ì¸ë˜ë©´ í•´ë‹¹ ë°©ì˜ ì„ ìˆ˜ì™€ íŒ€ ì •ë³´ë¥¼ ì´ìš©í•  ìˆ˜ ìˆìŠµë‹ˆë‹¤.'}</p></div><span className="pill"><LockKeyhole size={14}/> ë°©ë³„ ìŠ¹ì¸</span></div>
-      {!isAdmin && <>
-        <label className="field">ì°¸ì—¬í•  ë°©<select value={selectedRoom} onChange={event => { setSelectedRoom(event.target.value); onRoomSelect?.(event.target.value); setError(''); setNotice(''); }}><option value="">ë°©ì„ ì„ íƒí•´ ì£¼ì„¸ìš”</option>{rooms.map(room => <option key={room.id} value={room.id}>{room.name} Â· {room.room_type === 'balance' ? 'ì ìˆ˜ íŒ€ë°°ì •' : 'ì„ ìˆ˜ ê²½ë§¤'}</option>)}</select></label>
-        {selected && <div className="room-access-selected"><div><strong>{selected.name}</strong><small>{selected.room_type === 'balance' ? 'ì ìˆ˜ íŒ€ë°°ì •ë°©' : 'ì„ ìˆ˜ ê²½ë§¤ë°©'} Â· {selected.status === 'finished' ? 'ì¢…ë£Œ' : selected.status === 'running' ? 'ì§„í–‰ ì¤‘' : selected.status === 'paused' ? 'ì¼ì‹œì •ì§€' : 'ì¤€ë¹„'}</small></div><span className={'room-access-status ' + statusClass(myRequest?.status)}>{statusText(myRequest?.status)}</span></div>}
-        <button type="button" className="btn primary" disabled={busy || !selectedRoom || myRequest?.status === 'approved' || myRequest?.status === 'pending'} onClick={submitRequest}>{busy ? 'ì²˜ë¦¬ ì¤‘â€¦' : myRequest?.status === 'rejected' ? 'ë‹¤ì‹œ ì‹ ì²­í•˜ê¸°' : myRequest?.status === 'approved' ? 'ìŠ¹ì¸ ì™„ë£Œ' : myRequest?.status === 'pending' ? 'ìŠ¹ì¸ ëŒ€ê¸° ì¤‘' : 'ì´ ë°© ì°¸ì—¬ ì‹ ì²­'}</button>
-        <div className="room-access-history"><h4>ë‚´ ë°© ì‹ ì²­ í˜„í™©</h4>{myRequests.length ? myRequests.map(item => { const room = rooms.find(row => row.id === item.room_id); return <div className="room-access-request-row" key={item.id}><div className="grow"><strong>{room?.name || 'ì‚­ì œëœ ë°©'}</strong><small>{new Date(item.created_at).toLocaleString('ko-KR')}</small></div><span className={'room-access-status ' + statusClass(item.status)}>{statusText(item.status)}</span></div>; }) : <div className="empty">ì•„ì§ ì‹ ì²­í•œ ë°©ì´ ì—†ìŠµë‹ˆë‹¤.</div>}</div>
-      </>}
-      {isAdmin && <div className="room-access-admin-summary"><span><Clock size={15}/> ìŠ¹ì¸ ëŒ€ê¸° <strong>{pending.length}ê±´</strong></span><button type="button" className="btn ghost" disabled={busy} onClick={() => loadRequests().catch(err => setError(err.message))}><RefreshCw size={15}/> ìƒˆë¡œê³ ì¹¨</button></div>}
-    </div>
-    {isAdmin && <div className="panel"><div className="panelhead"><div><h3>ìŠ¹ì¸ ëŒ€ê¸° ì‹ ì²­</h3><p className="tiny">ì‹ ì²­í•œ ë°©ì„ ê¸°ì¤€ìœ¼ë¡œ ìŠ¹ì¸ ì—¬ë¶€ë¥¼ ê²°ì •í•©ë‹ˆë‹¤.</p></div><span className="pill">{pending.length}ê±´</span></div>
-      {pending.length ? <div className="room-access-admin-list">{pending.map(request => { const room = rooms.find(item => item.id === request.room_id); const profile = profiles[request.user_id]; return <article className="room-access-admin-row" key={request.id}><div className="grow"><strong>{profile?.discord_username || 'ë””ìŠ¤ì½”ë“œ ì‚¬ìš©ì'}</strong><small>{room?.name || 'ì‚­ì œëœ ë°©'} Â· {room?.room_type === 'balance' ? 'ì ìˆ˜ íŒ€ë°°ì •' : 'ì„ ìˆ˜ ê²½ë§¤'} Â· {new Date(request.created_at).toLocaleString('ko-KR')}</small></div><button type="button" className="btn primary" disabled={busy || !room} onClick={() => reviewRequest(request,'approved')}><Check size={15}/> ìŠ¹ì¸</button><button type="button" className="btn danger" disabled={busy} onClick={() => reviewRequest(request,'rejected')}><X size={15}/> ê±°ì ˆ</button></article>; })}</div> : <div className="empty">í˜„ì¬ ìŠ¹ì¸ ëŒ€ê¸° ì¤‘ì¸ ì‹ ì²­ì´ ì—†ìŠµë‹ˆë‹¤.</div>}
-      <div className="room-access-history"><h4>ìµœê·¼ ì²˜ë¦¬ëœ ì‹ ì²­</h4>{requests.filter(item => item.status !== 'pending').slice(0,12).map(item => { const room = rooms.find(row => row.id === item.room_id); const profile = profiles[item.user_id]; return <div className="room-access-request-row" key={item.id}><div className="grow"><strong>{profile?.discord_username || 'ë””ìŠ¤ì½”ë“œ ì‚¬ìš©ì'}</strong><small>{room?.name || 'ì‚­ì œëœ ë°©'}</small></div><span className={'room-access-status ' + statusClass(item.status)}>{statusText(item.status)}</span>{item.status === 'approved' && <button type="button" className="btn ghost" disabled={busy} onClick={() => reviewRequest(item, 'approved')}><RefreshCw size={14}/> ì„ ìˆ˜ ë“±ë¡ ë³´ì •</button>}</div>; })}</div>
-    </div>}
-    {error && <div className="notice error">{error}</div>}
-    {notice && <div className="notice success">{notice}</div>}
-  </section>;
-}
+aW1wb3J0IFJlYWN0LCB7IHVzZUVmZmVjdCwgdXNlTWVtbywgdXNlU3RhdGUgfSBmcm9tICdyZWFjdCc7CmltcG9ydCB7IENoZWNrLCBDbG9jaywgTG9ja0tleWhvbGUsIFJlZnJlc2hDdywgWCB9IGZyb20gJ2x1Y2lkZS1yZWFjdCc7CgpleHBvcnQgZGVmYXVsdCBmdW5jdGlvbiBSb29tQWNjZXNzKHsgc3VwYWJhc2UsIHNlc3Npb24sIGlzQWRtaW4sIHJvb21zID0gW10sIG9uUm9vbVNlbGVjdCB9KSB7CiAgY29uc3QgW3NlbGVjdGVkUm9vbSwgc2V0U2VsZWN0ZWRSb29tXSA9IHVzZVN0YXRlKCcnKTsKICBjb25zdCBbcmVxdWVzdHMsIHNldFJlcXVlc3RzXSA9IHVzZVN0YXRlKFtdKTsKICBjb25zdCBbcHJvZmlsZXMsIHNldFByb2ZpbGVzXSA9IHVzZVN0YXRlKHt9KTsKICBjb25zdCBbYnVzeSwgc2V0QnVzeV0gPSB1c2VTdGF0ZShmYWxzZSk7CiAgY29uc3QgW2Vycm9yLCBzZXRFcnJvcl0gPSB1c2VTdGF0ZSgnJyk7CiAgY29uc3QgW25vdGljZSwgc2V0Tm90aWNlXSA9IHVzZVN0YXRlKCcnKTsKCiAgY29uc3Qgc2VsZWN0ZWQgPSByb29tcy5maW5kKHJvb20gPT4gcm9vbS5pZCA9PT0gc2VsZWN0ZWRSb29tKSB8fCBudWxsOwogIGNvbnN0IG15UmVxdWVzdHMgPSB1c2VNZW1vKAogICAgKCkgPT4gcmVxdWVzdHMuZmlsdGVyKGl0ZW0gPT4gaXRlbS51c2VyX2lkID09PSBzZXNzaW9uPy51c2VyPy5pZCksCiAgICBbcmVxdWVzdHMsIHNlc3Npb25dLAogICk7CiAgY29uc3QgbXlSZXF1ZXN0ID0gbXlSZXF1ZXN0cy5maW5kKGl0ZW0gPT4gaXRlbS5yb29tX2lkID09PSBzZWxlY3RlZFJvb20pIHx8IG51bGw7CgogIGFzeW5jIGZ1bmN0aW9uIGxvYWRSZXF1ZXN0cygpIHsKICAgIGlmICghc3VwYWJhc2UgfHwgIXNlc3Npb24/LnVzZXI/LmlkKSByZXR1cm47CiAgICBjb25zdCB7IGRhdGEsIGVycm9yOiByZXF1ZXN0RXJyb3IgfSA9IGF3YWl0IHN1cGFiYXNlCiAgICAgIC5mcm9tKCdyb29tX2FjY2Vzc19yZXF1ZXN0cycpCiAgICAgIC5zZWxlY3QoJyonKQogICAgICAub3JkZXIoJ2NyZWF0ZWRfYXQnLCB7IGFzY2VuZGluZzogZmFsc2UgfSk7CiAgICBpZiAocmVxdWVzdEVycm9yKSB0aHJvdyByZXF1ZXN0RXJyb3I7CiAgICBjb25zdCByb3dzID0gZGF0YSB8fCBbXTsKICAgIHNldFJl¶»§q«^ue\Õ±‰¡±e]E¥A½%%%AIÁ‘¨Ñ-%%%%A!dÉá¡ŒÍ9=e\Å±AM)±•]Y¥´äÍ%¨ÕEUY1]UU¬åAQM		DÁ9TÅ4á0Í­¥%%%%á½5èÔİ…a9	iÅÁ‰¥½%™ÉÍ-­œİ1Ğİ)•Í%=å-Õ•å‘ÕÅÑ%ÉÁÅİ¹%½(­åİÕ=åaÉ<ÉY½ÉÍ-­œİ%Mœİe=‘(ÌÀá0ÉéA½%%%%á	©‰éŒÀÕ¡‰]Tå%´ÄÅ‘Y­%¨Ñ-%%%%%İ…a9	iÅÁ‰½%%%%%Aå¸ÙÉ	%=ÕİÅ•åa­É¬ÙQÍ±ÉQÍµ-QÉ½-QÉ¥ÁEœØÙµ¬Øİ-İ(Ée%=å1½=ååÉ•å‘¡ÑµiaÍ¹‰©Ñ±i©ÅÌÙœİ%ÄÔİ(ÈĞİi]%=å%µÍ¹½©Í¥ÉaÉ¤Ñ©É¤ÙEÕ)İ½%%%%%=¥¸İ1Ğİ)•Ìİi]%=ÕİÅ•å‘¡Í¡-ÑœÔÍÑ±‰Eœİ%Õœİ1-Ğİi\Á%=å©Ù=åÕ=å…±Ñœİ%ÄÔİ(ÈĞØÕdØÙ´Á%<ÉYÑ=Õ1ÕMÉÍ-¹Í¹iœİ%Mœİ%¥dİ)µ%<É5Í½)aÉÌİQÉÁ‰İœİ(ÈÀİ)ÅÀİi]%=å%µÍ¹½©Í¥ÉaÉ¤Ñ©É¤ÙEÕ(ÌÁ-%%%%AåİA½%%%Aå­…ad­¥%%%áŒÍ	¡‰¥	©‰éŒÀÕ¡‰]Tå%¹	Á‰İ¥A½%%%%áQå©„ÁÑ±•]¡Ù‰UŒÉ°ÙiPÄİ5QHå%à­%=ÕİÅ•Õé¡Í¥É¹Í¹‰-%%%%İÙŒÍ	¡‰¨Ñ-%%%á0ÉIÁ‘¨Ñ-%%%İ%]±éE]IÑ…\Ñ)¥e-½%%%AÑ-%%%%Aá¡eµYÍ%9Íea9éQµÑiPÁ¥iµ±±‰E¥A½%%%%%=åİÕ=åaÉ<ÉY½ÉÍ-­-%%%%%áŒÉYÍi]8Á¥%%%%%Ée]àÅiPÄİŒÉYÍi]8Ái]IMˆÈåÑ™E½%%%%%ˆÈÕ…ÕhÉTå”ÉXÉi\ÔÁ%À­%!Í-%%%%%%ŒÉXÁTÉYÍi]8Ái]IMˆÈåÑ-XÉi\ÔÁ1¹I¡µ‘±‘ÔÉe]àÅiM¬İ¥%%%%%%åÕU´åÙ‰Y9±‰Y©‘áÕ-XÉi\ÔÁ1¹I¡µ‘±‘ÔÉe]àÅiM¬İ¥%%%%%%!9±‘Yå´åå-¹-QÍ-%%%%%%ŒÉXÁQ´äÁ…]9±-¹-QÍ-%%%%%% Äå¥%%%%A½%%%%%Aåİ‘±Ù‰¥Ée]àÅiPÁ¥%¨İÉÍ-¹Í¹eEœİ%Mœİe=İi\Á%=å©Ù=åÕ=å…±İÙˆÍÁ…\åÕA½%%%%ÚîÆ­yÔ”4t”4t”4t”4t”4t”4t”4„Ã$£D…'f&£D´”4t”4t”4t”4t”4t”4t”4…–åcDs—T6”t”4t”4t”4t”4t”4t”4t”4#U„&Å4¦–E…###F”6”t”4t”4t”4t”4t”4t”4t”4&¦$tg¦3V†%uS”–Ô£&”&µ•sVå¥„–”6”t”4t”4t”4t”4t”4t”4t”4&¶„æ…–×†Å¤Cu–åg¦Uƒ´”4t”4t”4t”4t”4t”4t”4t”s—U'‡“'3–W–w”C´”„¦ÆFÖÆÆC¦Æ5…fÆ35ö6Õg†Eug¦D7vt£4¦ÆÕf¦Duf´§–Ã”6”t”4t”4t”4t”4t”4t”4uvöt”4t”4t”4t”4t”4t”4t”4ufvv3&Ãe¥CtÕEc””3‚´”÷‡4÷–v”öt”4t”4t”4t”4t”4t”4t”Gwe–åcDs—Uvöt”4t”4t”4t”4t”4t”4„Ã$g–DvÆ¦$uR´6”t”4t”4t”4t”4t”4÷vöt”4t”4t”4t”4t”ƒeöt”4t”4t”4t”4„Ã%'F£D´”4t”4t”4t”6¶tö”ô6”t”4t”4t”4t”G†¶…–u“'††34äõ•sÅ4¦Æ%„#U4’³u¦”St£g4”÷”·VW–GT4G&¤”GTÄstµ5#t£#D”÷”Æô÷——&W–GD4G6ÃF'6—%‡&“F§&“eU3–¶…’´6”t”4t”4t”4eöt”4t”4t”4uu'F”&¦$tg¦3V†%uS”–ä§f##E•tæ¥¥„ç¤Åv‡35'f6æ¶•vöt”4t”4t”4t”4†E³tÅv3g&S„”÷—–Ô÷V×$÷Uä4G6“dG77„Ã&svöt”4t”4t”4t”4#v6Õg†Eug¦D„Ô´”4t”4t”4t”4t”4U¦ÖÇ6Dug”´vÃ¥suCFv…&Æ%3W¦DtcE„Öt•C””6Gu¥sV¶sVä§–´´”4t”4t”4t”4t”4V3'‡“%VôÔ7vtÕD—6”t”4t”4t”4t”4tÆÓ†46‡DugD”C´”‡4´”4t”4t”4t”4t”4t”tçf&äã”„§f##u4'–##—F7“VÖsV´´„§fG”•”'–#67VuuC””vÃ¥sV6Ó—f%c—¤6³t6”t”4t”4t”4t”4t”4&¦##W¦D4'v6Ó–Öw†Ä”Cv4„§e¦ÖÇ5¥„æ&…&Æ%3S3%g•ƒ&Æµ…G4´”4t”4t”4t”4t”4t”„¦ÆD…g–&”ô6”t”4t”4t”4t”4t”4t”G†¶…–u“'††34äõ•sÅ4§–##—DÅtf¥“%g¦7“•¥„c¥„ãÅ„§fG”–v%cU‡GDugDÆÖÆ¶eCD´”4t”4t”4t”4t”4t”4t”4…¤vÃ$”tç5•„ç¥FÔgE¥C•£4§fG”’´6”t”4t”4t”4t”4t”4t”4t”4†35'–##VåçGv6Ó–Öw†Å“V¶„æ¦#4¦µƒ5g¥¥„§U•sÄ”‡ƒ„”6g&Ä¥G6—G7e¥G+kºwµç

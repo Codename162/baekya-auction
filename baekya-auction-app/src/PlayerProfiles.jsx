@@ -1,481 +1,1 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Trophy, Gavel, Users, Medal, Save, Plus, Trash2, Gamepad2 } from 'lucide-react';
-import './PlayerProfiles.css';
-import { getDiscordAvatarUrl } from './discordAvatar.js';
-
-const GAME_OPTIONS = ['ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ', 'ë°œë¡œëž€íŠ¸', 'ì˜¤ë²„ì›Œì¹˜ 2', 'ì—ì´íŽ™ìŠ¤ ë ˆì „ë“œ', 'ë°°í‹€ê·¸ë¼ìš´ë“œ', 'ì´í„°ë„ ë¦¬í„´', 'ê¸°íƒ€'];
-const GAME_RULES = {
-  'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ': {
-    ranks: ['ì•„ì´ì–¸','ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ì—ë©”ëž„ë“œ','ë‹¤ì´ì•„ëª¬ë“œ','ë§ˆìŠ¤í„°','ê·¸ëžœë“œë§ˆìŠ¤í„°','ì±Œë¦°ì €'],
-    divisions: ['4','3','2','1'],
-    divisionUntil: ['ì•„ì´ì–¸','ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ì—ë©”ëž„ë“œ','ë‹¤ì´ì•„ëª¬ë“œ'],
-    positions: ['íƒ‘','ì •ê¸€','ë¯¸ë“œ','ì›ë”œ','ì„œí¬í„°']
-  },
-  'ë°œë¡œëž€íŠ¸': {
-    ranks: ['ì•„ì´ì–¸','ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ','ì´ˆì›”ìž','ë¶ˆë©¸','ë ˆë””ì–¸íŠ¸'],
-    divisions: ['1','2','3'],
-    divisionUntil: ['ì•„ì´ì–¸','ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ','ì´ˆì›”ìž','ë¶ˆë©¸'],
-    positions: ['íƒ€ê²©ëŒ€','ì²™í›„ëŒ€','ê°ì‹œìž','ì „ëžµê°€']
-  },
-  'ì˜¤ë²„ì›Œì¹˜ 2': {
-    ranks: ['ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ','ë§ˆìŠ¤í„°','ê·¸ëžœë“œë§ˆìŠ¤í„°','ì±”í”¼ì–¸'],
-    divisions: ['5','4','3','2','1'],
-    divisionUntil: ['ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ','ë§ˆìŠ¤í„°','ê·¸ëžœë“œë§ˆìŠ¤í„°','ì±”í”¼ì–¸'],
-    positions: ['ëŒê²©','ê³µê²©','ì§€ì›']
-  },
-  'ì—ì´íŽ™ìŠ¤ ë ˆì „ë“œ': {
-    ranks: ['ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ','ë§ˆìŠ¤í„°','í”„ë ˆë°í„°'],
-    divisions: ['4','3','2','1'],
-    divisionUntil: ['ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ'],
-    positions: ['ëŒê²©','ì •ì°°','ì§€ì›','ì»¨íŠ¸ë¡¤']
-  },
-  'ë°°í‹€ê·¸ë¼ìš´ë“œ': {
-    ranks: ['ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ','ì—˜ë¦¬íŠ¸','ë§ˆìŠ¤í„°','ì„œë°”ì´ë²„'],
-    divisions: ['5','4','3','2','1'],
-    divisionUntil: ['ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ','ì—˜ë¦¬íŠ¸'],
-    positions: ['ì˜¤ë”','ì—”íŠ¸ë¦¬','ì €ê²©','ì„œí¬íŠ¸']
-  },
-  'ì´í„°ë„ ë¦¬í„´': {
-    ranks: ['ì•„ì´ì–¸','ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ','ë¯¸ìŠ¤ë¦´','ë°ë¯¸ê°“','ì´í„°ë‹ˆí‹°'],
-    divisions: ['4','3','2','1'],
-    divisionUntil: ['ì•„ì´ì–¸','ë¸Œë¡ ì¦ˆ','ì‹¤ë²„','ê³¨ë“œ','í”Œëž˜í‹°ë„˜','ë‹¤ì´ì•„ëª¬ë“œ'],
-    positions: ['ë”œëŸ¬','íƒ±ì»¤','ì„œí¬í„°','ë¸Œë£¨ì €']
-  },
-  'ê¸°íƒ€': { ranks: [], divisions: [], divisionUntil: [], positions: [] }
-};
-const FAVORITE_LABEL = {
-  'ë°œë¡œëž€íŠ¸': 'ì„ í˜¸ ìš”ì›',
-  'ë°°í‹€ê·¸ë¼ìš´ë“œ': 'ì„ í˜¸ ë¬´ê¸°',
-  'ì´í„°ë„ ë¦¬í„´': 'ì£¼ ì‹¤í—˜ì²´',
-  'ê¸°íƒ€': 'ì„ í˜¸ ìºë¦­í„°Â·ë¬´ê¸°'
-};
-const blankGame = game => ({ game, rank: '', tier: '', position: '', favorites: '', notes: '' });
-const normalizeGame = item => ({
-  ...blankGame(item.game || 'ê¸°íƒ€'),
-  ...item,
-  rank: item.rank || item.tier || '',
-  division: item.division || '',
-  tier: item.tier || '',
-  favorites: Array.isArray(item.favorites) ? item.favorites.join(', ') : (item.favorites || '')
-});
-const gameTier = g => {
-  return g.rank || g.tier || '';
-};
-const profileGames = profile => Array.isArray(profile?.game_profiles) ? profile.game_profiles.map(normalizeGame) : [];
-const legacyGames = player => {
-  const saved = Array.isArray(player?.game_profiles) ? player.game_profiles : [];
-  if (saved.length) return saved.map(normalizeGame);
-  if (player?.main_position || player?.tier || (player?.favorite_champions || []).length) {
-    return [normalizeGame({ game: 'ë¦¬ê·¸ ì˜¤ë¸Œ ë ˆì „ë“œ', position: player.main_position, tier: player.tier, favorites: player.favorite_champions || [] })];
-  }
-  return [];
-};
-const serializeGames = games => (games || []).map(g => ({
-  game: String(g.game || 'ê¸°íƒ€').trim(),
-  rank: String(g.rank || g.tier || '').trim(),
-  division: String(g.division || '').trim(),
-  tier: gameTier(g),
-  grade: ['S','A','B','C','D'].includes(g.grade) ? g.grade : '',
-  position: String(g.position || '').trim(),
-  favorites: [...new Set(String(g.favorites || '').split(',').map(s => s.trim()).filter(Boolean))].slice(0, 20),
-  notes: String(g.notes || '').trim().slice(0, 240)
-})).filter(g => g.game);
-
-function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = 'í”„ë¡œí•„ ì €ìž¥', saveNotice = '', allowGradeEdit = false, editorTitle = 'ê²Œìž„ í”„ë¡œí•„', editorDescription = 'ê²Œìž„ë³„ ì •ë³´ë¥¼ ë“±ë¡í•˜ê³  ìˆ˜ì •í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.' }) {
-  const nextAvailableGame = () => GAME_OPTIONS.find(game => !games.some(item => item.game === game)) || 'ê¸°íƒ€';
-  const [draft, setDraft] = useState(() => blankGame(nextAvailableGame()));
-  const [editingIndex, setEditingIndex] = useState(null);
-  const [formOpen, setFormOpen] = useState(games.length === 0);
-  const [draftChanged, setDraftChanged] = useState(false);
-
-  useEffect(() => {
-    if (!games.length && editingIndex === null) setFormOpen(true);
-    if (editingIndex === null && !games.some(item => item.game === draft.game)) return;
-    if (editingIndex === null && games.some(item => item.game === draft.game)) {
-      setDraft(blankGame(GAME_OPTIONS.find(game => !games.some(item => item.game === game)) || 'ê¸°íƒ€'));
-    }
-  }, [games.length]);
-
-  const updateDraft = patch => {
-    setDraftChanged(true);
-    setDraft(current => ({ ...current, ...patch }));
-  };
-  const beginAdd = () => {
-    setEditingIndex(null);
-    setDraft(blankGame(nextAvailableGame()));
-    setDraftChanged(false);
-    setFormOpen(true);
-  };
-  const beginEdit = index => {
-    setEditingIndex(index);
-    setDraft(normalizeGame(games[index]));
-    setDraftChanged(false);
-    setFormOpen(true);
-  };
-  const removeGame = index => {
-    onChange(games.filter((_, i) => i !== index));
-    if (editingIndex === index) {
-      setEditingIndex(null);
-      setDraft(blankGame(nextAvailableGame()));
-      setFormOpen(false);
-    }
-  };
-  const addToList = () => {
-    const normalized = normalizeGame(draft);
-    if (!normalized.game) return;
-    if (games.some((item, i) => item.game === normalized.game && i !== editingIndex)) {
-      window.alert('ê°™ì€ ê²Œìž„ì€ í•œ ë²ˆë§Œ ë“±ë¡í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.');
-      return;
-    }
-    if (editingIndex === null) onChange([...games, normalized]);
-    else onChange(games.map((item, i) => i === editingIndex ? normalized : item));
-    setEditingIndex(null);
-    const remaining = GAME_OPTIONS.find(game => game !== normalized.game && !games.some(item => item.game === game));
-    setDraft(blankGame(remaining || 'ê¸°íƒ€'));
-    setDraftChanged(false);
-    setFormOpen(false);
-  };
-
-  const saveAll = () => {
-    let nextGames = games;
-    if (formOpen && draftChanged) {
-      const normalized = normalizeGame(draft);
-      const duplicate = games.some((item, index) => item.game === normalized.game && index !== editingIndex);
-      if (duplicate) {
-        window.alert('ê°™ì€ ê²Œìž„ì€ í•œ ë²ˆë§Œ ë“±ë¡í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.');
-        return;
-      }
-      nextGames = editingIndex === null
-        ? [...games, normalized]
-        : games.map((item, index) => index === editingIndex ? normalized : item);
-      onChange(nextGames);
-    }
-    onSave(nextGames);
-  };
-
-  const g = draft;
-  const rules = GAME_RULES[g.game] || GAME_RULES['ê¸°íƒ€'];
-  const rankValue = g.rank || g.tier || '';
-
-  return <div className="global-profile-editor">
-    <div className="profile-game-editor-heading">
-      <div><strong>{editorTitle}</strong><p className="tiny">{editorDescription}</p></div>
-      <button className="btn ghost" type="button" onClick={beginAdd} disabled={games.length >= GAME_OPTIONS.length}><Plus size={14}/> ê²Œìž„ ì¶”ê°€</button>
-    </div>
-    {games.length > 0 && <div className="profile-added-games">
-      {games.map((item, index) => <div className="profile-added-game" key={item.game + index}>
-        <div><strong>{item.game}</strong><span>{item.grade ? item.grade + ' ë“±ê¸‰ Â· ' : ''}{gameTier(item) || 'í‹°ì–´ ë¯¸ì„¤ì •'}{item.position ? ' Â· ' + item.position : ''}</span></div>
-        <div className="profile-added-game-actions"><button className="btn ghost" type="button" onClick={() => beginEdit(index)}>ìˆ˜ì •</button><button className="btn danger" type="button" onClick={() => removeGame(index)}><Trash2 size={12}/> ì‚­ì œ</button></div>
-      </div>)}
-    </div>}
-    {formOpen && <div className="profile-game-editor">
-      <div className="profile-game-editor-top"><strong>{editingIndex === null ? 'ê²Œìž„ ì •ë³´ ìž…ë ¥' : 'ê²Œìž„ ì •ë³´ ìˆ˜ì •'}</strong><button className="btn ghost" type="button" onClick={() => { setFormOpen(false); setEditingIndex(null); }}>ë‹«ê¸°</button></div>
-      <label className="field">ê²Œìž„
-        <select value={g.game} onChange={e => updateDraft({ game: e.target.value, rank: '', tier: '', position: '' })}>
-          {GAME_OPTIONS.map(game => <option key={game} value={game} disabled={games.some((item, i) => i !== editingIndex && item.game === game)}>{game}</option>)}
-        </select>
-      </label>
-      {g.game === 'ê¸°íƒ€' ? <>
-        <label className="field">í‹°ì–´ / ëž­í¬<input value={g.rank || g.tier || ''} maxLength={40} onChange={e => updateDraft({ rank: e.target.value, tier: e.target.value, division: '' })} placeholder="ì§ì ‘ ìž…ë ¥"/></label>
-        <label className="field">í¬ì§€ì…˜ / ì—­í• <input value={g.position || ''} maxLength={50} onChange={e => updateDraft({ position: e.target.value })} placeholder="ì§ì ‘ ìž…ë ¥"/></label>
-      </> : <>
-        <label className="field">í‹°ì–´
-          <select value={rankValue} onChange={e => updateDraft({ rank: e.target.value, tier: e.target.value })}>
-            <option value="">í‹°ì–´ ì„ íƒ</option>
-            {rules.ranks.map(rank => <option key={rank} value={rank}>{rank}</option>)}
-            {rankValue && !rules.ranks.includes(rankValue) && <option value={rankValue}>{rankValue}</option>}
-          </select>
-        </label>
-        <label className="field">ì£¼ í¬ì§€ì…˜ / ì—­í• 
-          <select value={g.position || ''} onChange={e => updateDraft({ position: e.target.value })}>
-            <option value="">í¬ì§€ì…˜ ì„ íƒ</option>
-            {rules.positions.map(position => <option key={position} value={position}>{position}</option>)}
-            {g.position && !rules.positions.includes(g.position) && <option value={g.position}>{g.position}</option>}
-          </select>
-        </label>
-      </>}
-      {allowGradeEdit && <label className="field">ê´€ë¦¬ìž ì§€ì • ë“±ê¸‰
-        <select value={g.grade || ''} onChange={e => updateDraft({ grade: e.target.value })}>
-          <option value="">ë“±ê¸‰ ë¯¸ì„¤ì •</option>
-          {['S','A','B','C','D'].map(grade => <option key={grade} value={grade}>{grade} ë“±ê¸‰</option>)}
-        </select>
-        <small className="tiny">ì´ ë“±ê¸‰ì€ í•´ë‹¹ ê²Œìž„ ê²½ë§¤ì— í‘œì‹œë©ë‹ˆë‹¤.</small>
-      </label>}
-      <label className="field">{FAVORITE_LABEL[g.game] || 'ì„ í˜¸ ìºë¦­í„°'} (ì‰¼í‘œë¡œ êµ¬ë¶„)
-        <input maxLength="500" value={g.favorites || ''} onChange={e => updateDraft({ favorites: e.target.value })} placeholder={g.game === 'ë°œë¡œëž€íŠ¸' ? 'ì˜ˆ: ì œíŠ¸, ë ˆì´ë‚˜, ì†Œë°”' : g.game === 'ë°°í‹€ê·¸ë¼ìš´ë“œ' ? 'ì˜ˆ: M416, ë² ë¦´, AWM' : 'ì˜ˆ: ì„ í˜¸ ìºë¦­í„°ë‚˜ ì£¼ë ¥ ì„ íƒì§€'}/>
-      </label>
-      <label className="field">ì¶”ê°€ ì†Œê°œ<textarea maxLength="240" rows="2" value={g.notes || ''} onChange={e => updateDraft({ notes: e.target.value })} placeholder="í”Œë ˆì´ ìŠ¤íƒ€ì¼ì´ë‚˜ íŒ€ì›ì—ê²Œ ì•Œë¦¬ê³  ì‹¶ì€ ë‚´ìš©ì„ ì ì–´ ì£¼ì„¸ìš”."/></label>
-      <button className="btn primary full" type="button" onClick={addToList}>{editingIndex === null ? 'ì´ ê²Œìž„ ì¶”ê°€' : 'ìˆ˜ì • ë‚´ìš© ì ìš©'}</button>
-    </div>}
-    {!games.length && !formOpen && <div className="empty">ì•„ì§ ë“±ë¡ëœ ê²Œìž„ì´ ì—†ìŠµë‹ˆë‹¤. ê²Œìž„ ì¶”ê°€ë¥¼ ëˆŒëŸ¬ ì‹œìž‘í•˜ì„¸ìš”.</div>}
-    <button className="btn primary full" type="button" disabled={busy} onClick={saveAll}><Save size={14}/>{busy ? 'ì €ìž¥ ì¤‘â€¦' : saveLabel}</button>
-    {saveNotice && <div className="profile-save-success" role="status"><span>âœ“</span><div><strong>ì €ìž¥ ì™„ë£Œ</strong><small>{saveNotice}</small></div></div>}
-  </div>;
-}
-
-function DiscordAvatar({ profile, authUser = null, name = '', className = 'profile-discord-avatar' }) {
-  const src = getDiscordAvatarUrl(profile, authUser);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
-  return src && !failed
-    ? <img className={className} src={src} alt={name ? name + ' ë””ìŠ¤ì½”ë“œ í”„ë¡œí•„ ì‚¬ì§„' : ''} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>
-    : <span className={className + ' profile-discord-avatar-fallback'} aria-label={name ? name + ' í”„ë¡œí•„ ê¸°ë³¸ ì´ë¯¸ì§€' : 'ê¸°ë³¸ í”„ë¡œí•„ ì´ë¯¸ì§€'}>{(name || '?').slice(0,1).toUpperCase()}</span>;
-}
-
-export default function PlayerProfiles({ supabase, roomId, room, players = [], teams = [], history = [], isAdmin = false, session = null, onRefresh }) {
-  const [tournamentResults, setTournamentResults] = useState([]);
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busyId, setBusyId] = useState('');
-  const [globalProfiles, setGlobalProfiles] = useState({});
-  const [adminProfiles, setAdminProfiles] = useState([]);
-  const [adminSearch, setAdminSearch] = useState('');
-  const [adminPage, setAdminPage] = useState(1);
-  const ADMIN_PAGE_SIZE = 8;
-  const [myGames, setMyGames] = useState([]);
-  const [savedMyGames, setSavedMyGames] = useState([]);
-  const [mySaveNotice, setMySaveNotice] = useState('');
-  const [myProfileLoaded, setMyProfileLoaded] = useState(false);
-  const myProfileDirtyRef = useRef(false);
-  const myUserId = session?.user?.id || '';
-
-  useEffect(() => {
-    let cancelled = false;
-    async function loadProfiles() {
-      if (!supabase || !myUserId) { setGlobalProfiles({}); setMyGames([]); setSavedMyGames([]); setMyProfileLoaded(true); return; }
-      const ids = [...new Set([myUserId, ...players.map(p => p.discord_user_id).filter(Boolean)])];
-      const { data, error: profileError } = await supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id', ids);
-      if (cancelled) return;
-      if (profileError) { setError('ì €ìž¥ëœ ì„ ìˆ˜ í”„ë¡œí•„ì„ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + profileError.message); setMyProfileLoaded(true); return; }
-      const map = Object.fromEntries((data || []).map(row => [row.id, row]));
-      setGlobalProfiles(map);
-      const own = map[myUserId];
-      if (!myProfileDirtyRef.current) setMyGames(own ? profileGames(own) : []);
-      setSavedMyGames(own ? profileGames(own) : []);
-      setMyProfileLoaded(true);
-    }
-    setMyProfileLoaded(false);
-    loadProfiles();
-    const handleRealtime = event => {
-      if (event.detail?.table === 'profiles') loadProfiles();
-    };
-    window.addEventListener('baekya:data-changed', handleRealtime);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('baekya:data-changed', handleRealtime);
-    };
-  }, [supabase, myUserId, players]);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function loadAllMemberProfiles() {
-      if (!isAdmin || !supabase) { setAdminProfiles([]); return; }
-      const { data, error: queryError } = await supabase.from('profiles')
-        .select('id,discord_username,avatar_url,game_profiles')
-        .order('discord_username', { ascending: true });
-      if (cancelled) return;
-      if (queryError) {
-        setError('ì „ì²´ ë©¤ë²„ í”„ë¡œí•„ì„ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + queryError.message);
-        setAdminProfiles([]);
-      } else {
-        setAdminProfiles(data || []);
-      }
-    }
-    loadAllMemberProfiles();
-    const handleRealtime = event => {
-      if (event.detail?.table === 'profiles') loadAllMemberProfiles();
-    };
-    window.addEventListener('baekya:data-changed', handleRealtime);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('baekya:data-changed', handleRealtime);
-    };
-  }, [supabase, isAdmin]);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function loadResults() {
-      if (!supabase || !roomId) { setTournamentResults([]); return; }
-      setLoading(true); setError('');
-      const { data, error: queryError } = await supabase.from('tournament_results').select('id,title,event_date,team_a,team_b,winner,mvp,score_a,score_b').eq('room_id', roomId).order('event_date', { ascending: false });
-      if (cancelled) return;
-      if (queryError) setError('ëŒ€íšŒ ê¸°ë¡ì„ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + queryError.message);
-      else setTournamentResults(data || []);
-      setLoading(false);
-    }
-    loadResults();
-    const handleRealtime = event => {
-      if (event.detail?.table === 'tournament_results') loadResults();
-    };
-    window.addEventListener('baekya:data-changed', handleRealtime);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('baekya:data-changed', handleRealtime);
-    };
-  }, [supabase, roomId]);
-
-  const filteredAdminProfiles = useMemo(() => adminProfiles.filter(member => (member.discord_username || '').toLowerCase().includes(adminSearch.trim().toLowerCase())), [adminProfiles, adminSearch]);
-  const adminPageCount = Math.max(1, Math.ceil(filteredAdminProfiles.length / ADMIN_PAGE_SIZE));
-  const visibleAdminProfiles = filteredAdminProfiles.slice((adminPage - 1) * ADMIN_PAGE_SIZE, adminPage * ADMIN_PAGE_SIZE);
-
-  const cards = useMemo(() => players.filter(p => !p.is_captain && p.status !== 'withdrawn').map(player => {
-    const auctionRecords = history.filter(h => h.player_id === player.id);
-    const soldRecord = auctionRecords.find(h => h.team_id === player.team_id) || auctionRecords[0];
-    const mvpCount = tournamentResults.filter(r => (r.mvp || '').trim().toLowerCase() === player.name.trim().toLowerCase()).length;
-    const team = teams.find(t => t.id === player.team_id);
-    const wins = tournamentResults.filter(r => r.winner && r.winner !== 'ë¬´ìŠ¹ë¶€' && r.winner === team?.name).length;
-    const appearances = tournamentResults.filter(r => r.team_a === team?.name || r.team_b === team?.name).length;
-    const global = globalProfiles[player.discord_user_id];
-    return { ...player, game_profiles: global?.game_profiles?.length ? global.game_profiles : player.game_profiles, teamName: team?.name || (player.status === 'available' ? 'ë¯¸ë°°ì •' : 'íŒ€ ë¯¸í™•ì¸'), auctionRecords, soldRecord, mvpCount, wins, appearances };
-  }).filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase())), [players, history, teams, tournamentResults, search, globalProfiles]);
-
-  async function saveMyProfile(gamesToSave = myGames) {
-    if (!myUserId) { setError('ë””ìŠ¤ì½”ë“œ ë¡œê·¸ì¸ì´ í•„ìš”í•©ë‹ˆë‹¤.'); return; }
-    const game_profiles = serializeGames(gamesToSave);
-    if (new Set(game_profiles.map(g => g.game)).size !== game_profiles.length) { setError('ê°™ì€ ê²Œìž„ì€ í•œ ë²ˆë§Œ ë“±ë¡í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.'); return; }
-    setBusyId('me'); setError(''); setNotice(''); setMySaveNotice('');
-    try {
-      const { data: saveResult, error: saveError } = await supabase.rpc('save_my_game_profiles', { p_game_profiles: game_profiles });
-      if (saveError) throw saveError;
-      if (!saveResult?.success) throw new Error('í”„ë¡œí•„ ì €ìž¥ ê²°ê³¼ë¥¼ í™•ì¸í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤. ë‹¤ì‹œ ì‹œë„í•´ ì£¼ì„¸ìš”.');
-      setGlobalProfiles(prev => ({ ...prev, [myUserId]: { ...(prev[myUserId] || {}), id: myUserId, game_profiles } }));
-      setMyGames(game_profiles.map(normalizeGame));
-      setSavedMyGames(game_profiles.map(normalizeGame));
-      myProfileDirtyRef.current = false;
-      setMySaveNotice('ì €ìž¥ë˜ì—ˆìŠµë‹ˆë‹¤. ì•žìœ¼ë¡œ ì°¸ì—¬í•˜ëŠ” ë°©ì—ë„ ìžë™ìœ¼ë¡œ ì ìš©ë©ë‹ˆë‹¤.');
-      if (onRefresh) await onRefresh();
-    } catch (e) { setError(e.message || 'í”„ë¡œí•„ ì €ìž¥ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.'); }
-    finally { setBusyId(''); }
-  }
-
-  async function saveOtherProfile(player, games) {
-    if (!isAdmin || !player.discord_user_id) return;
-    const game_profiles = serializeGames(games);
-    if (new Set(game_profiles.map(g => g.game)).size !== game_profiles.length) {
-      setError('ê°™ì€ ê²Œìž„ì€ í•œ ë²ˆë§Œ ë“±ë¡í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.');
-      return;
-    }
-    setBusyId(player.id); setError(''); setNotice('');
-    try {
-      const { data: saveResult, error: saveError } = await supabase.rpc('save_member_game_profiles', {
-        p_user_id: player.discord_user_id,
-        p_room_id: roomId,
-        p_game_profiles: game_profiles
-      });
-      if (saveError) throw saveError;
-      if (!saveResult?.success) throw new Error('í”„ë¡œí•„ ì €ìž¥ ê²°ê³¼ë¥¼ í™•ì¸í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤. ë‹¤ì‹œ ì‹œë„í•´ ì£¼ì„¸ìš”.');
-      setGlobalProfiles(prev => ({ ...prev, [player.discord_user_id]: { ...(prev[player.discord_user_id] || {}), game_profiles } }));
-      setNotice(player.name + ' ì„ ìˆ˜ì˜ í”„ë¡œí•„ì„ ì €ìž¥í–ˆìŠµë‹ˆë‹¤.');
-      if (onRefresh) await onRefresh();
-    } catch (e) { setError(e.message || 'í”„ë¡œí•„ ì €ìž¥ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.'); }
-    finally { setBusyId(''); }
-  }
-
-  async function saveGlobalMemberProfile(member, games) {
-    if (!isAdmin || !member?.id) return;
-    const game_profiles = serializeGames(games);
-    if (new Set(game_profiles.map(g => g.game)).size !== game_profiles.length) {
-      setError('ê°™ì€ ê²Œìž„ì€ í•œ ë²ˆë§Œ ë“±ë¡í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.');
-      return;
-    }
-    setBusyId(member.id); setError(''); setNotice('');
-    try {
-      const { data: saveResult, error: saveError } = await supabase.rpc('admin_save_member_game_profiles', {
-        p_user_id: member.id,
-        p_game_profiles: game_profiles
-      });
-      if (saveError) throw saveError;
-      if (!saveResult?.success) throw new Error('í”„ë¡œí•„ ì €ìž¥ ê²°ê³¼ë¥¼ í™•ì¸í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤. ë‹¤ì‹œ ì‹œë„í•´ ì£¼ì„¸ìš”.');
-      setGlobalProfiles(prev => ({ ...prev, [member.id]: { ...(prev[member.id] || {}), ...member, game_profiles } }));
-      setAdminProfiles(prev => prev.map(item => item.id === member.id ? { ...item, game_profiles } : item));
-      setNotice((member.discord_username || 'ë©¤ë²„') + 'ë‹˜ì˜ ê²Œìž„ë³„ í”„ë¡œí•„ ë“±ê¸‰ì„ ì €ìž¥í–ˆìŠµë‹ˆë‹¤.');
-      if (onRefresh) await onRefresh();
-    } catch (e) { setError(e.message || 'í”„ë¡œí•„ ì €ìž¥ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.'); }
-    finally { setBusyId(''); }
-  }
-
-  return <section className="player-profiles">
-    <div className="panel player-profiles-intro">
-      <div><p className="eyebrow">BAEKYA PLAYER HUB</p><h3>ì„ ìˆ˜ í”„ë¡œí•„</h3><p className="muted">ê²Œìž„ë³„ í‹°ì–´ì™€ í¬ì§€ì…˜ì„ ì €ìž¥í•˜ë©´ ìƒˆë¡œìš´ ëŒ€íšŒÂ·ê²½ë§¤ ë°©ì—ë„ ìžë™ìœ¼ë¡œ ì´ì–´ì§‘ë‹ˆë‹¤.</p></div>
-      <span className="pill">{cards.length}ëª…</span>
-    </div>
-    <div className="panel my-global-profile">
-      <div className="panelhead"><div><p className="eyebrow">MY PLAYER DATA</p><h3><Gamepad2 size={18}/> ë‚´ ì„ ìˆ˜ í”„ë¡œí•„</h3><p className="tiny">ê³„ì •ì— ì €ìž¥ë˜ëŠ” ì •ë³´ìž…ë‹ˆë‹¤. ë°©ì„ ì˜®ê¸°ê±°ë‚˜ ìƒˆ ëŒ€íšŒì— ì°¸ê°€í•´ë„ ìœ ì§€ë©ë‹ˆë‹¤.</p></div><span className="pill">ê³„ì • ì˜êµ¬ ì €ìž¥</span></div>
-      {myProfileLoaded ? <>
-        <div className="saved-profile-section">
-          <div className="saved-profile-heading"><div><strong>ì €ìž¥ ì™„ë£Œëœ í”„ë¡œí•„</strong><p className="tiny">í˜„ìž¬ ê³„ì •ì— ì €ìž¥ë˜ì–´ ìžˆëŠ” ê²Œìž„ ì •ë³´ìž…ë‹ˆë‹¤.</p></div><span className="saved-profile-count">{savedMyGames.length}ê°œ ê²Œìž„</span></div>
-          {savedMyGames.length ? <div className="saved-profile-grid">{savedMyGames.map((g,index) => <article className="saved-profile-card" key={(g.game||'game')+index}>
-            <div className="saved-profile-card-top"><strong>{g.game}</strong><span>âœ“ ì €ìž¥ë¨</span></div>
-            {g.grade && <div className={`saved-profile-rank profile-admin-grade grade-${g.grade}`}>{g.grade} ë“±ê¸‰</div>}{gameTier(g) && <div className="saved-profile-rank">{gameTier(g)}</div>}
-            {g.position && <p><span>í¬ì§€ì…˜</span>{g.position}</p>}
-            {g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'ì„ í˜¸ í•­ëª©'}</span>{Array.isArray(g.favorites) ? g.favorites.join(' Â· ') : g.favorites}</p>}
-            {g.notes && <p><span>ì†Œê°œ</span>{g.notes}</p>}
-          </article>)}</div> : <div className="saved-profile-empty">ì•„ì§ ì €ìž¥ëœ ê²Œìž„ í”„ë¡œí•„ì´ ì—†ìŠµë‹ˆë‹¤. ì•„ëž˜ì—ì„œ ê²Œìž„ ì •ë³´ë¥¼ ë“±ë¡í•´ ì£¼ì„¸ìš”.</div>}
-        </div>
-        <div className="profile-editor-divider"><strong>í”„ë¡œí•„ ë“±ë¡ ë° ìˆ˜ì •</strong><span>ìˆ˜ì •í•œ ë‚´ìš©ì€ ì €ìž¥ ë²„íŠ¼ì„ ëˆŒëŸ¬ì•¼ ë°˜ì˜ë©ë‹ˆë‹¤.</span></div>
-        <GameProfileEditor games={myGames} onChange={next => { myProfileDirtyRef.current = true; setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice} allowGradeEdit={isAdmin} editorTitle="ë‚´ ê²Œìž„ í”„ë¡œí•„ íŽ¸ì§‘" editorDescription="ê²Œìž„ì„ ì„ íƒí•´ í‹°ì–´ì™€ í¬ì§€ì…˜ì„ ìž…ë ¥í•˜ì„¸ìš”. ìˆ˜ì • í›„ ë³€ê²½ì‚¬í•­ ì €ìž¥ì„ ëˆ„ë¥´ë©´ ì™„ë£Œë©ë‹ˆë‹¤." saveLabel="ë‚´ í”„ë¡œí•„ ì €ìž¥"/>
-      </> : <p className="muted">ì €ìž¥ëœ í”„ë¡œí•„ì„ ë¶ˆëŸ¬ì˜¤ëŠ” ì¤‘â€¦</p>}
-    </div>
-    <div className="profile-tools panel">
-      <label className="profile-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ì„ ìˆ˜ ë‹‰ë„¤ìž„ ê²€ìƒ‰" aria-label="ì„ ìˆ˜ ë‹‰ë„¤ìž„ ê²€ìƒ‰"/></label>
-    </div>
-    {isAdmin && <section className="panel admin-all-profiles">
-      <div className="panelhead"><div><p className="eyebrow">ADMIN Â· MEMBER DATA</p><h3>ì „ì²´ ë©¤ë²„ ë“±ë¡ í”„ë¡œí•„</h3><p className="tiny">ë©¤ë²„ë¥¼ ê²€ìƒ‰í•˜ê³  íŽ˜ì´ì§€ë³„ë¡œ í™•ì¸í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.</p></div><span className="pill">{adminProfiles.length}ëª…</span></div>
-      <label className="profile-search admin-profile-search"><Search size={16}/><input value={adminSearch} onChange={e => { setAdminSearch(e.target.value); setAdminPage(1); }} placeholder="ë””ìŠ¤ì½”ë“œ ë‹‰ë„¤ìž„ ê²€ìƒ‰" aria-label="ì „ì²´ ë©¤ë²„ í”„ë¡œí•„ ê²€ìƒ‰"/></label>
-      {filteredAdminProfiles.length ? <>
-        <div className="admin-profile-list">{visibleAdminProfiles.map(member => <article className="admin-member-row" key={member.id}>
-          <div className="admin-member-summary">
-            <DiscordAvatar profile={member} authUser={member.id === myUserId ? session?.user : null} name={member.discord_username || 'ë©¤ë²„'}/>
-            <div className="admin-member-name"><strong>{member.discord_username || 'ì´ë¦„ ì—†ëŠ” ë©¤ë²„'}</strong><span>{profileGames(member).length ? profileGames(member).length + 'ê°œ ê²Œìž„ í”„ë¡œí•„ ë“±ë¡' : 'ì•„ì§ ë“±ë¡ëœ í”„ë¡œí•„ì´ ì—†ìŠµë‹ˆë‹¤'}</span></div>
-          </div>
-          <AdminProfileEditor player={{ id: member.id, discord_user_id: member.id, name: member.discord_username || 'ë©¤ë²„' }} initialGames={profileGames(member)} busy={busyId===member.id} onSave={nextGames=>saveGlobalMemberProfile(member,nextGames)}/>
-        </article>)}</div>
-        <div className="admin-profile-pagination">
-          <button className="btn ghost" type="button" disabled={adminPage <= 1} onClick={() => setAdminPage(p => Math.max(1, p - 1))}>ì´ì „</button>
-          <span>{adminPage} / {adminPageCount} íŽ˜ì´ì§€ <small>Â· {filteredAdminProfiles.length}ëª…</small></span>
-          <button className="btn ghost" type="button" disabled={adminPage >= adminPageCount} onClick={() => setAdminPage(p => Math.min(adminPageCount, p + 1))}>ë‹¤ìŒ</button>
-        </div>
-      </> : <div className="empty">{adminProfiles.length ? 'ê²€ìƒ‰ ê²°ê³¼ê°€ ì—†ìŠµë‹ˆë‹¤.' : 'í‘œì‹œí•  ë©¤ë²„ê°€ ì—†ìŠµë‹ˆë‹¤.'}</div>}
-    </section>}
-    {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
-    {loading && <p className="muted">ëŒ€íšŒ ê¸°ë¡ì„ ë¶ˆëŸ¬ì˜¤ëŠ” ì¤‘â€¦</p>}
-    {cards.length ? <div className="profile-grid">{cards.map(player => {
-      const games = profileGames({ game_profiles: player.game_profiles }).length ? profileGames({ game_profiles: player.game_profiles }) : legacyGames(player);
-      return <article className="profile-card" key={player.id}>
-        <div className="profile-card-top"><span className="pill">{player.status==='sold'?'ë‚™ì°° ì™„ë£Œ':player.status==='auctioning'?'ê²½ë§¤ ì¤‘':player.status==='passed'?'ìœ ì°°':'ëŒ€ê¸° ì¤‘'}</span></div>
-        <div className="profile-identity"><DiscordAvatar profile={globalProfiles[player.discord_user_id]} authUser={player.discord_user_id === myUserId ? session?.user : null} name={player.name}/><div className="profile-identity-text"><h3>{player.name}</h3><p className="profile-team"><Users size={14}/>{player.teamName}</p></div></div>
-        <div className="profile-game-list">
-          {games.map((g,index) => <div className="profile-game-item" key={(g.game||'game')+index}>
-            <div className="profile-game-title"><strong>{g.game||'ê²Œìž„'}</strong><div className="profile-game-badges">{g.grade && <span className={`profile-admin-grade grade-${g.grade}`}>{g.grade} ë“±ê¸‰</span>}{gameTier(g) && <span>{gameTier(g)}</span>}</div></div>
-            {g.position && <p><span>ì£¼ í¬ì§€ì…˜</span>{g.position}</p>}
-            {Array.isArray(g.favorites) && g.favorites.length>0 && <p><span>{FAVORITE_LABEL[g.game]||'ì„ í˜¸ ìºë¦­í„°'}</span>{g.favorites.join(' Â· ')}</p>}
-            {typeof g.favorites === 'string' && g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'ì„ í˜¸ ìºë¦­í„°'}</span>{g.favorites}</p>}
-            {g.notes && <p><span>ì†Œê°œ</span>{g.notes}</p>}
-          </div>)}
-          {!games.length && <p className="profile-champions">ì•„ì§ ë“±ë¡ëœ ê²Œìž„ í”„ë¡œí•„ì´ ì—†ìŠµë‹ˆë‹¤.</p>}
-        </div>
-        <div className="profile-card-stats">
-          <div><small>MVP</small><strong>{player.mvpCount}íšŒ</strong></div>
-        </div>
-        <div className="profile-card-foot"><span><Trophy size={14}/>ëŒ€íšŒ MVP {player.mvpCount}íšŒ</span><span><Gavel size={14}/>ë‚™ì°° ê¸°ë¡ {player.auctionRecords.length}ê±´</span><span>íŒ€ ìŠ¹ë¦¬ {player.wins}/{player.appearances}</span></div>
-        {isAdmin && player.discord_user_id && <AdminProfileEditor player={player} initialGames={games} busy={busyId===player.id} onSave={nextGames=>saveOtherProfile(player,nextGames)}/>}
-      </article>;
-    })}</div> : <div className="empty">í˜„ìž¬ ë°©ì— í‘œì‹œí•  ì„ ìˆ˜ê°€ ì—†ìŠµë‹ˆë‹¤.</div>}
-    <div className="panel profile-history"><div className="panelhead"><div><h3><Medal size={18}/> ìµœê·¼ ëŒ€íšŒ ê¸°ë¡</h3><p className="tiny">í˜„ìž¬ ì„ íƒí•œ ë°©ì˜ ëŒ€íšŒ ê²°ê³¼ë¥¼ í‘œì‹œí•©ë‹ˆë‹¤.</p></div><span className="pill">{tournamentResults.length}ê²½ê¸°</span></div>
-      {tournamentResults.length ? <div className="playerlist">{tournamentResults.slice(0,8).map(r=><div className="playerrow" key={r.id}><div className="grow"><strong>{r.team_a} {r.score_a} : {r.score_b} {r.team_b}</strong><small>{r.event_date} Â· {r.title}{r.mvp ? ' Â· MVP '+r.mvp : ''}</small></div><span className="pill">{r.winner || 'ë¯¸ì •'}</span></div>)}</div> : <div className="empty">ì•„ì§ ì €ìž¥ëœ ëŒ€íšŒ ì „ì ì´ ì—†ìŠµë‹ˆë‹¤.</div>}
-    </div>
-    <p className="tiny">ì „ì ì€ í˜„ìž¬ ë°©ì— ì €ìž¥ëœ ê²½ë§¤Â·ëŒ€íšŒ ê¸°ë¡ì„ ê¸°ì¤€ìœ¼ë¡œ ê³„ì‚°ë©ë‹ˆë‹¤. ì„ ìˆ˜ ê¸°ë³¸ í”„ë¡œí•„ì€ ê³„ì •ì—, ê²½ë§¤Â·íŒ€Â·ëŒ€íšŒ ê¸°ë¡ì€ ê° ë°©ì— ë³„ë„ë¡œ ì €ìž¥ë©ë‹ˆë‹¤.</p>
-  </section>;
-}
-
-function AdminProfileEditor({ player, initialGames, busy, onSave }) {
-  const [open, setOpen] = useState(false);
-  const [games, setGames] = useState(initialGames);
-  useEffect(() => { setGames(initialGames); }, [initialGames]);
-  return <div className="profile-edit">
-    {open ? <><GameProfileEditor games={games} onChange={setGames} busy={busy} onSave={nextGames => onSave(nextGames ?? games)} saveLabel="ë³€ê²½ì‚¬í•­ ì €ìž¥" allowGradeEdit editorTitle="íšŒì› ê²Œìž„ í”„ë¡œí•„" editorDescription="ê²Œìž„ë³„ í‹°ì–´ì™€ ê´€ë¦¬ìž ì§€ì • ë“±ê¸‰ì„ í•œê³³ì—ì„œ ìˆ˜ì •í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤."/><button className="btn ghost full" type="button" onClick={() => setOpen(false)}>ë‹«ê¸°</button></> :
-      <button className="btn ghost full" type="button" onClick={() => { setGames(initialGames); setOpen(true); }}>í”„ë¡œí•„ ê´€ë¦¬</button>}
-  </div>;
-}
+aW1wb3J0IFJlYWN0LCB7IHVzZUVmZmVjdCwgdXNlTWVtbywgdXNlUmVmLCB1c2VTdGF0ZSB9IGZyb20gJ3JlYWN0JzsKaW1wb3J0IHsgU2VhcmNoLCBUcm9waHksIEdhdmVsLCBVc2VycywgTWVkYWwsIFNhdmUsIFBsdXMsIFRyYXNoMiwgR2FtZXBhZDIgfSBmcm9tICdsdWNpZGUtcmVhY3QnOwppbXBvcnQgJy4vUGxheWVyUHJvZmlsZXMuY3NzJzsKaW1wb3J0IHsgZ2V0RGlzY29yZEF2YXRhclVybCB9IGZyb20gJy4vZGlzY29yZEF2YXRhci5qcyc7Cgpjb25zdCBHQU1FX09QVElPTlMgPSBbCiAgJ+umrOq3uCDsmKTruIwg66CI7KCE65OcJywKICAn67Cc66Gc656A7Yq4JywKICAn7Jik67KE7JuM7LmYIDInLAogICfsl5DsnbTtjpnsiqQg66CI7KCE65OcJywKICAn67Cw7YuA6re465287Jq065OcJywKICAn7J207YSw64SQIOumrO2EtCcsCiAgJ+q4sO2DgCcsCl07CmNvbnN0IEdBTUVfUlVMRVMgPSB7CiAgJ+umrOq3uCDsmKTruIwg66CI7KCE65OcJzogewogICAgcmFua3M6IFsKICAgICAgJ+yVhOydtOyWuCcsCiAgICAgICfruIzroaDspognLAogICAgICAn7Iuk67KEJywKICAgICAgJ+qzqOuTnCcsCiAgICAgICftlIzrnpjti7DrhJgnLAogICAgICAn7JeQ66mU656E65OcJywKICAgICAgJ+uLpOydtOyVhOuqrOuTnCcsCiAgICAgICfrp4jsiqTthLAnLAogICAgICAn6re4656c65Oc66eI7Iqk7YSwJywKICAgICAgJ+yxjOumsOyggCcsCiAgICBdLAogICAgZGl2aXNpb25zOiBbJzQnLCAnMycsICcyJywgJzEnXSwKICAgIGRpdmlzaW9uVW50aWw6IFsn7JWE7J207Ja4JywgJ+u4jOuhoOymiCcsICfsi6TrsoQnLCAn6rOo65OcJywgJ+2UjOuemO2LsOuEmCcsICfsl5DrqZTrnoTrk5wnLCAn64uk7J207JWE66qs65OcJ10sCiAgICBwb3NpdGlvbnM6IFsn7YORJywgJ+ygleq4gCcsICfrr7jrk5wnLCAn7JuQ65ScJywgJ+yEnO2PrO2EsCddLAogIH0sCiAg67Cc66Gc656A7Yq4OiB7CiAgICByYW5rczogWwogICAgICAn7JWE7J207Ja4JywKICAgICAgJ+u4jOuhoOymiCcsCiAgICAgICfsi6TrsoQnLAogICAgICAn6rOo65OcJywKICAgICAgJ+2UjOuemO2LsOuEmCcsCiAgICAgICfri6TsnbTslYTrqqzrk5wnLAogICAgICAn7LSI7JuU7J6QJywKICAgICAgJ+u2iOupuCcsCiAg¶»§q«^uiaIµµ‘9½e\Õ¹i]E½‘!(ÅiM¬Ý¥%	éiaIµµ‘¡©‘a)åi\ÔÁ%À­% Ý%ÑÕ1µ8Å¹)±‰¹EÍ%ÑÕ1¹	¡‘9½% ÁÁ-QÍ-%å=Ý½%9Ù‰¹8Á%)±hÉ±ÕE]I­%Á-­APÑ•Ý½%ŒÉXÁI]IÁ‘±ÕhÁ±ÕiXÑ-ÔÅ‰ÝÁ=Ý½%ŒÉXÁI!)¡i¹E½eµá¡‰µÑ!e\Å±-Õ±•!I	‘µÁ‰¥‰Y!e\Å±-­Á-QÍ-%%!9±‘Iåe]hÁDÉ¡¡‰µ‘±i¡µe]áéiM¬Ý¥%	éiaIˆÍ)ÑPÍ	±‰¥ Á¹Y±-QÍ-%å=Ý½%9Ù‰¹8Á%)±hÉ±ÕI]IÁ‘å%±ÕiXÑ%À­%!Í-%%!9±‘Y­…aIÁ‰µ‘)‰µI±•¡Á‰µI±•¬Ý¥%	éiaIµµ‘¡ÕˆÍ)Ñe]áÁ•µY!e\Å±-‘¡‰]Yé\É±ÕiXÑaM­Á=Ý½%ŒÉXÁI!)¡i¹I…ÕhÉY­-i¡‰!9±-QÍ-%%!9±‘iÙ´ÅAYÕ-!Iå‘]UÁ=Ý½% ÀÝ¥dÈåÕŒÍEµYÑˆÍi±HÉÑiMå%±ÕiXÑ%À­%!Í-%%åÕDÉ¡¡‰µ‘±-‘¡‰]Yé1µiÁ‰!I±¥½aåÝ…M­APÑ…M¡APÁ…\Õ­iaÁ-QÍ-%%±µ%¡±i°Á…\Õ¹M\Õ­iaAPÀå%±ÕiXÑ-MÝ¥%%!9±‘Y­…aIÁ‰µ‘)‰µI±•¡Õ‘]áÍ-QÍ-%%ŒÉXÁI!)¡i¹E½eµá¡‰µÑ!e\Å±-Õ±•!I	‘µÁ‰¥‰Y!e\Å±-­Á-QÍ-%%ŒÉXÁI´åå‰TåÝi\Ñ½iµÍŒÉUÁ=Ý½%™E½% ÀÝ¥dÈåÕŒÍEe]I­Yå5…a8Á%Á-­APÑ•Ý½%dÈåÕŒÍE‰´åå‰]Í…aÁ±iå%ÕÙ´Å¡‰°ÙiU‘¡‰]U½i!)¡i¹EÁ=Ý½%…]e-ÕˆÍ)Ñe]áÁ•µY­1µ‘¡‰]UÁ%!)±‘!Yå‰©Í-%%±µ%¡¹e\Å±äÕéˆÈÅ±-¡Á‘YÑ1	Á-MåA¥	Á‘YÑ1µ‘¡‰]UAPÀå%ÕÙ´Å¡‰°Ùi]EÕhÉÑiMµ)¥	Á%åAM	±i°Á…\Õ¹M\Õ­iaÁ-MÝ¥%%!‘Á‰µIÙ‘äÕ¡‰Yå‘¸ÙÉhÝ(É%=Åå©=å•¡=å‘Ñ±iÝœØÝ-$ØÙ•5%=ÕQÍ•Õ¡¹”ÉY½Í¥)œÝ(Ù$Ý%ÄÄØÑÕ$ØÑÕ­1¥Á=Ý½%%	åiaHÅ´ÐÝ¥%å¥%	Ái¥½i]IÁ‘±ÕhÁ±ÕiXÑ%ÀåAM	Õ‘]áÍ-M	Ù‰­9½e\Õ¹iM¡‰1¤ÑÕhÉÑia5Í%ÕÙ´Å¡‰°Ùi]I‘-QÍ-%%YÍŒÉUˆÈÕ…ÕhÉU½hÉÑia5Õ‰]Ý-¡Á‘YÑ1	Á-MåA¥½…MåAPÁi]IÁ‘±ÕhÁ±ÕiXÑ%á‰´åå‰]Í…aÁ±iÙ%°Ái\ÁÁ-M¬Ý¥%	éiaIi°Á…\Õ¹M\Õ­ia½‰¹YÍ‰¬Ý¥%	©ˆÈÕé‘	åi\Å¡…\ÕÁ‰µAM	!ETÅ`ÀåFÚîÆ­yÔ6”t”4t”4t”4t”4t”4t”4us—vDvÇf&”#%•wƒ¥Cv6ÔgV¦†$…fÆeCSv6ÔgV¦†$…fÆeGwf#4#s—Uvöt”4t”4t”4t”4t”4t”4eöt”4t”4t”4t”4t”4u3—¥¥w†Å“5´6”t”4t”4t”4t”4u3—5•t¦Æ$CD´”4t”4t”4t”4t”4†$tf•¥wvu“'††34äõ•sÅ4¦Öug5¤4’´6”t”4t”4t”4t”4t”4G6ówvsu’·3t¶Tt•u””3†st¦WCu¥vt6”t”4t”4t”4t”4t”4†3%g5¥tã6”t”4t”4t”4t”4t”4t”…¦†$…fÅ‡FäÆä'f3&Ãs—T”‡ƒ„”66æeöt”4t”4t”4t”4t”4t”4'f&´æõ•sVå¥Cu¥4•”#4u&†DudV6ÔfÖD6ƒt”„'f3&Ãs—Tö”&ÄÆå&†6ÖFÆD3S%•wƒ¥4#”µƒ´”4t”4t”4t”4t”4t”CD´”4t”4t”4t”4t”4t”4us—vDvÇf&”#%•wƒ¥C”–£wF£g§7DG6…¦vst•6su”öE3—f4…'##B´6”t”4t”4t”4t”4t”4t”‡G–Ew†Æ7“Wv#4çDvÇf&ä×V%tgt´„'f3&Ãs—T”C´”6t´”4t”4t”4t”4t”4t”4t”4†#4#s—T”wFÆUCv4s—¦…'##S””…¦†$…fÅ‡Gv#4çDvÇf&ã´6”t”4t”4t”4t”4t”4t”4t”4#v4s—¦…'##S”6”t”4t”4t”4t”4t”4t”4u3—f4…'##B´6”t”4t”4t”4t”4t”4t”6·eöt”4t”4t”4t”4t”4t”4#u§“Wv#4çDvÇf&”Ô¦”†6åg5¥„×V4s—¦…'##W¤ÆÖÇU“'ƒ¤ug¤´v7V4s—¦…'##G”5–Ô”6t´”4t”4t”4t”4t”4t”4t”4†#4#s—T”…¦†$…fÅ‡FäÆä'f3&Ãs—VeCSu§“Wv#4çDvÇf&ã„Ã#—vDvÇf&£D´”4t”4t”4t”4t”4t”4tµƒ´”4t”4t”4t”4t”4t”Gwf3%g5¥tãvöt”4t”4t”4t”4t”Gwf$tf•¥wr´6”t”4t”4t”4t”Gwevöt”4t”4t”4tµƒ´”4t”4t”4t”‡F†$w‡fCG••u&Å%u'D4Ô¦”ô6”t”4t”4t”4t”G‡5•t¦Æ$4&¦$tg¦3V†%uS”–Õ§¥w†´–£D´”4t”4t”4t”4t”4GD”G'§6çst¶Tt´5d”÷UG6WF•öt”4t”4t”4t”4t”G‡¥¥w†Å“5vFÔg6EuS–S&7U£4¦…¤uVvd‡vt§–C””s—U&††&ÖFÅ‡FÄ”C´”…gu¤tc¥U'••u£´‡6u£4¦…¤uSd”uWVDtg•£%cÆå¦†$…fÄ”ƒeCD´”4t”4t”4t”4t”4t”G‡f4…'##FvFÔg6EuS”–”’³cT÷‹kºwµçRPÐYÒPÐœšP[ÒUÌMUR–›[Ö•TœÛ”U[U›SSŒXÛ’››”\R›LMTŒ‘–[ØŒÙRQØÒ–›[Ö•Y•Õž’ÑÎLØšZÙÓÚP˜–ÚÍÐÚPYÒPÐYÒR›“šUšÕUÌ[ÞZ™ÔPØÛN[XUÞŒ‘–[ØŒÙRÔÐM’QÕÒÒPÐYÒPÐYØÌ•ŒXÛN[XUÞÎZ‘ÕšÒÒžYÕ\ÝÛÙÒPÐYÙ”[ÙÒPÐYØÌ•ŒXÛN[XUÞÎZ‘ÕšÒÑÖš’›ÕÒÒPÐYÒQÞ–UÔ”XÛN[XUÞÞYÜÝÛÙÒPÐYÖLŽ]XÌÔYØQÑV‘Þ[Uš’œ•ÕYÔÐ›UYÐNTPÐÚPYÒPÐYÒQÛRPÚUYÍZÖ–šUÝËÓ”š[^QTÐ[˜Ò–›[Ö–[’ÔÐœØŒ‘šÕR–›[Ö–[ÒÕÒÒPÐYÒRÐÚPYÒPÐŒØUÍZØŒØÝVUÔšÔ–››”“XVŒ•Í[ÚYÛ–[Q›LÛÛTšÑ]Lš›YØÜÒQÚ›TœÖ•’›UÞUÌ[ÕÒÒPÐYÒR›žXšP[ÒÔÐNTPÐÚPYÒPÐYÒQÓš›S›‘ÞÐNRRžYÕMÐÚPYÒPÐYÒR›T™M^V•Ì]™U‘™UY^ÌÔ››UžRÐÙVUÕœ™UÑM–‘ÑŒTÌZ˜QÑVŒ•šÒž]ÙØQÑV‘Þ[Uš’œ•Õ\ÝÛÙÒPÐYÙ•ÒÒPÐŽSÐ˜˜ÌÕÖUÒšÌ•\ÒQÌMU–›ÚÛÓÐØ‘ÑV–ž–ÚÍÐÙÛÙÒRž–•U›V›Uš™ÙÛÒÔÐNTPÐÚPYÒPÐœÖ–YÖL‘VL•œØ‘ÕšÒQÖ›QœØÌ•MÐÚPYÒPÐšÌÛV^P›YÍZ™Û˜šPœØŒ‘šÔUÞÕÕ[UžUR–›[Ö–[ÒÔÐÐÚPYÒPÐYÒQÛRPÙÚV–‘Ì\šPŽÐZÌÕÖUÒšÌ•\RÒÒPÐYÒPÐYÒPÐž–––‘Ì\›žXŒ–œ‘Õž’ÑÕÒÒPÐYÒPÐYÒPÐžV–ŒXÛMÐÚPYÒPÐYÒRÒPÐYÒPÐYÖLŽ]XÌÔYÙ^PšÖVšÐ›Û’˜Ú›ÙØÖ›Û›˜Û’˜ÚPŽRQÖVVYØÌÕÖUÒšÌ•RÒPÐYÒPÐYÒPÐ]V›’˜”ÙÛ˜Ò–›[Ö–[’Ô[ÙÒPÐYÒPÐYÒPÍ^–•ÞLÔ[ÒŒ›ÓÔœÌ“˜ÛT™™›ÛMZ•Õ\ÖVšÑžVÕžXÞ–UÌ[ÐžXŒ–œ‘Õž’žZÒÒPÐYÒPÐYÒPÐ]XŒÒšÖ–[ÒŒ”œÌ“˜ÛT™™›ÛMZ•Õ[“ÐÒQÑž–L•V‘ÛVž›ÙÙŒV”ÐŽRÕÒÒPÐYÒPÐYØUÖYÒÑÓš›S›‘ÞÚÙØÛUŒSÝÛÙÒPÐYÒPÐœšP[ØÖ›Û›˜Û’˜ÚZÙÙ]ÛÙÒPÐYÒPÐYÒR›UžXÛN^RÐÙœÛÒUÜÜ”YÍ›ZÍÒÑRSÌ•ZÝZ“Ì•šÞYÑÚœ›žœÛRÕÜYÍœMÍÖ˜RMÒ\LMRMZÓÚP[’PÜÙØÖ›Û›˜Û’˜ÚM]–ž–UÙÕÒÒPÐYÒPÐYÒPÐž–––‘Ì\›žXŒ–œ‘Õž’ÑÕÒí®éÜj×eWVyLCBnYW1lcykgewogICAgaWYgKCFpc0FkbWluIHx8ICFwbGF5ZXIuZGlzY29yZF91c2VyX2lkKSByZXR1cm47CiAgICBjb25zdCBnYW1lX3Byb2ZpbGVzID0gc2VyaWFsaXplR2FtZXMoZ2FtZXMpOwogICAgaWYgKG5ldyBTZXQoZ2FtZV9wcm9maWxlcy5tYXAoZyA9PiBnLmdhbWUpKS5zaXplICE9PSBnYW1lX3Byb2ZpbGVzLmxlbmd0aCkgewogICAgICBzZXRFcnJvcign6rCZ7J2AIOqyjOyehOydgCDtlZwg67KI66eMIOuTseuhne2VoCDsiJgg7J6I7Iq164uI64ukLicpOwogICAgICByZXR1cm47CiAgICB9CiAgICBzZXRCdXN5SWQocGxheWVyLmlkKTsKICAgIHNldEVycm9yKCcnKTsKICAgIHNldE5vdGljZSgnJyk7CiAgICB0cnkgewogICAgICBjb25zdCB7IGRhdGE6IHNhdmVSZXN1bHQsIGVycm9yOiBzYXZlRXJyb3IgfSA9IGF3YWl0IHN1cGFiYXNlLnJwYygKICAgICAgICAnc2F2ZV9tZW1iZXJfZ2FtZV9wcm9maWxlcycsCiAgICAgICAgewogICAgICAgICAgcF91c2VyX2lkOiBwbGF5ZXIuZGlzY29yZF91c2VyX2lkLAogICAgICAgICAgcF9yb29tX2lkOiByb29tSWQsCiAgICAgICAgICBwX2dhbWVfcHJvZmlsZXM6IGdhbWVfcHJvZmlsZXMsCiAgICAgICAgfSwKICAgICAgKTsKICAgICAgaWYgKHNhdmVFcnJvcikgdGhyb3cgc2F2ZUVycm9yOwogICAgICBpZiAoIXNhdmVSZXN1bHQ/LnN1Y2Nlc3MpCiAgICAgICAgdGhyb3cgbmV3IEVycm9yKCftlITroZztlYQg7KCA7J6lIOqysOqzvOulvCDtmZXsnbjtlZjsp4Ag66q77ZaI7Iq164uI64ukLiDri6Tsi5wg7Iuc64+E7ZW0IOyjvOyEuOyalC4nKTsKICAgICAgc2V0R2xvYmFsUHJvZmlsZXMocHJldiA9PiAoewogICAgICAgIC4uLnByZXYsCiAgICAgICAgW3BsYXllci5kaXNjb3JkX3VzZXJfaWRdOiB7IC4uLihwcmV2W3BsYXllci5kaXNjb3JkX3VzZXJfaWRdIHx8IHt9KSwgZ2FtZV9wcm9maWxlcyB9LAogICAgICB9KSk7CiAgICAgIHNldE5vdGljZShwbGF5ZXIubmFtZSArICcg7ISg7IiY7J2YIO2UhOuhnO2VhOydhCDsoIDsnqXtlojsirXri4jri6QuJyk7CiAgICAgIGlmIChvblJlZnJlc2gpIGF3YWl0IG9uUmVmcmVzaCgpOwogICAgfSBjYXRjaCAoZSkgewogICAgICBzZXRFcnJvcihlLm1lc3NhZ2UgfHwg¶»§q«^tÝ)\á%=ÕÝµ=åe•ÕEÅ•Õ1¥=Õ1ÁÐá0Í9Ýe\Ð­¥%%%%ÝÙi°ÉA½%%%%áHÉÑiY	åˆÉiÁ‰Yi°ÁˆÍ%-%%%%%	¹e\Å±èÄÝ‰a±!e\Å±ŒÌÁ-%%%%%	Ù‰­9½e\Õ¹iPÄÝ‰µXÑ‘åA¥Ý¥%%%%%	Ñ•Y	åˆÉiÁ‰Y…a(Á•Y)±i¤Õ©‘a)åi\ÔÁ%Á‘!(ÅiQÍ-%%%%%%!9±‘ÄÕHÉÑia5½‰µXÑ‘¬Ý¥%%%%%	éiaI9•Y9¡‘µY=ˆÍIÁdÉU½)åÁ=Ý½%%%%% Äå¥%%%%e¹Yé•PÄÝe¹Yé•U±­%ÀåAM¹‰]U¹™E½%%%%%åÕTÉÉiPÄÝŒÉÉiTÄÕU!)Ùiµ±Íi`Á-%%%%%	éeai±Q´äÁ…]9±AaÑÑ•Y9¡‘µY=ˆÍIÁdÉXå¥%%%%e]áÍˆÍ‘!µ­iUY­…aDå”É±éE]IÑ…\Ôå¥%%%%i]IÁ‘ååY°Á‰Tå%ÕÕÑÅÍ½éÍ¹½EœÝiMØÙŒÝi]%<É=Õ=å¹­M%-%%%%%	±i°ÁˆÍ)ia9©µ±Ý‘±Ù‰¨Á¤ÙÉ-4Ý(ÙÝ(É%=å½<É¹”ÉYÑÑ¤ÝÍ±ÉQÍµeœÝd­ÌÝ-•Ý%]dÝ(É%=å•¡•ÕÁ”ÉYµ=åÕ=å…±ÑœÝ%¥dÝ-Y%<É‰¡ÉÌÑÅÍÈÍÍÅéÑ±„ÁœÝ-Ý(Ù°Ý(É%=Õ%¡=Õ±Ñ=ÕÁÑÍµeQÉ¼ÑéÉ­-¹É¤Ñ©É¤ÙEÕ%½%%%%%!9¡‘µY5e])±‰Á¤ØÑ,Á%<ÉU¡=Õ¡¹<ÉY¡Í½%Í¹ÅU¥¥%%%%à­¥%%%á1èÑ-%%%Á%½-½%%%A!dÉá¡ŒÍ9=e\Å±AM)Ñ‘aI±i$¬Ý-Ý(Ù°ØÕ%<ÉU¡=Õ¡¹<ÉY¡=å‘¡ÉÑ½©É¸ÙéÍµ-QÉ¥ÁEœÝ-MHÑ½µAåÝA½%%%°å¥%%ÝÙi°ÉA½%%ái°É%9Íea9éQµÑiPÁ¥!)Ùiµ±ÍiLÄÁˆÈåÍå	Ýe\Õ±‰$­¥%%Aá¡eµYÍ%9Íea9éQµÑiPÁ¥!)Ùiµ±ÍiLÅéi]ådÉ¥A½%%%A9±ea)©…	é…aÁ±AaÍá8ÌÁ1èÑ-%%%%áÁ‰¹Å‘½%%%%Ée]àÅiPÄÝŒÉY¡µ9½™E½%%%%	Ù‰­9½e\Õ¹iPÄÝiMåA¥	éiaIQi]ådÉ½iLÔÁea)¹iaEÕ‘µÍ‘]UÁ™E½%%%%	Ý‰©i]¡Ù‰I±¨Á¤Ý%MœÝ%¥e%=Õ1¥•ÕÁ=å•¡ÅÍ½ÍœÑ­¥¥%%%%å…]Ñ‰¥i]ÜæÚîÆ­yÖE„æÆ6”d”sS$wƒ”6”t”4t”4t”4t”4t”4t”4v&ÔgE¥Cv4w††Uug”ÆÓV†%uc”6”t”4t”4t”4t”4t”4t”3‚´6”t”4t”4t”4t”4t”4t”G†¶…–u“'††34äõ•sÅ4§v6Ó–Öw†ÄÅvÆµ¥sS…#TÅ…&ÆT…•vöt”4t”4t”4t”4t”4t”4t”G†ô×£Sv4w††Uug”ÆÓV†%uc•3–ô×£D´”4t”4t”4t”4t”4t”4t”4†44&¦$tg¦3V†%uS”–ä'–#%§$uWFDuf†%4’´6”t”4t”4t”4t”4t”4t”4t”4…e„æÆ6äÖv3&Ãe¥CtÕE#””3‚´6”t”4t”4t”4t”4t”4t”4t”4#v4w††Uug”Æå&Å•sõ•sÆeöt”4t”4t”4t”4t”4t”4t”Gwf4CD´”4t”4t”4t”4t”4t”4u3–¶…’´6”t”4t”4t”4t”4t”4„Ã%'F£D´”4t”4t”4t”4t”4t”G†¶…–u“'††34äõ•sÅ4§v6Ó–Öw†ÄÅvF†%uWF$vÇ¦D4’´6”t”4t”4t”4t”4t”4t”‡Få•sÆ7“WE•„ô´v74”vÇU¤ucDµ4•”ô6”t”4t”4t”4t”4t”4t”4uu'F”&¦$tg¦3V†%uS”–ä'–#%§$uWE£$gE¥3DugD–”'%¥†³–W–†äÆÖF†%uVvd‡vt£&F†%uVäµ4$”vÇU¤ucFeCD´”4t”4t”4t”4t”4t”4t”4t”G†¶…–u“'††34äõ•sÅ4§v6Ó–Öw†ÄÅvF†%uWFDvÃ$uV•vöt”4t”4t”4t”4t”4t”4t”4t”4†35'–##VåçFäÆÖF†%uVvd‡vt¢·–¤÷–V„6C•3—¦D„§f&Ö2´6”t”4t”4t”4t”4t”4t”4t”4t”G†¶…–u“'††34äõ•sÅ4§v6Ó–Öw†ÄÅvF†%uWE–Ôfµ£%g¤–£D´”4t”4t”4t”4t”4t”4t”4t”4t”4#u§“Væ6Ôfµ¥4Ô¦”ô6”t”4t”4t”4t”4t”4t”4t”4t”4t”4†34&†&”&¦$tg¦3V†%uS–S$'v6Ó–Öw†ÄÅtf¶%vÇTÅvG••u&Ä”vG••u&ÄÅ5#u§“Væ6Ôfµ¥ƒveCD´”4t”4t”4t”4t”4t”4t”4t”4t”4t”4vS&7U£4¦…¤uc””÷UG6WF•öt”4t”4t”4t”4t”4t”4t”4t”4t”4u3—¦4tgUvöt”4t”4t”4t”4t”4t”4t”4t”4t”6Ã”6”t”4t”4t”4t”4t”4t”4t”4t”4vS&F†%ueVug”´v7”5–Ô”G‡¦4tgUçFå•sÅdvÆÆ6–†äµƒ„Ã4çu•sB¶eöt”4t”4t”4t”4t”4t”4t”4t”4„Ã%'F£D´”4t”4t”4t”4t”4t”4t”4t”Gwe¤vÃ%vöt”4t”4t”4{kºwµçTPÐÚPYÒPÐYÒPÐYÒPÐYÒR›Y•Õž’ÑÛXVœUÞUÌ[ÞZÍÐÚPYÒPÐYÒPÐYÒPÐYÒR›N]Ö•ÍÙŒV”ÚÍÐÚPYÒPÐYÒPÐYÒPÐŽY”[ÙÒPÐYÒPÐYÒQÒPÐYÒPÐYÒPÐYÒSÌ•ZÝZ“Ì•šÑ]Qœ]ÒÒPÐYÒPÐYÒPÐN’ŒY˜šÒPÐYÒPÐYÒÖÒPÐYÒQÝ–‘Û”ÛÙÒPÚÍÐÛŒ

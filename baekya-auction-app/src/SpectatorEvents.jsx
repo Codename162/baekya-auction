@@ -1,146 +1,1 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, CheckCircle2, Clock3, Crown, LockKeyhole, Moon, RefreshCw, Target, Trophy } from 'lucide-react';
-
-function localDateTimeInput(date) {
-  const d = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return d.toISOString().slice(0, 16);
-}
-
-export default function SpectatorEvents({ supabase, roomId, teams, players, session, profile, isAdmin, onRefresh }) {
-  const [events, setEvents] = useState([]);
-  const [predictions, setPredictions] = useState([]);
-  const [awards, setAwards] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [busyId, setBusyId] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [title, setTitle] = useState('ë°±ì•¼ ë¡¤ ë‚´ì „ ê´€ì „ìž ì˜ˆì¸¡');
-  const [startsAt, setStartsAt] = useState(() => localDateTimeInput(new Date(Date.now() + 30 * 60000)));
-  const [teamChoices, setTeamChoices] = useState({});
-  const [mvpChoices, setMvpChoices] = useState({});
-  const [winnerChoices, setWinnerChoices] = useState({});
-  const [resultMvpChoices, setResultMvpChoices] = useState({});
-  const roster = useMemo(() => {
-    const assigned = players.filter(p => p.team_id || p.captain_team_id);
-    return assigned.length ? assigned : players;
-  }, [players]);
-
-  const loadEvents = useCallback(async () => {
-    if (!supabase || !session?.user?.id) return;
-    setLoading(true);
-    const [er, pr, ar] = await Promise.all([
-      supabase.from('spectator_events').select('*').order('created_at', { ascending: false }),
-      supabase.from('spectator_predictions').select('*').eq('user_id', session.user.id),
-      supabase.from('spectator_point_awards').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false })
-    ]);
-    if (er.error) setError('ê´€ì „ìž ì´ë²¤íŠ¸ë¥¼ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤. ë°ì´í„°ë² ì´ìŠ¤ ë§ˆì´ê·¸ë ˆì´ì…˜ ì ìš© ì—¬ë¶€ë¥¼ í™•ì¸í•´ ì£¼ì„¸ìš”.');
-    else { setEvents(er.data || []); setError(''); }
-    if (pr.data) setPredictions(pr.data);
-    if (ar.data) setAwards(ar.data);
-    setLoading(false);
-  }, [supabase, session?.user?.id]);
-
-  useEffect(() => { loadEvents(); }, [loadEvents]);
-  useEffect(() => {
-    const handleRealtime = event => {
-      if (['spectator_events', 'spectator_predictions', 'spectator_point_awards'].includes(event.detail?.table)) loadEvents();
-    };
-    window.addEventListener('baekya:data-changed', handleRealtime);
-    return () => window.removeEventListener('baekya:data-changed', handleRealtime);
-  }, [loadEvents]);
-
-  const callRpc = async (id, fn, args, successText) => {
-    setBusyId(id); setError(''); setNotice('');
-    try {
-      const { data, error: rpcError } = await supabase.rpc(fn, args);
-      if (rpcError) throw rpcError;
-      setNotice(successText || (typeof data === 'string' ? data : 'ì²˜ë¦¬ê°€ ì™„ë£Œë˜ì—ˆìŠµë‹ˆë‹¤.'));
-      await loadEvents();
-      if (onRefresh) await onRefresh();
-      return true;
-    } catch (e) {
-      setError(e.message || 'ìš”ì²­ ì²˜ë¦¬ì— ì‹¤íŒ¨í–ˆìŠµë‹ˆë‹¤.');
-      return false;
-    } finally { setBusyId(''); }
-  };
-
-  const createEvent = async (e) => {
-    e.preventDefault();
-    if (!title.trim() || !startsAt || !roomId) { setError('ì´ë²¤íŠ¸ë¥¼ ë§Œë“¤ë ¤ë©´ ë¨¼ì € ì´ë²¤íŠ¸ë¥¼ ì§„í–‰í•  ë°©ì„ ì„ íƒí•´ ì£¼ì„¸ìš”.'); return; }
-    const created = await callRpc('create', 'create_spectator_event', {
-      p_room_id: roomId, p_title: title.trim(), p_starts_at: new Date(startsAt).toISOString()
-    }, 'ê´€ì „ìž ì´ë²¤íŠ¸ë¥¼ ë§Œë“¤ì—ˆìŠµë‹ˆë‹¤.');
-    // Keep the user's input if the server rejects the request so they can correct it.
-    if (!created) return;
-    setTitle('ë°±ì•¼ ë¡¤ ë‚´ì „ ê´€ì „ìž ì˜ˆì¸¡');
-    setStartsAt(localDateTimeInput(new Date(Date.now() + 30 * 60000)));
-  };
-
-  const submitPrediction = (event) => {
-    const teamId = teamChoices[event.id], mvpId = mvpChoices[event.id];
-    if (!teamId || !mvpId) { setError('ìŠ¹ë¦¬ íŒ€ê³¼ MVPë¥¼ ëª¨ë‘ ì„ íƒí•´ ì£¼ì„¸ìš”.'); return; }
-    callRpc(event.id, 'submit_spectator_prediction', {
-      p_event_id: event.id, p_team_id: teamId, p_mvp_player_id: mvpId
-    });
-  };
-  const statusLabel = event => event.status === 'settled' ? 'ì •ì‚° ì™„ë£Œ' : event.status === 'cancelled' ? 'ì·¨ì†Œë¨' : (event.status === 'locked' || Date.now() >= new Date(event.starts_at).getTime()) ? 'ì˜ˆì¸¡ ë§ˆê°' : 'ì ‘ìˆ˜ ì¤‘';
-  const isOpen = event => event.status === 'open' && Date.now() < new Date(event.starts_at).getTime();
-  const predicted = event => predictions.find(p => p.event_id === event.id);
-  const awardFor = event => awards.find(a => a.event_id === event.id);
-  const dateLabel = value => new Date(value).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-  return <section className="panel spectator-panel">
-    <div className="panelhead">
-      <div className="spectator-title"><div className="spectator-icon"><Moon size={18}/></div><div><h3>ê´€ì „ìž ì´ë²¤íŠ¸</h3><p className="tiny">ìŠ¹ë¦¬ íŒ€ Â· MVP ì˜ˆì¸¡ìœ¼ë¡œ ë°±ì•¼ í¬ì¸íŠ¸ íšë“</p></div></div>
-      <button type="button" className="btn ghost" onClick={loadEvents} disabled={loading}><RefreshCw size={15}/>{loading ? 'ë¶ˆëŸ¬ì˜¤ëŠ” ì¤‘' : 'ìƒˆë¡œê³ ì¹¨'}</button>
-    </div>
-    {error && <div className="alert spectator-alert">{error}</div>}
-    {notice && <div className="success spectator-alert">{notice}</div>}
-    {isAdmin && roomId && <form className="spectator-create" onSubmit={createEvent}>
-      <div className="spectator-form-heading"><CalendarClock size={17}/><strong>ê´€ì „ìž ì´ë²¤íŠ¸ ë§Œë“¤ê¸°</strong><span className="pill">ê´€ë¦¬ìž ì „ìš©</span></div>
-      <label className="field">ì´ë²¤íŠ¸ ì´ë¦„<input value={title} onChange={e => setTitle(e.target.value)} minLength={2} maxLength={100} required /></label>
-      <label className="field">ì˜ˆì¸¡ ë§ˆê° ì‹œê°„<input type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} min={localDateTimeInput(new Date(Date.now() + 60000))} required /></label>
-      <p className="tiny">ì„¤ì •í•œ ì‹œê°„ì´ ë˜ë©´ ì˜ˆì¸¡ ì œì¶œì´ ìžë™ ì°¨ë‹¨ë©ë‹ˆë‹¤. íŒ€ ì ì¤‘ 5P, MVP ì ì¤‘ 5P, ëª¨ë‘ ì ì¤‘ ì‹œ ì¶”ê°€ 3P.</p>
-      <button type="submit" className="btn primary" disabled={busyId === 'create'}>{busyId === 'create' ? 'ìƒì„± ì¤‘â€¦' : 'ì´ë²¤íŠ¸ ìƒì„±'}</button>
-    </form>}
-    <div className="spectator-events">
-      {!events.length && !loading && <div className="empty spectator-empty"><Target size={25}/><h3>ë“±ë¡ëœ ê´€ì „ìž ì´ë²¤íŠ¸ê°€ ì—†ìŠµë‹ˆë‹¤.</h3><p>ìš´ì˜ì§„ì´ ì´ë²¤íŠ¸ë¥¼ ë§Œë“¤ë©´ ì—¬ê¸°ì—ì„œ ì˜ˆì¸¡ì— ì°¸ì—¬í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.</p></div>}
-      {events.map(event => {
-        const canParticipateInRoom = event.room_id === roomId;
-        const myPrediction = predicted(event), myAward = awardFor(event);
-        const resultLocked = event.status === 'locked' || Date.now() >= new Date(event.starts_at).getTime();
-        const resultTeam = teams.find(t => t.id === event.winner_team_id);
-        const resultMvp = players.find(p => p.id === event.mvp_player_id);
-        return <article className="spectator-event" key={event.id}>
-          <div className="spectator-event-top">
-            <div><span className={'event-status ' + (event.status === 'settled' ? 'settled' : event.status === 'cancelled' ? 'cancelled' : resultLocked ? 'locked' : 'open')}>{statusLabel(event)}</span><h4>{event.title}</h4><p className="tiny"><Clock3 size={13}/> ì˜ˆì¸¡ ë§ˆê° {dateLabel(event.starts_at)}</p></div>
-            <div className="event-rewards"><span><Target size={13}/> íŒ€ ì ì¤‘ 5P</span><span><Crown size={13}/> MVP ì ì¤‘ 5P</span><strong>ìµœëŒ€ 13P</strong></div>
-          </div>
-          {myPrediction ? <div className="prediction-receipt"><CheckCircle2 size={17}/><div><strong>ì˜ˆì¸¡ ì œì¶œ ì™„ë£Œ</strong><p className="tiny">ìŠ¹ë¦¬ íŒ€: {teams.find(t => t.id === myPrediction.predicted_team_id)?.name || 'ì„ íƒ íŒ€'} Â· MVP: {players.find(p => p.id === myPrediction.predicted_mvp_player_id)?.name || 'ì„ íƒ ì„ ìˆ˜'}</p></div>{myAward && <span className="award-points">+{myAward.points}P</span>}</div>
-          : !canParticipateInRoom ? <p className="tiny spectator-closed">ì´ ì´ë²¤íŠ¸ëŠ” ë‹¤ë¥¸ ë°©ì—ì„œ ì§„í–‰ë©ë‹ˆë‹¤. ì´ë²¤íŠ¸ ë‚´ìš©ì€ ì „ì²´ ê³µê°œë˜ë©°, ì˜ˆì¸¡ ì°¸ì—¬ëŠ” í•´ë‹¹ ë°© ê¶Œí•œì´ í•„ìš”í•©ë‹ˆë‹¤.</p>
-          : event.status === 'settled' || event.status === 'cancelled' || !isOpen(event) ? <p className="tiny spectator-closed">ì˜ˆì¸¡ ì ‘ìˆ˜ê°€ ì¢…ë£Œë˜ì—ˆìŠµë‹ˆë‹¤.</p>
-          : <div className="prediction-form">
-            <label className="field">ìŠ¹ë¦¬ íŒ€ ì„ íƒ<select value={teamChoices[event.id] || ''} onChange={e => setTeamChoices(v => ({ ...v, [event.id]: e.target.value }))}><option value="">íŒ€ ì„ íƒ</option>{teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-            <label className="field">MVP ì„ íƒ<select value={mvpChoices[event.id] || ''} onChange={e => setMvpChoices(v => ({ ...v, [event.id]: e.target.value }))}><option value="">ì„ ìˆ˜ ì„ íƒ</option>{roster.map(p => <option key={p.id} value={p.id}>{p.name}{p.team_id ? ' Â· ' + (teams.find(t => t.id === p.team_id)?.name || '') : ''}</option>)}</select></label>
-            <button type="button" className="btn primary" disabled={busyId === event.id} onClick={() => submitPrediction(event)}>{busyId === event.id ? 'ì œì¶œ ì¤‘â€¦' : 'ì˜ˆì¸¡ ì œì¶œ'}</button>
-            <p className="tiny prediction-warning">ì œì¶œ í›„ ìˆ˜ì •í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤. í•´ë‹¹ ë‚´ì „ íŒ€ìž¥ì€ ì°¸ì—¬í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤.</p>
-          </div>}
-          {event.status === 'settled' && <div className="event-result"><Trophy size={16}/><span>ìŠ¹ë¦¬ íŒ€: <strong>{resultTeam?.name || 'í™•ì •'}</strong> Â· MVP: <strong>{resultMvp?.name || 'í™•ì •'}</strong></span></div>}
-          {isAdmin && canParticipateInRoom && !['settled','cancelled'].includes(event.status) && <div className="spectator-admin-actions">
-            {event.status === 'open' && <button type="button" className="btn ghost" disabled={busyId === event.id} onClick={() => callRpc(event.id, 'lock_spectator_event', { p_event_id: event.id })}><LockKeyhole size={14}/> ì˜ˆì¸¡ ë§ˆê°</button>}
-            <label className="field">ì‹¤ì œ ìŠ¹ë¦¬ íŒ€<select value={winnerChoices[event.id] || event.winner_team_id || ''} onChange={e => setWinnerChoices(v => ({ ...v, [event.id]: e.target.value }))}><option value="">ìŠ¹ë¦¬ íŒ€ ì„ íƒ</option>{teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-            <label className="field">ì‹¤ì œ MVP<select value={resultMvpChoices[event.id] || event.mvp_player_id || ''} onChange={e => setResultMvpChoices(v => ({ ...v, [event.id]: e.target.value }))}><option value="">MVP ì„ íƒ</option>{roster.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-            <button type="button" className="btn primary" disabled={busyId === event.id} onClick={() => {
-              const winner = winnerChoices[event.id] || event.winner_team_id, mvp = resultMvpChoices[event.id] || event.mvp_player_id;
-              if (!winner || !mvp) { setError('ì‹¤ì œ ìŠ¹ë¦¬ íŒ€ê³¼ MVPë¥¼ ëª¨ë‘ ì„ íƒí•´ ì£¼ì„¸ìš”.'); return; }
-              if (!window.confirm('ê²°ê³¼ë¥¼ í™•ì •í•˜ê³  ì ì¤‘ìžì—ê²Œ í¬ì¸íŠ¸ë¥¼ ì§€ê¸‰í• ê¹Œìš”? ì •ì‚°ì€ í•œ ë²ˆë§Œ í•  ìˆ˜ ìžˆìŠµë‹ˆë‹¤.')) return;
-              callRpc(event.id, 'settle_spectator_event', { p_event_id: event.id, p_winner_team_id: winner, p_mvp_player_id: mvp });
-            }}>ê²°ê³¼ í™•ì • ë° í¬ì¸íŠ¸ ì§€ê¸‰</button>
-            <button type="button" className="btn danger" disabled={busyId === event.id} onClick={() => { if (window.confirm('ì´ë²¤íŠ¸ë¥¼ ì·¨ì†Œí• ê¹Œìš”? í¬ì¸íŠ¸ëŠ” ì§€ê¸‰ë˜ì§€ ì•ŠìŠµë‹ˆë‹¤.')) callRpc(event.id, 'cancel_spectator_event', { p_event_id: event.id }); }}>ì·¨ì†Œ</button>
-          </div>}
-        </article>;
-      })}
-    </div>
-    <div className="spectator-footer"><span>ë‚´ ë°±ì•¼ í¬ì¸íŠ¸</span><strong>{Number(profile?.points || 0)}P</strong></div>
-  </section>;
-}
+aW1wb3J0IFJlYWN0LCB7IHVzZUNhbGxiYWNrLCB1c2VFZmZlY3QsIHVzZU1lbW8sIHVzZVN0YXRlIH0gZnJvbSAncmVhY3QnOwppbXBvcnQgewogIENhbGVuZGFyQ2xvY2ssCiAgQ2hlY2tDaXJjbGUyLAogIENsb2NrMywKICBDcm93biwKICBMb2NrS2V5aG9sZSwKICBNb29uLAogIFJlZnJlc2hDdywKICBUYXJnZXQsCiAgVHJvcGh5LAp9IGZyb20gJ2x1Y2lkZS1yZWFjdCc7CgpmdW5jdGlvbiBsb2NhbERhdGVUaW1lSW5wdXQoZGF0ZSkgewogIGNvbnN0IGQgPSBuZXcgRGF0ZShkYXRlLmdldFRpbWUoKSAtIGRhdGUuZ2V0VGltZXpvbmVPZmZzZXQoKSAqIDYwMDAwKTsKICByZXR1cm4gZC50b0lTT1N0cmluZygpLnNsaWNlKDAsIDE2KTsKfQoKZXhwb3J0IGRlZmF1bHQgZnVuY3Rpb24gU3BlY3RhdG9yRXZlbnRzKHsKICBzdXBhYmFzZSwKICByb29tSWQsCiAgdGVhbXMsCiAgcGxheWVycywKICBzZXNzaW9uLAogIHByb2ZpbGUsCiAgaXNBZG1pbiwKICBvblJlZnJlc2gsCn0pIHsKICBjb25zdCBbZXZlbnRzLCBzZXRFdmVudHNdID0gdXNlU3RhdGUoW10pOwogIGNvbnN0IFtwcmVkaWN0aW9ucywgc2V0UHJlZGljdGlvbnNdID0gdXNlU3RhdGUoW10pOwogIGNvbnN0IFthd2FyZHMsIHNldEF3YXJkc10gPSB1c2VTdGF0ZShbXSk7CiAgY29uc3QgW2xvYWRpbmcsIHNldExvYWRpbmddID0gdXNlU3RhdGUoZmFsc2UpOwogIGNvbnN0IFtidXN5SWQsIHNldEJ1c3lJZF0gPSB1c2VTdGF0ZSgnJyk7CiAgY29uc3QgW2Vycm9yLCBzZXRFcnJvcl0gPSB1c2VTdGF0ZSgnJyk7CiAgY29uc3QgW25vdGljZSwgc2V0Tm90aWNlXSA9IHVzZVN0YXRlKCcnKTsKICBjb25zdCBbdGl0bGUsIHNldFRpdGxlXSA9IHVzZVN0YXRlKCfrsLHslbwg66GkIOuCtOyghCDqtIDsoITsnpAg7JiI7LihJyk7CiAgY29uc3QgW3N0YXJ0c0F0LCBzZXRTdGFydHNBdF0gPSB1c2VTdGF0ZSgoKSA9PgogICAgbG9jYWxEYXRlVGltZUlucHV0KG5ldyBEYXRlKERhdGUubm93KCkgKyAzMCAqIDYwMDAwKSksCiAgKTsKICBjb25zdCBbdGVhbUNob2ljZXMsIHNldFRlYW1DaG9pY2VzXSA9IHVzZVN0YXRlKHt9KTsKICBjb25zdCBbbXZwQ2hvaWNlcywgc2V0TXZwQ2hvaWNlc10gPSB1c2VTdGF0ZSh7fSk7CiAgY29uc3Qg¶»§q«^u‰¥µ)¥	åˆÈåÑM]E)¥e-½%%%áµˆÍ)Ñ%9Íea9éQµÑiPÁ¥ŒÍ	±dÍI¡‘åå1]9åi]ÁiM%ˆÈÕQ‘])Ñ…aDå”É9åi]ÁiUXÉi\ÔÁ™PÑ-%%%%á­…aedÉá¡ŒÍ9=e\Å±AM)éY©‘ÁˆÍ%Ñi´åå‰LÅ½i]­…\Õ¹%¨Ñ-%%%%A9¡‰YÕiåDÉáÙdÉÍŒÉ°ÙiPÄÝ5Qå%à­¥%%%%áé‘!)Ù‰µŒ¬ÙÉMÝ-Ý(ÙE%=å‘Ñ=ÕåÁ<É-ÕÉÀÑéÉ¬ÙQÅÕ1á0Í8Á´åÕièÑ-%%%%A!9Ýe\ÑdÉá¡ŒÍ9=e\Å±AM)Ý…]áÍ%¨ÝÅÑ%ÉÁÅéÍ¹ÁœÝ-Ý)ÅÁAåéÕA½%%%Aå­…ad­¥%%%á‰¥i]ÝdÉá¡ŒÍ9=e\Å±AM)µ…]YÍi$­¥%%%%=å‘Ñ=ÕåÁ<É-ÕÍ¹‰QÉÁ½E-%%%%A±Õ!XÁ¥%%%%‘µÍ‘]Tå”ÍIÁ‘á±™E½%%%%%åÕDÉ¡¡‰µ‘±AaÑ±%À­%!9±‘IÁ‘á±-UÕ‘åhÉXÁ1¹i¡‰!Y±-`Á-%%%%%	Ñ…\Õ5i\Õ¹‘œå•é(å¥%%%%‰]ÑQYÕhÍI½AaÍá5å¥%%%%µYá‘]±åi]E-%%%%1èÑ-%%%%ÝÙ‰¥i]Ü­¥%%%á‰¥i]ÝdÉá¡ŒÍ9=e\Å±AM)µ…]YÍi$­¥%%%%=åe¥=äÑ½MÉÀÑ©ÅÍ)œÝ%ÕŒÙÉ¥%%%%áÁ‰¹Å‘½%%%%%!HÕTå%µI¡‘XÁ…\Å±1]áÙdÉÍ%½%%%%%!i¡‰!Y±AaÑé‘å‘!9	‘ Á-%%%%%	Ù‰­9½e\Õ¹iPÄÝiMåA¥	éiaIQ‘å‘!9	‘¡±1¹I¡µ‘±‘ÔÉe]àÅiM°å¥%%%%‰]±ÕAaÑÍˆÉ9¡‰I¡‘YU…\Å±M\ÕÝ‘aE½‰µXÍ%I¡‘U½IÁiLÕÕˆÍ½-MÉ%eÝ5Ý-M°å¥%%%%µYá‘]±åi]E-%%%%1èÑ-%%%%ÝÙ‰¥i]Ü­¥%%%á	©‰éŒÀÕ¡‰]Tå%¹IÁ‰¹­¥A½%%%%Í¡-QÍ½)aÑ±iÝœÝ%ÕŒÙÉÝ(ÈÁ%=ÕEµ=ÕÁÑÍµ%©ÍÕ-œÝ-ŒÝ1…ŒÝ(ÈÁ%=å•­=ÕAµMÍÍ-©É¤Ù©É­-¹É¤Ñ©É¤ÙEÕ%<É5Í½%!ÍÁ)9YÍ%Å]UÍ½%!ÍÁ)9YÍ%=ÕÅÅ=ÕI­Í½%!ÍÁ)œÝ%Õ¥%%%%=äÉ±=ÅÝéUÑ-%%%%ÝÚÚîÆ­yÕ¥tãvöt”4t”4t”4t”4t”4t”4„Ã'†…–Õg5vöt”4t”4t”4t”4t”4t”4…–åcDs—T6”t”4t”4t”4t”4t”4t”4vD†Çu¥C•–åcDs—T–vöt”4t”4t”4t”4t”4t”4t”tç5•„ç¥FÔgE¥C•–å'T”„'–s†6æ¶”6”t”4t”4t”4t”4t”4t”4u¤vÇ¥•t§5¥u–S$£36Ä¥¤4•Cu¥…¦Æ&åVu#”6”t”4t”4t”4t”4t”4t”4v##TF$vÆ¦£t´6¶uCFv35f–%vÃT„¦Å¤vÆ¦DvÇf&–†ÆFÕgVD6Ã”6”t”4t”4t”4t”4t”4t”CD´”4t”4t”4t”4t”4t”4t”4#u–åg¦UVÆ´”C•4&ÆFÕgVD3W¤4ô”6g6ô§§7Gvstµ5#Fô6Ô§”d”6g6Ô–§7T´Vst´63tÆ4£3´”4t”4t”4t”4t”4t”4u3––E…###B´6”t”4t”4t”4t”4t”4t”G‡t”tç5•„ç¥FÔgE¥C–DvÇVU4'v6Õf¶tãs—TÅ†F†6ÓW&Ö6•vöt”4t”4t”4t”4t”4t”4t”÷–vä÷“&ä4GFÓEst–•“t´5cu¥vt”÷”–Ô4G6ÃF'6—%‡&“F§&“eT”ó%gD÷TÇU4G&w%G6ô•su—”t£fÃt£$”÷—wT÷•‡$ó%fô4G6”¦vst¦Tst—cGT“cGV´Ævöt”4t”4t”4t”4t”4t”4„Ã4´6”t”4t”4t”4t”4t”4„Ã%'F£D´”4t”4t”4t”4t”4eöt”4t”4t”4t”4t”‡FÆFÕgVD3W¦DtcE„ÖuC””6G¥¥…#$uf´§”Ô¦”ô6”t”4t”4t”4t”4t”4…¤vÃ$”tç5•„ç¥FÔgE¥C•¥…¦Æ&åF6Õg¦Ewƒ–£D´”4t”4t”4t”4t”4t”4ue'–#4&öU4'¦‡Å‡7„æãtÇ£D´”4t”4t”4t”4t”4t”4u„çu•sB´6”t”4t”4t”4t”4t”4t”4st—Scf4”ó$ÖtFöu„ã6Ó—U§£Sv6Õg¦Ewƒduf†%C‡V&ÔgE¥4#†d4ãu¦Õct´5d£3„Ã4ã6Ó—U§£Fww&6uEe¥öç6ä”6C”6”t”4t”4t”4t”4t”4t”4u„ã6Ó—U§£Sv6Õg¦EwƒE…§u“WU•sÄ”‡ƒ„”6gFÕ¥‡6ô¥VæeGwf35'–##Våvöt”4t”4t”4t”4t”4t”4„Ã4çu•sB´6”t”4t”4t”4t”4t”4„Ã%'F£D´”4t”4t”4t”4t”4eöt”4t”4t”4t”4t”‡G3f¶%vÇT”5–Ô6”t”4t”4t”4t”4t”4&¥•sU•„£tç4tc¥VÇUVÓ—f%4Ô¦vöt”4t”4t”4t”4t”4t•g6æ3%cDw†Å¤674”6F¥•sV¥¥w‡5¥uå…3W&Ôç6Eu&Æ7–†ÆFÕgVD3W¦DtcE„×”5–Ô”6t»kºwµç

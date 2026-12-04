@@ -1,197 +1,3 @@
-import React, { useEffect, useState } from 'react';
-import { CalendarDays, Edit3, Megaphone, Save, Trash2, Trophy, X, Medal } from 'lucide-react';
-import './AdminRecords.css';
-
-const dateOnly = () => new Date().toLocaleDateString('en-CA');
-const localDateTime = (value) => {
-  if (!value) return '';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
-const emptyResult = () => ({ title: 'ë°±ì•¼ ë‚´ì „', event_date: dateOnly(), team_a: '', team_b: '', score_a: '0', score_b: '0', mvp: '', notes: '' });
-const emptyAnnouncement = () => ({ title: '', content: '', event_date: '', signup_deadline: '', status: 'draft' });
-
-export default function AdminRecords({ supabase, roomId, room, session, mode, readOnly = false }) {
-  const [results, setResults] = useState([]);
-  const [announcements, setAnnouncements] = useState([]);
-  const [resultForm, setResultForm] = useState(emptyResult());
-  const [announcementForm, setAnnouncementForm] = useState(emptyAnnouncement());
-  const [editingResult, setEditingResult] = useState(null);
-  const [editingAnnouncement, setEditingAnnouncement] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  async function load() {
-    if (!supabase || (!roomId && mode !== 'events')) return;
-    setLoading(true); setError('');
-    try {
-      const table = mode === 'tournament' ? 'tournament_results' : mode === 'events' ? 'community_announcements' : 'event_announcements';
-      let query = supabase.from(table).select('*');
-      if (mode !== 'events') query = query.eq('room_id', roomId);
-      else if (readOnly) query = query.in('status', ['published', 'closed']);
-      const { data, error: queryError } = await query.order(mode === 'tournament' ? 'event_date' : 'created_at', { ascending: false });
-      if (queryError) throw queryError;
-      if (mode === 'tournament') setResults(data || []);
-      else setAnnouncements(data || []);
-    } catch (e) { setError('ëª©ë¡ì„ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + (e.message || 'ê¶Œí•œ ë˜ëŠ” ë°ì´í„°ë² ì´ìŠ¤ ì„¤ì •ì„ í™•ì¸í•´ ì£¼ì„¸ìš”.')); }
-    finally { setLoading(false); }
-  }
-
-  useEffect(() => {
-    setError(''); setNotice(''); setEditingResult(null); setEditingAnnouncement(null);
-    setResultForm(emptyResult()); setAnnouncementForm(emptyAnnouncement()); load();
-  }, [roomId, mode]);
-
-  useEffect(() => {
-    const watchedTable = mode === 'tournament' ? 'tournament_results' : mode === 'events' ? 'community_announcements' : 'event_announcements';
-    const handleRealtime = event => {
-      if (event.detail?.table === watchedTable) load();
-    };
-    window.addEventListener('baekya:data-changed', handleRealtime);
-    return () => window.removeEventListener('baekya:data-changed', handleRealtime);
-  }, [supabase, roomId, mode, readOnly]);
-
-  function resetResult() { setResultForm(emptyResult()); setEditingResult(null); }
-  function resetAnnouncement() { setAnnouncementForm(emptyAnnouncement()); setEditingAnnouncement(null); }
-
-  async function saveResult(e) {
-    e.preventDefault();
-    if (!resultForm.team_a.trim() || !resultForm.team_b.trim()) { setError('ë‘ íŒ€ ì´ë¦„ì„ ëª¨ë‘ ì…ë ¥í•´ ì£¼ì„¸ìš”.'); return; }
-    const a = Number(resultForm.score_a), b = Number(resultForm.score_b);
-    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) { setError('ì ìˆ˜ëŠ” 0 ì´ìƒì˜ ì •ìˆ˜ë¡œ ì…ë ¥í•´ ì£¼ì„¸ìš”.'); return; }
-    const payload = { room_id: roomId, title: resultForm.title.trim() || 'ëŒ€íšŒ ì „ì ', event_date: resultForm.event_date || dateOnly(), team_a: resultForm.team_a.trim(), team_b: resultForm.team_b.trim(), score_a: a, score_b: b, winner: a === b ? 'ë¬´ìŠ¹ë¶€' : a > b ? resultForm.team_a.trim() : resultForm.team_b.trim(), mvp: resultForm.mvp.trim(), notes: resultForm.notes.trim(), created_by: session?.user?.id || null, updated_at: new Date().toISOString() };
-    setSaving(true); setError(''); setNotice('');
-    try {
-      const query = editingResult ? supabase.from('tournament_results').update(payload).eq('id', editingResult).eq('room_id', roomId) : supabase.from('tournament_results').insert(payload);
-      const { error: saveError } = await query;
-      if (saveError) throw saveError;
-      if (session?.access_token) fetch('/api/discord-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ kind: 'match', title: 'ëŒ€íšŒ ì „ì  ì—…ë°ì´íŠ¸: ' + payload.title, content: payload.team_a + ' ' + payload.score_a + ' : ' + payload.score_b + ' ' + payload.team_b + (payload.mvp ? '\\nMVP: ' + payload.mvp : '') }) }).catch(() => {});
-      setNotice(editingResult ? 'ëŒ€íšŒ ì „ì ì„ ìˆ˜ì •í–ˆìŠµë‹ˆë‹¤.' : 'ëŒ€íšŒ ì „ì ì„ ì €ì¥í–ˆìŠµë‹ˆë‹¤.'); resetResult(); await load();
-    } catch (e2) { setError('ì €ì¥í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + e2.message); }
-    finally { setSaving(false); }
-  }
-
-  function editResult(item) {
-    setEditingResult(item.id);
-    setResultForm({ title: item.title || '', event_date: item.event_date || dateOnly(), team_a: item.team_a || '', team_b: item.team_b || '', score_a: String(item.score_a ?? 0), score_b: String(item.score_b ?? 0), mvp: item.mvp || '', notes: item.notes || '' });
-    setError(''); setNotice('');
-  }
-
-  async function deleteResult(item) {
-    if (!window.confirm('ã€Œ' + item.title + 'ã€ ì „ì ì„ ì‚­ì œí• ê¹Œìš”?')) return;
-    setSaving(true); setError(''); setNotice('');
-    const { error: deleteError } = await supabase.from('tournament_results').delete().eq('id', item.id).eq('room_id', roomId);
-    setSaving(false);
-    if (deleteError) setError('ì‚­ì œí•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + deleteError.message);
-    else { setNotice('ì „ì ì„ ì‚­ì œí–ˆìŠµë‹ˆë‹¤.'); await load(); if (editingResult === item.id) resetResult(); }
-  }
-
-  async function saveAnnouncement(e) {
-    e.preventDefault();
-    if (!announcementForm.title.trim() || !announcementForm.content.trim()) { setError('ê³µì§€ ì œëª©ê³¼ ë‚´ìš©ì„ ì…ë ¥í•´ ì£¼ì„¸ìš”.'); return; }
-    const payload = { ...(mode !== 'events' ? { room_id: roomId } : {}), title: announcementForm.title.trim(), content: announcementForm.content.trim(), event_date: announcementForm.event_date ? new Date(announcementForm.event_date).toISOString() : null, signup_deadline: announcementForm.signup_deadline ? new Date(announcementForm.signup_deadline).toISOString() : null, status: announcementForm.status, created_by: session?.user?.id || null, updated_at: new Date().toISOString() };
-    setSaving(true); setError(''); setNotice('');
-    try {
-      let query;
-      const table = mode === 'events' ? 'community_announcements' : 'event_announcements';
-      if (editingAnnouncement) {
-        query = supabase.from(table).update(payload).eq('id', editingAnnouncement);
-        if (mode !== 'events') query = query.eq('room_id', roomId);
-      } else query = supabase.from(table).insert(payload);
-      const { error: saveError } = await query;
-      if (saveError) throw saveError;
-      if (payload.status === 'published' && session?.access_token) fetch('/api/discord-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ kind: 'announcement', title: payload.title, content: payload.content + (payload.event_date ? '\\nì¼ì •: ' + new Date(payload.event_date).toLocaleString('ko-KR') : '') }) }).catch(() => {});
-      setNotice(editingAnnouncement ? 'ì´ë²¤íŠ¸ ê³µì§€ë¥¼ ìˆ˜ì •í–ˆìŠµë‹ˆë‹¤.' : 'ì´ë²¤íŠ¸ ê³µì§€ë¥¼ ê²Œì‹œíŒì— ì €ì¥í–ˆìŠµë‹ˆë‹¤.'); resetAnnouncement(); await load();
-    } catch (e2) { setError('ì €ì¥í•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + e2.message); }
-    finally { setSaving(false); }
-  }
-
-  function editAnnouncement(item) {
-    setEditingAnnouncement(item.id);
-    setAnnouncementForm({ title: item.title || '', content: item.content || '', event_date: localDateTime(item.event_date), signup_deadline: localDateTime(item.signup_deadline), status: item.status || 'draft' });
-    setError(''); setNotice('');
-  }
-
-  async function deleteAnnouncement(item) {
-    if (!window.confirm('ã€Œ' + item.title + 'ã€ ê³µì§€ë¥¼ ì‚­ì œí• ê¹Œìš”?')) return;
-    setSaving(true); setError(''); setNotice('');
-    let deleteQuery = supabase.from(mode === 'events' ? 'community_announcements' : 'event_announcements').delete().eq('id', item.id);
-    if (mode !== 'events') deleteQuery = deleteQuery.eq('room_id', roomId);
-    const { error: deleteError } = await deleteQuery;
-    setSaving(false);
-    if (deleteError) setError('ì‚­ì œí•˜ì§€ ëª»í–ˆìŠµë‹ˆë‹¤: ' + deleteError.message);
-    else { setNotice('ì´ë²¤íŠ¸ ê³µì§€ë¥¼ ì‚­ì œí–ˆìŠµë‹ˆë‹¤.'); await load(); if (editingAnnouncement === item.id) resetAnnouncement(); }
-  }
-
-
-  const isTournament = mode === 'tournament';
-  const standings = isTournament ? Object.values(results.reduce((acc, item) => {
-    [item.team_a, item.team_b].filter(Boolean).forEach(name => {
-      if (!acc[name]) acc[name] = { name, played: 0, wins: 0, draws: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, mvps: 0 };
-      acc[name].played += 1;
-      acc[name].mvps += item.mvp ? 0 : 0;
-    });
-    if (item.team_a && acc[item.team_a]) { acc[item.team_a].pointsFor += Number(item.score_a || 0); acc[item.team_a].pointsAgainst += Number(item.score_b || 0); }
-    if (item.team_b && acc[item.team_b]) { acc[item.team_b].pointsFor += Number(item.score_b || 0); acc[item.team_b].pointsAgainst += Number(item.score_a || 0); }
-    if (item.winner === 'ë¬´ìŠ¹ë¶€') { if (acc[item.team_a]) acc[item.team_a].draws += 1; if (acc[item.team_b]) acc[item.team_b].draws += 1; }
-    else if (item.winner && acc[item.winner]) { acc[item.winner].wins += 1; const loser = item.winner === item.team_a ? item.team_b : item.team_a; if (acc[loser]) acc[loser].losses += 1; }
-    if (item.mvp) { const key = item.mvp.trim(); if (key) { if (!acc['__mvp__'+key]) acc['__mvp__'+key] = { name: '__mvp__'+key, mvps: 0 }; acc['__mvp__'+key].mvps += 1; } }
-    return acc;
-  }, {})).filter(team => !team.name.startsWith('__mvp__')).sort((a,b) => b.wins-a.wins || b.draws-a.draws || (b.pointsFor-b.pointsAgainst)-(a.pointsFor-a.pointsAgainst)) : [];
-  const mvpLeaders = isTournament ? Object.entries(results.reduce((acc, item) => { const name=(item.mvp||'').trim(); if(name) acc[name]=(acc[name]||0)+1; return acc; }, {})).sort((a,b)=>b[1]-a[1]).slice(0,5) : [];
-  return <section className="admin-records">
-    <div className="admin-records-heading"><div className="admin-records-icon">{isTournament ? <Trophy size={22}/> : <Megaphone size={22}/>}</div><div><h3>{isTournament ? 'ëŒ€íšŒ ì „ì  ê´€ë¦¬' : 'ì´ë²¤íŠ¸ ê³µì§€ ê´€ë¦¬'}</h3><p className="tiny">{mode === 'events' ? 'ì „ì²´ ì„œë²„ ê³µìš© ê²Œì‹œíŒ Â· ê²½ë§¤ë°©/ì ìˆ˜ë°©ê³¼ ë…ë¦½' : `ê´€ë¦¬ ëŒ€ìƒ ë°©: ${room?.name || 'ë¯¸ì„ íƒ'}`} Â· {readOnly ? 'ë©¤ë²„ ì—´ëŒ' : 'ê´€ë¦¬ì ì „ìš©'}</p></div><span className="pill">{isTournament ? results.length + 'ê°œ ê¸°ë¡' : announcements.length + 'ê°œ ê³µì§€'}</span></div>
-    {isTournament && results.length > 0 && <div className="tournament-overview">
-      <div className="tournament-summary-grid">
-        <div className="stat"><small>ë“±ë¡ ê²½ê¸°</small><strong>{results.length}</strong><span>í˜„ì¬ ë°© ê¸°ì¤€</span></div>
-        <div className="stat"><small>ì°¸ê°€ íŒ€</small><strong>{standings.length}</strong><span>ê¸°ë¡ì— ë“±ì¥í•œ íŒ€</span></div>
-        <div className="stat"><small>ë“±ë¡ MVP</small><strong>{results.filter(r=>r.mvp && r.mvp.trim()).length}</strong><span>MVPê°€ ê¸°ë¡ëœ ê²½ê¸°</span></div>
-      </div>
-      <div className="tournament-leaderboards">
-        <div className="panel"><div className="panelhead"><h3><Trophy size={17}/> íŒ€ ìˆœìœ„</h3><span className="pill">ìŠ¹ìˆ˜ ìš°ì„ </span></div>
-          {standings.length ? <div className="playerlist">{standings.map((team,i)=><div className="playerrow" key={team.name}><span className="pill">#{i+1}</span><div className="grow"><strong>{team.name}</strong><small>{team.played}ê²½ê¸° Â· {team.wins}ìŠ¹ {team.draws}ë¬´ {team.losses}íŒ¨ Â· ë“ì‹¤ {team.pointsFor-team.pointsAgainst > 0 ? '+' : ''}{team.pointsFor-team.pointsAgainst}</small></div><strong className="winning">{team.wins*3+team.draws}ì </strong></div>)}</div> : <div className="empty">ìˆœìœ„ ë°ì´í„°ê°€ ì—†ìŠµë‹ˆë‹¤.</div>}
-        </div>
-        <div className="panel"><div className="panelhead"><h3><Medal size={17}/> MVP ìˆœìœ„</h3><span className="pill">ìƒìœ„ 5ëª…</span></div>
-          {mvpLeaders.length ? <div className="playerlist">{mvpLeaders.map(([name,count],i)=><div className="playerrow" key={name}><span className="pill">#{i+1}</span><div className="grow"><strong>{name}</strong><small>ëŒ€íšŒ MVP ì„ ì •</small></div><strong className="winning">{count}íšŒ</strong></div>)}</div> : <div className="empty">ì•„ì§ MVP ê¸°ë¡ì´ ì—†ìŠµë‹ˆë‹¤.</div>}
-        </div>
-      </div>
-    </div>}
-    {isTournament ? <>
-      {!readOnly && <form className="panel admin-record-form" onSubmit={saveResult}>
-        <div className="panelhead"><div><h3>{editingResult ? 'ì „ì  ìˆ˜ì •' : 'ì „ì  ë“±ë¡'}</h3><p className="tiny">ê²½ê¸° ê²°ê³¼ì™€ MVPë¥¼ ì €ì¥í•˜ë©´ ì•„ë˜ ê¸°ë¡ì— ë°˜ì˜ë©ë‹ˆë‹¤.</p></div>{editingResult && <button className="btn ghost" type="button" onClick={resetResult}><X size={15}/> ì·¨ì†Œ</button>}</div>
-        <div className="admin-form-grid">
-          <label>ëŒ€íšŒ / ê²½ê¸°ëª…<input value={resultForm.title} onChange={e=>setResultForm(v=>({...v,title:e.target.value}))} placeholder="ì˜ˆ: ë°±ì•¼ ë¡¤ ë‚´ì „ 1ê²½ê¸°" maxLength={120}/></label>
-          <label>ì§„í–‰ ë‚ ì§œ<input type="date" value={resultForm.event_date} onChange={e=>setResultForm(v=>({...v,event_date:e.target.value}))} required/></label>
-          <label>1íŒ€ ì´ë¦„<input value={resultForm.team_a} onChange={e=>setResultForm(v=>({...v,team_a:e.target.value}))} placeholder="ì˜ˆ: 1íŒ€" maxLength={80} required/></label>
-          <label>1íŒ€ ì ìˆ˜<input type="number" min="0" step="1" value={resultForm.score_a} onChange={e=>setResultForm(v=>({...v,score_a:e.target.value}))} required/></label>
-          <label>2íŒ€ ì´ë¦„<input value={resultForm.team_b} onChange={e=>setResultForm(v=>({...v,team_b:e.target.value}))} placeholder="ì˜ˆ: 2íŒ€" maxLength={80} required/></label>
-          <label>2íŒ€ ì ìˆ˜<input type="number" min="0" step="1" value={resultForm.score_b} onChange={e=>setResultForm(v=>({...v,score_b:e.target.value}))} required/></label>
-          <label className="admin-form-wide">MVP<input value={resultForm.mvp} onChange={e=>setResultForm(v=>({...v,mvp:e.target.value}))} placeholder="MVP ë‹‰ë„¤ì„ (ì„ íƒ)" maxLength={100}/></label>
-          <label className="admin-form-wide">ë¹„ê³ <textarea value={resultForm.notes} onChange={e=>setResultForm(v=>({...v,notes:e.target.value}))} placeholder="ì„¸íŠ¸ ê²°ê³¼, íŠ¹ì´ì‚¬í•­ ë“±" rows="2" maxLength={1000}/></label>
-        </div>
-        <div className="admin-form-actions"><button className="btn primary" type="submit" disabled={saving}><Save size={16}/>{saving ? 'ì €ì¥ ì¤‘â€¦' : editingResult ? 'ìˆ˜ì • ì €ì¥' : 'ì „ì  ì €ì¥'}</button></div>
-      </form>}
-      <div className="panel"><div className="panelhead"><h3>ë“±ë¡ëœ ì „ì </h3><button type="button" className="btn ghost" onClick={load} disabled={loading}><CalendarDays size={15}/> ìƒˆë¡œê³ ì¹¨</button></div>
-        {loading ? <p className="muted">ë¶ˆëŸ¬ì˜¤ëŠ” ì¤‘â€¦</p> : results.length ? <div className="admin-record-list">{results.map(item=><article className="admin-record-card" key={item.id}><div className="admin-record-card-top"><span className="pill">{item.event_date}</span><span className="tiny">{item.title}</span></div><div className="admin-match-score"><strong>{item.team_a}</strong><b>{item.score_a} : {item.score_b}</b><strong>{item.team_b}</strong></div><p className="admin-record-winner">{item.winner === 'ë¬´ìŠ¹ë¶€' ? 'ë¬´ìŠ¹ë¶€' : 'ìŠ¹ë¦¬: ' + (item.winner || 'ë¯¸ì •')}{item.mvp ? ' Â· MVP ' + item.mvp : ''}</p>{item.notes && <p className="admin-record-notes">{item.notes}</p>}{!readOnly && <div className="admin-form-actions"><button className="btn ghost" type="button" disabled={saving} onClick={()=>editResult(item)}><Edit3 size={15}/> ìˆ˜ì •</button><button className="btn danger" type="button" disabled={saving} onClick={()=>deleteResult(item)}><Trash2 size={15}/> ì‚­ì œ</button></div>}</article>)}</div> : <div className="empty">ì•„ì§ ì „ì ì´ ì—†ìŠµë‹ˆë‹¤.</div>}
-      </div>
-    </> : <>
-      {!readOnly && <form className="panel admin-record-form" onSubmit={saveAnnouncement}>
-        <div className="panelhead"><div><h3>{editingAnnouncement ? 'ê³µì§€ ìˆ˜ì •' : 'ìƒˆ ì´ë²¤íŠ¸ ê³µì§€'}</h3><p className="tiny">ì´ë²¤íŠ¸ ê³µì§€ë¥¼ ê²Œì‹œíŒì— ì‘ì„±í•˜ê³  ì „ì²´ ê³µì§€ ëª©ë¡ìœ¼ë¡œ ê´€ë¦¬í•©ë‹ˆë‹¤.</p></div>{editingAnnouncement && <button className="btn ghost" type="button" onClick={resetAnnouncement}><X size={15}/> ì·¨ì†Œ</button>}</div>
-        <div className="admin-form-grid">
-          <label className="admin-form-wide">ê³µì§€ ì œëª©<input value={announcementForm.title} onChange={e=>setAnnouncementForm(v=>({...v,title:e.target.value}))} placeholder="ì˜ˆ: ë°±ì•¼ ë¡¤ ë‚´ì „ ì°¸ê°€ ëª¨ì§‘" maxLength={150} required/></label>
-          <label className="admin-form-wide">ê³µì§€ ë‚´ìš©<textarea value={announcementForm.content} onChange={e=>setAnnouncementForm(v=>({...v,content:e.target.value}))} placeholder="ì¼ì •, ì°¸ì—¬ ë°©ë²•, ë³´ìƒ ë“±ì„ ì…ë ¥í•´ ì£¼ì„¸ìš”." rows="5" maxLength={4000} required/></label>
-          <label>ì´ë²¤íŠ¸ ì§„í–‰ ì¼ì‹œ<input type="datetime-local" value={announcementForm.event_date} onChange={e=>setAnnouncementForm(v=>({...v,event_date:e.target.value}))}/></label>
-          <label>ì‹ ì²­ ë§ˆê° ì¼ì‹œ<input type="datetime-local" value={announcementForm.signup_deadline} onChange={e=>setAnnouncementForm(v=>({...v,signup_deadline:e.target.value}))}/></label>
-          <label>ìƒíƒœ<select value={announcementForm.status} onChange={e=>setAnnouncementForm(v=>({...v,status:e.target.value}))}><option value="draft">ì‘ì„± ì¤‘</option><option value="published">ê³µì§€ ì™„ë£Œ</option><option value="closed">ë§ˆê°</option></select></label>
-        </div>
-        <div className="admin-form-actions"><button className="btn primary" type="submit" disabled={saving}><Save size={16}/>{saving ? 'ì €ì¥ ì¤‘â€¦' : editingAnnouncement ? 'ìˆ˜ì • ì €ì¥' : 'ê³µì§€ ì €ì¥'}</button></div>
-      </form>}
-      <div className="panel"><div className="panelhead"><h3>ì´ë²¤íŠ¸ ê³µì§€ ëª©ë¡</h3><button type="button" className="btn ghost" onClick={load} disabled={loading}><CalendarDays size={15}/> ìƒˆë¡œê³ ì¹¨</button></div>
-        {loading ? <p className="muted">ë¶ˆëŸ¬ì˜¤ëŠ” ì¤‘â€¦</p> : announcements.length ? <div className="admin-record-list">{announcements.map(item=><article className="admin-record-card" key={item.id}><div className="admin-record-card-top"><span className={'pill announcement-status ' + item.status}>{item.status === 'published' ? 'ê³µì§€ ì™„ë£Œ' : item.status === 'closed' ? 'ë§ˆê°' : 'ì‘ì„± ì¤‘'}</span><span className="tiny">{new Date(item.created_at).toLocaleDateString('ko-KR')} ì‘ì„±</span></div><h4>{item.title}</h4><p className="admin-announcement-content">{item.content}</p>{item.event_date && <p className="tiny">ì§„í–‰: {new Date(item.event_date).toLocaleString('ko-KR')}</p>}{item.signup_deadline && <p className="tiny">ì‹ ì²­ ë§ˆê°: {new Date(item.signup_deadline).toLocaleString('ko-KR')}</p>}{!readOnly && <div className="admin-form-actions"><button className="btn ghost" type="button" disabled={saving} onClick={()=>editAnnouncement(item)}><Edit3 size={15}/> ìˆ˜ì •</button><button className="btn danger" type="button" disabled={saving} onClick={()=>deleteAnnouncement(item)}><Trash2 size={15}/> ì‚­ì œ</button></div>}</article>)}</div> : <div className="empty">ì•„ì§ ê³µì§€ê°€ ì—†ìŠµë‹ˆë‹¤. ìœ„ì—ì„œ ì²« ê³µì§€ë¥¼ ì‘ì„±í•´ ì£¼ì„¸ìš”.</div>}
-      </div>
-    </>}
-    {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
-  </section>;
-}
+aW1wb3J0IFJlYWN0LCB7IHVzZUVmZmVjdCwgdXNlU3RhdGUgfSBmcm9tICdyZWFjdCc7CmltcG9ydCB7IENhbGVuZGFyRGF5cywgRWRpdDMsIE1lZ2FwaG9uZSwgU2F2ZSwgVHJhc2gyLCBUcm9waHksIFgsIE1lZGFsIH0gZnJvbSAnbHVjaWRlLXJlYWN0JzsKaW1wb3J0ICcuL0FkbWluUmVjb3Jkcy5jc3MnOwoKY29uc3QgZGF0ZU9ubHkgPSAoKSA9PiBuZXcgRGF0ZSgpLnRvTG9jYWxlRGF0ZVN0cmluZygnZW4tQ0EnKTsKY29uc3QgbG9jYWxEYXRlVGltZSA9IHZhbHVlID0+IHsKICBpZiAoIXZhbHVlKSByZXR1cm4gJyc7CiAgY29uc3QgZCA9IG5ldyBEYXRlKHZhbHVlKTsKICByZXR1cm4gTnVtYmVyLmlzTmFOKGQuZ2V0VGltZSgpKQogICAgPyAnJwogICAgOiBuZXcgRGF0ZShkLmdldFRpbWUoKSAtIGQuZ2V0VGltZXpvbmVPZmZzZXQoKSAqIDYwMDAwKS50b0lTT1N0cmluZygpLnNsaWNlKDAsIDE2KTsKfTsKY29uc3QgZW1wdHlSZXN1bHQgPSAoKSA9PiAoewogIHRpdGxlOiAn67Cx7JW8IOuCtOyghCcsCiAgZXZlbnRfZGF0ZTogZGF0ZU9ubHkoKSwKICB0ZWFtX2E6ICcnLAogIHRlYW1fYjogJycsCiAgc2NvcmVfYTogJzAnLAogIHNjb3JlX2I6ICcwJywKICBtdnA6ICcnLAogIG5vdGVzOiAnJywKfSk7CmNvbnN0IGVtcHR5QW5ub3VuY2VtZW50ID0gKCkgPT4gKHsKICB0aXRsZTogJycsCiAgY29udGVudDogJycsCiAgZXZlbnRfZGF0ZTogJycsCiAgc2lnbnVwX2RlYWRsaW5lOiAnJywKICBzdGF0dXM6ICdkcmFmdCcsCn0pOwoKZXhwb3J0IGRlZmF1bHQgZnVuY3Rpb24gQWRtaW5SZWNvcmRzKHsgc3VwYWJhc2UsIHJvb21JZCwgcm9vbSwgc2Vzc2lvbiwgbW9kZSwgcmVhZE9ubHkgPSBmYWxzZSB9KSB7CiAgY29uc3QgW3Jlc3VsdHMsIHNldFJlc3VsdHNdID0gdXNlU3RhdGUoW10pOwogIGNvbnN0IFthbm5vdW5jZW1lbnRzLCBzZXRBbm5vdW5jZW1lbnRzXSA9IHVzZVN0YXRlKFtdKTsKICBjb25zdCBbcmVzdWx0Rm9ybSwgc2V0UmVzdWx0Rm9ybV0gPSB1c2VTdGF0ZShlbXB0eVJlc3VsdCgpKTsKICBjb25zdCBbYW5ub3VuY2VtZW50Rm9ybSwgc2V0QW5ub3VuY2VtZW50Rm9ybV0gPSB1c2VTdGF0ZShlbXB0eUFubm91bmNlbWVudCgpKTsKICBjb25zdCBbZWRpdGluZ1Jl¶»§q«^u%‘Y¡‰Xå¥=¥	Á‘YÑ1¹I±e\Å™e¥á™¹)åİ-%%ŒÉ9ÙµY™eQ½TÍIå…\Õ¹-°Ái\ÁÕŒÉ9ÙµY™eM½Aåİ-Mİ-%%ŒÉ9ÙµY™e©½TÍIå…\Õ¹-°Ái\ÁÕŒÉ9ÙµY™e¥½Aåİ-Mİ-%%‰aiİ=¥	Á‘YÑ1´ÄÉá™¹)åİ-%%‰´äÁia4Ù%°Ái\ÁÕ‰´äÁia5™!İ)åÍ¥%å-QÍ-%%!9±‘Yå´åå-¹-QÍ-%%!9±‘ÕÙ‘±©iM¹)å¬İ¥™E½-%	¡ŒÍ±Õeå	µ‘\Õ©‘±Ù‰¥	­i]á±‘YMia8Å‰!E½…aI±‰M­•İ½%…]e-Í…\Õ­ˆÍÕdÈåÕiµ±å‰M¸ĞÑ5)åÉ%°Ái\ÁÕ‘°Á‰U-å¸ĞÑ9%=å¡=å•å‘¡ÍÄÍÍ½)éÑ±…ÅÕeéÍµÁD½)å­Á%!)±‘!Yå‰©Í-%%!9±‘9¡‘µ±Õiå Á¹Y±-QÍ-%%!9±‘Yå´åå-¹-QÍ-%%!9±‘ÕÙ‘±©iM¹)å¬İ¥%	©ˆÈÕé‘İ%Yå´åå=¥	­i]á±‘Y¹)Ù¥å%Áea‘¡…aEŒÍYİe])¡ŒÉU-%%1µiåˆÈÁ½(ÍIÙ‘a)Õe\Å±‰¹I™µYé‘]àÁåÁ¥%%Õ­i]á±‘U½-E½%%Õia½(É±­)åİ…aI±‰LÕÁi­-%%1µYá-‘åˆÈåÑ`É±­)åİ´åÙ‰U±­-QÍ-%%!9±‘9¡‘µ±Õiå¡µe]áéiM¬İ¥%	Ái¥½iYÍiaI±Ia)åˆÍ%Á%!9±‘Yå´åå-™ÍÄÍÍ½)éÑ±i©ÍÀÑœØÙÄÜİi…$İ%ÄÄØÑÕ$ØÑÕ­=¥¹%ÍiYÍiaI±Ia)åˆÍ%Õ‰]YéŒÉ¹iM¬İ¥%	±‰!9±%!Í-%%ŒÉXÁQ´äÁ…]9±-™Í½%QÍ½%!Í¹eEœİ%-Ğİ-Œİi…$İ%ÄÄØÑÕ$ØÑÕ­1¥Á=İ½%%	¡ÉÁ‘	ÍˆÉ­-¬İ¥%%±µ%¡±i°Á…\Õ¹UµYé‘]àÁ%ÀåAM	Á‘YÑ1µ±­-M	åia9±‘)±ŒÍYÍ‘Á=İ½%™E½% Á-¥ea8Õ‰µ5i¹YÕdÍIÁˆÈÑŒÉÉiUÕ‰´äÅ‰µ9±‰]YÕ‘¡±-Mİ¥%	±1¹	åiai±‰¹Ii]i¡‘]àÁ-¬İ¥%	Ái¥½%]Õ‰´äÅ‰µ9±‰]YÕ‘iÙ´ÁÕ‘°Á‰UÕ‘!)Á‰MÁ%!àá%¡‰´ÕÙ‘\Õ©i\Å±‰¹IˆÍ)Ñ1µ9Ù‰¹I±‰¹EÕ‘!)Á‰MÁ-Mİ¥%%!9±‘Yå´åå-™ÅÌİaÍÀÑœİ-ŒØÙÅÀÙÉ<á%=ÕÑ=å…Å•å‘¡Í¹½aÉ½-aÑ±‰Eœİ-<àİ%LĞİ)ÅU1¥Á=İ½%%	åiaHÅ´Ğİ¥%å¥%	©ˆÈÕé‘	İea±ÍˆÉ­%Á•İ½%%Õ1¤Ñ½‰\å­iM¡APÁ(ÉXÉi\ÔÁåAåİ%!)ÙˆÈÅ™…]DÙ%!)ÙˆÈÅ)iå%½”ÌÁÁ1½%ÚîÆ­yÔ”4t”4t”4t”6†„Ä4&”µ4•vöt”4t”4t”4t”4&”ÆæG&äÖtÅ4&„ÆæG&äÖvd‡t´”4t”4t”4t”4u–“V¶6Ôc67”D”tWU¤„¦†C4Övd‡t´”4t”4t”4t”4u–“Wv#&ÇVD„äv#4–tÅ4&”Æä'fsS3få•vÇV35tÅ4õ•3Wv#&ÇVD„äv#4–tÅ4&„Æä'fsS3få•vÇV35Äöt”4t”4t”6´´”4t”Föust6”u“#—V35v%…§uDuf…¤ug–7”””vÇ¥ds“6ÓV†%ugVDöt”4u”%–×Å“5U¥sS6ÖÆÆ7–t´”4t”4t”4'•¥„ã$…'¤Æä¦Å¤…f¥¥6võ•tæ¤Ä4'DugDµ4•”#t6”t”4t”4t”4&¦##W¦D4'U•sÄ”Ct´vÃ¥sV%…§t”‡ƒ„”66äµ3S6ÖÇD´6³t6”t”4t”4t”4'¦”ö&ÔgE¥6¶u•tæ¥s#V†%ufD”Ct´tf¥“GU•sÅ…4#†d4tµ4$”DSt6”t”4t”4t”4'•¥…#6ÓFu•tæ¤÷vöt”4t”4t”ƒ4”‡C”µ7t´”4t”4tµöt”4t”4t”3W¦#4£´6†„Ä4&”µ4•”&•w¤fD”3u•g7……6´´”4t”4t”4V3'‡“%VôÔ7vtå6´´”4t”Föust6”v6ÕcE„§T”6t´”4t”G‡¥¥tãs—T”tç5•„ç¥FÔgE¥C••u'FsGF6Õf¦#4¦¶7”’´6”t”4t”G†¶…–u“'††34äõ•sÅ4¦…¤s&“•¥tçf6Õ'¤Åv†Å•u'&Ö6•vöt”4t”4t”G†¶…–u“'††34äõ•sÅ4¦…¤s&“•¥tçf6Õ'¤ÅvÆ¦##F•vöt”4t”4t”4vS&Ç¥ds“6ÓV†%ugVD4ô”G…V6Ó—v†¶v3&Ãe¥CtÖ¤£””3‚´”FöuSÅ£$gvs—U¥4'¦‡Å‡7”ÖãtÇ£S”6”t”4t”4u3–¶…’´6”t”4t”4uu'F£D´”4t”4t”4t”G†ô×£Sv„åV#5g–&ÔgE¥sS”C†t¢·TÖtó&¤4G6ô•G6ô”Vsg%4cf4§”d”6g6æ%G'7GF—&vsg$ót¶T”÷t÷V×$6C•3–ô×£D´”4t”4t”4t”G‡t”tç5•„ç¥FÔgE¥C–DvÇVU4’´6”t”4t”4t”4t”‡GF#%&Ä”C•4å¥…¦Æ&å'¤§vöt”4t”4t”4t”4t”C†t¢·–v„÷——D4G6„§§'6õsg$ót§”÷–¤÷”Æäó$Ö´4D7G”G7#7'eG'4¶·ct´5t–•“ct7g$ó„”÷U†WV×e64´”4t”4t”4t”4t”4d”tGD”G'vscG”t”ô$”÷WwFöt¤‡G–##—E“WU•sÄ”‡ƒ„”6g'#v§6„´GFsSæet#–W–6t£3´”4t”4t”4t”4ww&6vS4¦Å•u%&×ƒT”C†t¢·W÷W–„4G6ÃuG&æ÷vä”Föt¢·t÷V×$÷–V´4G6ô•G6×¶æeöt”4t”4t”4u3—uvöt”4{kºwµçRPĞYÒPĞYÒPĞYÒPĞØ‘Ñš–•Ú˜‘Ô›ÚŒMÒšRSÚP^Ö^PRYÛÙÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒQÌZQ^›YQMÓÑPÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYØÛUÛV•ÔRÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÓÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒQİ˜‘ÑšV•İÊĞÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞN‘ÑšV•İÊĞÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒQ’PYÍÒĞÔMÒZVPÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒQ›ŒY[ÙÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒRXÑÕNR[MLX•Ò›ÚRRÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞUÍRZZPÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYØÌÔ›ÑSTÒRÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞŒ–UŞV•MØÛU™Ş›N^X”Í^–L^V•Z”[ÙÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒQÎ]TLš›YQ
+ÒR›’›ÌÕœÙV˜ÛLÙPNTP[Ù^P]SML“Ğ–L^V•ZÚP›”šÛYÍL–UŞV”ĞRÔÛPÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYØÛUÛV•ÔRÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÓÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒQİ˜‘ÑšV•İÊĞÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞN‘ÑšV•İÊĞÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒQ’PYÍÒŒŒ˜QPÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒQ›ŒY[ÙÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒRš’›V–ŒX’‘ØŒÒ”›UÌY–[ŒÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞ˜šÓ›ÖUÍ[–•MÖ”ĞNTP––”Ö–ŒX’‘ØŒÒÒYÔÒÒÙÓMY]ÙÙÕš•ZSÚP›”šÛYÍL–UŞV”ĞRÔÛPÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYØÑŞL•›ØŒÖ–NR]^VZQÙÓ]L“YĞÒRÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞVV•Í[™ÙÎY^™İÙ”[ÙÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒR›ÖœÛUšĞÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPÎ
+ĞÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞN[UœÔÛÙÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÔŞ[UœÔÛÙÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞ^MÖ^PRSŞYÚÓŞR[P[ÙÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞNUÍ]ÙRÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞŒV›ÒYÌZV–ZPÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYØ•ÛTÒ]ÒYÛÙÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒRŒ–NRZ‘ZPÚPYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÒPĞYÙQœÙÕNYLÒ›ÌÕœÙV˜ÛLXÌ“˜ÛU™–[ŒÒPĞYÒPĞYÒPĞYí®éÜj×sIAg66qo7KeRIgogICAgICAgICAgICAgICAgICAgIG1heExlbmd0aD17MTUwfQogICAgICAgICAgICAgICAgICAgIHJlcXVpcmVkCiAgICAgICAgICAgICAgICAgIC8+CiAgICAgICAgICAgICAgICA8L2xhYmVsPgogICAgICAgICAgICAgICAgPGxhYmVsIGNsYXNzTmFtZT0iYWRtaW4tZm9ybS13aWRlIj4KICAgICAgICAgICAgICAgICAg6rO17KeAIOuCtOyaqQogICAgICAgICAgICAgICAgICA8dGV4dGFyZWEKICAgICAgICAgICAgICAgICAgICB2YWx1ZT17YW5ub3VuY2VtZW50Rm9ybS5jb250ZW50fQogICAgICAgICAgICAgICAgICAgIG9uQ2hhbmdlPXtlID0+IHNldEFubm91bmNlbWVudEZvcm0odiA9PiAoeyAuLi52LCBjb250ZW50OiBlLnRhcmdldC52YWx1ZSB9KSl9CiAgICAgICAgICAgICAgICAgICAgcGxhY2Vob2xkZXI9IuydvOyglSwg7LC47JesIOuwqeuylSwg67O07IOBIOuTseydhCDsnoXroKXtlbQg7KO87IS47JqULiIKICAgICAgICAgICAgICAgICAgICByb3dzPSI1IgogICAgICAgICAgICAgICAgICAgIG1heExlbmd0aD17NDAwMH0KICAgICAgICAgICAgICAgICAgICByZXF1aXJlZAogICAgICAgICAgICAgICAgICAvPgogICAgICAgICAgICAgICAgPC9sYWJlbD4KICAgICAgICAgICAgICAgIDxsYWJlbD4KICAgICAgICAgICAgICAgICAg7J2067Kk7Yq4IOynhO2WiSDsnbzsi5wKICAgICAgICAgICAgICAgICAgPGlucHV0CiAgICAgICAgICAgICAgICAgICAgdHlwZT0iZGF0ZXRpbWUtbG9jYWwiCiAgICAgICAgICAgICAgICAgICAgdmFsdWU9e2Fubm91bmNlbWVudEZvcm0uZXZlbnRfZGF0ZX0KICAgICAgICAgICAgICAgICAgICBvbkNoYW5nZT17ZSA9PiBzZXRBbm5vdW5jZW1lbnRGb3JtKHYgPT4gKHsgLi4udiwgZXZlbnRfZGF0ZTogZS50YXJnZXQudmFsdWUgfSkpfQogICAgICAgICAgICAgICAgICAvPgogICAgICAgICAgICAgICAgPC9sYWJlbD4KICAgICAgICAgICAgICAgIDxsYWJlbD4KICAgICAgICAgICAgICAgICAg7Iug7LKtIOuniOqwkCDsnbzsi5wKICAgICAgICAgICAgICAgICAgPGlucHV0CiAgICAgICAgICAgICAgICAgICAgdHlwZT0iZGF0ZXRpbWUtbG9jYWwiCiAgICAgICAgICAgICAgICAgICAgdmFsdWU9e2Fubm91bmNlbWVudEZv¶»§q«^
