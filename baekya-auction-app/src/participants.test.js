@@ -53,10 +53,11 @@ test('game-unset rooms preserve legacy eligibility, including temporary particip
     { id: 'captain', status: 'available', is_captain: true },
     { id: 'withdrawn', status: 'withdrawn', discord_user_id: 'u2' }
   ];
-  const result = classifyRoomPlayers(sample, { game: null });
+  const game = null;
+  const result = classifyRoomPlayers(sample, { game });
   const legacy = sample.filter(p =>
     !p.is_captain && p.status !== 'withdrawn' &&
-    (!null || (Array.isArray(p.game_profiles) && p.game_profiles.some(g => g?.game === null)))
+    (!game || (Array.isArray(p.game_profiles) && p.game_profiles.some(g => g?.game === game)))
   );
   assert.deepEqual(result.eligible.map(p => p.id), legacy.map(p => p.id));
   assert.equal(result.missingProfile.length, 0);
@@ -75,7 +76,7 @@ test('withdrawn players are classified only as withdrawn, even if captain', () =
 test('captainUserIds alone is sufficient to classify a captain', () => {
   const result = classifyRoomPlayers([
     { id: 'captain', status: 'available', discord_user_id: 'team-lead', game_profiles: [] }
-  ], { game: '리그 오브 Legends', captainUserIds: ['team-lead'] });
+  ], { game: '리그 오브 레전드', captainUserIds: ['team-lead'] });
   assert.equal(result.captains.length, 1);
   assert.equal(result.missingProfile.length, 0);
 });
@@ -84,9 +85,9 @@ test('eligible list matches the existing auction eligibility predicate', () => {
   const sample = [
     ...players,
     { id: 'temporary-no-profile', status: 'available', discord_user_id: null, game_profiles: [] },
-    { id: 'withdrawn', status: 'withdrawn', discord_user_id: 'withdrawn-user', game_profiles: [{ game: '리그 오브 Legends' }] }
+    { id: 'withdrawn', status: 'withdrawn', discord_user_id: 'withdrawn-user', game_profiles: [{ game: '리그 오브 레전드' }] }
   ];
-  const game = '리그 오브 Legends';
+  const game = '리그 오브 레전드';
   const ids = ['captain-user-1', 'captain-user-2', 'captain-user-3'];
   const result = classifyRoomPlayers(sample, { game, captainUserIds: ids });
   const legacy = sample.filter(p =>
