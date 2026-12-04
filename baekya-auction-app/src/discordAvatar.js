@@ -1,6 +1,7 @@
 export function getDiscordAvatarUrl(profile = null, authUser = null) {
   const metadata = authUser?.user_metadata || {};
-  const identity = authUser?.identities?.find(item => item.provider === 'discord')?.identity_data || {};
+  const identity =
+    authUser?.identities?.find(item => item.provider === 'discord')?.identity_data || {};
   const candidates = [
     metadata.avatar_url,
     metadata.picture,
@@ -9,7 +10,7 @@ export function getDiscordAvatarUrl(profile = null, authUser = null) {
     identity.avatar_url,
     identity.picture,
     identity.avatarUrl,
-    profile?.avatar_url
+    profile?.avatar_url,
   ];
 
   for (const candidate of candidates) {
@@ -26,7 +27,8 @@ export function getDiscordAvatarUrl(profile = null, authUser = null) {
   }
 
   const discordId = metadata.provider_id || metadata.sub || identity.provider_id || identity.sub;
-  const avatarHash = metadata.avatar || metadata.avatar_hash || identity.avatar || identity.avatar_hash;
+  const avatarHash =
+    metadata.avatar || metadata.avatar_hash || identity.avatar || identity.avatar_hash;
   if (discordId && avatarHash) {
     const extension = String(avatarHash).startsWith('a_') ? 'gif' : 'png';
     return `https://cdn.discordapp.com/avatars/${discordId}/${avatarHash}.${extension}?size=128`;

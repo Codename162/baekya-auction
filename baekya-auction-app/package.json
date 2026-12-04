@@ -7,14 +7,22 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test src/*.test.js"
+    "test": "node --test src/*.test.js",
+    "lint": "eslint src api",
+    "format": "prettier --write . --ignore-unknown"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
-    "vite": "^6.1.0",
+    "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "lucide-react": "^0.468.0"
+    "vite": "^6.1.0"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2"
+  }
 }

@@ -1,20 +1,27 @@
 name: Operations checks
+
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, 'feature/**']
+    branches: [main, 'feature/**', 'chore/**', 'fix/**']
+
 permissions:
   contents: read
+
 jobs:
-  test:
+  quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
+      - run: npm install --no-audit --no-fund
+        working-directory: baekya-auction-app
+      - run: npm run lint
+        working-directory: baekya-auction-app
       - run: npm test
         working-directory: baekya-auction-app
-      - run: npm install --ignore-scripts && npm run build
+      - run: npm run build
         working-directory: baekya-auction-app
