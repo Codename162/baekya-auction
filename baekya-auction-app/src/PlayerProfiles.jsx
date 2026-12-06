@@ -461,7 +461,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           {savedMyGames.length ? <div className="saved-profile-grid">{savedMyGames.map((g,index) => <article className="saved-profile-card" key={(g.game||'game')+index}>
             <div className="saved-profile-card-top"><strong>{g.game}</strong><span>✓ 저장됨</span></div>
             {g.grade && <div className={`saved-profile-rank profile-admin-grade grade-${g.grade}`}>{g.grade === 'GOD' ? 'GOD' : g.grade + ' 등급'}</div>}{gameTier(g) && <div className="saved-profile-rank">{gameTier(g)}</div>}
-            {g.position && <p><span>주 포지션</span>{g.position}</p>}{g.secondaryPosition && <p><span>부 포지션</span>{g.secondaryPosition}</p>}{g.secondaryPosition && <p><span>부 포지션</span>{g.secondaryPosition}</p>}
+            {g.position && <p><span>주 포지션</span>{g.position}</p>}{g.secondaryPosition && <p><span>부 포지션</span>{g.secondaryPosition}</p>}
             {g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'선호 항목'}</span>{Array.isArray(g.favorites) ? g.favorites.join(' · ') : g.favorites}</p>}
             {g.notes && <p><span>소개</span>{g.notes}</p>}
           </article>)}</div> : <div className="saved-profile-empty">아직 저장된 게임 프로필이 없습니다. 아래에서 게임 정보를 등록해 주세요.</div>}
