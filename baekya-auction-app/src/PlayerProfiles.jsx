@@ -540,7 +540,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     </section>
     {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
     {loading && <p className="muted">대회 기록을 불러오는 중…</p>}
-    {cards.length ? <div className="profile-grid">{cards.map(player => {
+    {false && cards.length ? <div className="profile-grid">{cards.map(player => {
       const games = profileGames({ game_profiles: player.game_profiles }).length ? profileGames({ game_profiles: player.game_profiles }) : legacyGames(player);
       return <article className="profile-card" key={player.id}>
         <div className="profile-card-top"><span className="pill">{player.status==='sold'?'낙찰 완료':player.status==='auctioning'?'경매 중':player.status==='passed'?'유찰':'대기 중'}</span></div>
@@ -563,7 +563,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
         <div className="profile-card-foot"><span><Trophy size={14}/>대회 MVP {player.mvpCount}회</span><span><Gavel size={14}/>낙찰 기록 {player.auctionRecords.length}건</span><span>팀 승리 {player.wins}/{player.appearances}</span></div>
         {isAdmin && player.discord_user_id && <AdminProfileEditor player={player} initialGames={games} busy={busyId===player.id} onSave={nextGames=>saveOtherProfile(player,nextGames)}/>}
       </article>;
-    })}</div> : <div className="empty">현재 방에 표시할 선수가 없습니다.</div>}
+    })}</div> : null}
     <div className="panel profile-history"><div className="panelhead"><div><h3><Medal size={18}/> 최근 대회 기록</h3><p className="tiny">현재 선택한 방의 대회 결과를 표시합니다.</p></div><span className="pill">{tournamentResults.length}경기</span></div>
       {tournamentResults.length ? <div className="playerlist">{tournamentResults.slice(0,8).map(r=><div className="playerrow" key={r.id}><div className="grow"><strong>{r.team_a} {r.score_a} : {r.score_b} {r.team_b}</strong><small>{r.event_date} · {r.title}{r.mvp ? ' · MVP '+r.mvp : ''}</small></div><span className="pill">{r.winner || '미정'}</span></div>)}</div> : <div className="empty">아직 저장된 대회 전적이 없습니다.</div>}
     </div>
