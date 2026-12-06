@@ -100,7 +100,6 @@ function App() {
   const currentGameNotes = currentGameProfile?.notes?.trim() || '';
   const highestBid = bids.filter(b => b.player_id === currentPlayer?.id).sort((a,b) => b.amount-a.amount || new Date(b.created_at)-new Date(a.created_at))[0] || null;
   const currentPrice = highestBid?.amount ?? currentPlayer?.start_price ?? null;
-  const auctionDeadline = getAuctionDeadline(room);
   const auctionSecondsLeft = getAuctionSecondsLeft(room, timerNow);
   const roomCaptainUserIds = allTeams.filter(team => team.room_id === roomId).map(team => team.captain_user_id).filter(Boolean);
   const roomParticipantClassification = classifyRoomPlayers(players, { game: room?.game || null, captainUserIds: roomCaptainUserIds });
