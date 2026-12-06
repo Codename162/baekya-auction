@@ -27,78 +27,45 @@ $preflight$;
 ALTER TABLE public.rooms ALTER COLUMN budget_per_team SET DEFAULT 100;
 ALTER TABLE public.teams ALTER COLUMN budget SET DEFAULT 100;
  
--- 방 생성 RPC도 신규 방 기본 예산과 GOD 기본 시작가를 사용한다.
--- 기존 방/팀의 예산은 변경하지 않는다.
+-- 신규 경매방 생성 RPC 기본값도 100P로 맞춘다.
 CREATE OR REPLACE FUNCTION public.create_auction_room(
-  p_name text,
-  p_budget integer DEFAULT 100,
-  p_team_size integer DEFAULT 5,
-  p_team_count integer DEFAULT 3,
-  p_room_type text DEFAULT 'auction'::text,
+  p_name text, p_budget integer DEFAULT 100, p_team_size integer DEFAULT 5,
+  p_team_count integer DEFAULT 3, p_room_type text DEFAULT 'auction'::text,
   p_game text DEFAULT NULL::text
 )
-RETURNS uuid
-LANGUAGE plpgsql
-SECURITY DEFINER
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'public', 'pg_temp'
 AS $function$
-DECLARE
-  v_room_id uuid;
-  v_user_id uuid := auth.uid();
-  i integer;
+DECLARE v_room_id uuid; v_user_id uuid := auth.uid(); i integer;
 BEGIN
   IF v_user_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.profiles WHERE id = v_user_id AND role = 'admin'
-  ) THEN
-    RAISE EXCEPTION '관리자 권한이 필요합니다.';
-  END IF;
+  ) THEN RAISE EXCEPTION '관리자 권한이 필요합니다.'; END IF;
   IF length(trim(coalesce(p_name, ''))) < 2 OR length(trim(p_name)) > 60 THEN
     RAISE EXCEPTION '방 이름은 2~60자로 입력해 주세요.';
   END IF;
-  IF p_budget < 1 OR p_budget > 500 THEN
-    RAISE EXCEPTION '팀 예산은 1~500P 사이여야 합니다.';
-  END IF;
-  IF p_team_size < 1 OR p_team_size > 10 THEN
-    RAISE EXCEPTION '팀당 인원은 1~10명 사이여야 합니다.';
-  END IF;
-  IF p_team_count < 2 OR p_team_count > 10 THEN
-    RAISE EXCEPTION '팀 수는 2~10개 사이여야 합니다.';
-  END IF;
-  IF p_room_type NOT IN ('auction', 'balance') THEN
-    RAISE EXCEPTION '방 종류가 올바르지 않습니다.';
-  END IF;
+  IF p_budget < 1 OR p_budget > 500 THEN RAISE EXCEPTION '팀 예산은 1~500P 사이여야 합니다.'; END IF;
+  IF p_team_size < 1 OR p_team_size > 10 THEN RAISE EXCEPTION '팀당 인원은 1~10명 사이여야 합니다.'; END IF;
+  IF p_team_count < 2 OR p_team_count > 10 THEN RAISE EXCEPTION '팀 수는 2~10개 사이여야 합니다.'; END IF;
+  IF p_room_type NOT IN ('auction', 'balance') THEN RAISE EXCEPTION '방 종류가 올바르지 않습니다.'; END IF;
   IF p_room_type = 'auction' AND nullif(trim(coalesce(p_game, '')), '') IS NULL THEN
     RAISE EXCEPTION '경매 게임을 선택해 주세요.';
   END IF;
-  IF p_room_type = 'balance' THEN
-    p_game := NULL;
-  END IF;
-
-  INSERT INTO public.rooms(
-    name, status, budget_per_team, team_size, admin_user_id,
-    grade_prices, room_type, game
-  )
-  VALUES (
-    trim(p_name), 'setup', p_budget, p_team_size, v_user_id,
-    '{"GOD":10,"S":8,"A":6,"B":4,"C":3,"D":1}'::jsonb,
-    p_room_type, p_game
-  )
+  IF p_room_type = 'balance' THEN p_game := NULL; END IF;
+  INSERT INTO public.rooms(name,status,budget_per_team,team_size,admin_user_id,grade_prices,room_type,game)
+  VALUES (trim(p_name),'setup',p_budget,p_team_size,v_user_id,
+    '{"GOD":10,"S":8,"A":6,"B":4,"C":3,"D":1}'::jsonb,p_room_type,p_game)
   RETURNING id INTO v_room_id;
-
   FOR i IN 1..p_team_count LOOP
-    INSERT INTO public.teams(room_id, team_number, name, budget)
-    VALUES (v_room_id, i, i || '팀', p_budget);
+    INSERT INTO public.teams(room_id,team_number,name,budget)
+    VALUES(v_room_id,i,i||'팀',p_budget);
   END LOOP;
-
   RETURN v_room_id;
 END;
 $function$;
-
-ALTER FUNCTION public.create_auction_room(text, integer, integer, integer, text, text) OWNER TO postgres;
-REVOKE ALL ON FUNCTION public.create_auction_room(text, integer, integer, integer, text, text)
-  FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.create_auction_room(text, integer, integer, integer, text, text)
-  TO authenticated, service_role;
+ALTER FUNCTION public.create_auction_room(text,integer,integer,integer,text,text) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.create_auction_room(text,integer,integer,integer,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_auction_room(text,integer,integer,integer,text,text) TO authenticated, service_role;
 
 -- ───────────────────────────────────────────────
 -- 2. 재경매 라운드 추적
@@ -299,6 +266,14 @@ BEGIN
   IF r.current_player_id IS NOT NULL THEN
     RAISE EXCEPTION '현재 선수의 낙찰 또는 유찰을 먼저 처리해 주세요.';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.teams t
+    WHERE t.room_id = p_room_id
+      AND (SELECT count(*) FROM public.players x
+           WHERE x.room_id = p_room_id AND x.team_id = t.id) < r.team_size
+  ) THEN
+    RAISE EXCEPTION '모든 팀 정원이 가득 찼습니다.';
+  END IF;
 
   IF p_player_id IS NOT NULL THEN
     SELECT * INTO candidate
@@ -352,27 +327,18 @@ BEGIN
 
   LOOP
     IF NOT EXISTS (
-      SELECT 1
-      FROM public.teams t
+      SELECT 1 FROM public.teams t
       WHERE t.room_id = p_room_id
-        AND (
-          SELECT count(*) FROM public.players x
-          WHERE x.room_id = p_room_id AND x.team_id = t.id
-        ) < r.team_size
+        AND (SELECT count(*) FROM public.players x
+             WHERE x.room_id = p_room_id AND x.team_id = t.id) < r.team_size
     ) THEN
       UPDATE public.rooms
-      SET current_player_id = NULL,
-          current_bid = NULL,
-          highest_team_id = NULL,
-          auction_started_at = NULL,
-          last_bid_at = NULL,
-          paused_at = NULL,
-          paused_remaining_seconds = NULL,
-          status = 'finished'
+      SET current_player_id = NULL, current_bid = NULL, highest_team_id = NULL,
+          auction_started_at = NULL, last_bid_at = NULL, paused_at = NULL,
+          paused_remaining_seconds = NULL, status = 'finished'
       WHERE id = p_room_id;
       RETURN '모든 팀 정원이 가득 차 경매를 종료했습니다.';
     END IF;
-
     SELECT available_player.* INTO candidate
     FROM public.players available_player
     WHERE available_player.room_id = p_room_id
