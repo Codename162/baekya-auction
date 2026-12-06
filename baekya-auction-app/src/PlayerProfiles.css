@@ -95,3 +95,21 @@
   .admin-member-row .profile-edit .btn{width:100%}
   .admin-profile-pagination{gap:10px}
 }
+
+
+/* Auction room profile groups */
+.room-entered-profiles { margin-top: 18px; }
+.room-profile-groups { display: grid; gap: 14px; }
+.room-profile-group { min-width: 0; padding: 14px; border: 1px solid rgba(157, 145, 255, .2); border-radius: 14px; background: rgba(17, 20, 39, .42); }
+.room-profile-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(157, 145, 255, .14); }
+.room-profile-group-heading > div { display: grid; gap: 4px; min-width: 0; }
+.room-profile-group-heading strong { overflow-wrap: anywhere; }
+.room-profile-group-heading span { color: var(--muted, #9b9db4); font-size: 12px; }
+.room-entered-player { padding: 10px 0; }
+.room-entered-player + .room-entered-player { border-top: 1px solid rgba(157, 145, 255, .1); }
+.room-entered-player > .pill { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  .room-profile-group { padding: 10px; }
+  .room-profile-group-heading { align-items: flex-start; }
+  .room-entered-player { align-items: flex-start; }
+}
