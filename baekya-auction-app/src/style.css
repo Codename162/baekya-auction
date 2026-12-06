@@ -2035,6 +2035,7 @@ button, .btn { -webkit-tap-highlight-color: transparent; }
 .profile-game-badges{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
 .profile-game-title .profile-admin-grade{font-weight:900;letter-spacing:.02em}
 .profile-admin-grade.grade-S,.auction-grade-chip.grade-S{color:#ffe7a3;background:#59471f;border-color:#cba64b66}
+.profile-admin-grade.grade-GOD,.auction-grade-chip.grade-GOD{color:#fff1b8;background:#66501b;border-color:#f5d76e99;box-shadow:0 0 12px #f5d76e22}
 .profile-admin-grade.grade-A,.auction-grade-chip.grade-A{color:#d8ceff;background:#30265b;border-color:#a99cff66}
 .profile-admin-grade.grade-B,.auction-grade-chip.grade-B{color:#c7e6ff;background:#1d3c58;border-color:#70b8ed55}
 .profile-admin-grade.grade-C,.auction-grade-chip.grade-C{color:#d8e0ef;background:#30394d;border-color:#aab5ca44}
@@ -2051,6 +2052,7 @@ button, .btn { -webkit-tap-highlight-color: transparent; }
 .roster-profile-meta>span,.roster-profile-meta>b{display:inline-flex;align-items:center;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:999px;padding:2px 7px;font-weight:700}
 .roster-profile-meta>b{color:var(--text,#f3f4f6)}
 .roster-profile-meta .grade-S{color:#f4d06f;border-color:rgba(244,208,111,.4);background:rgba(244,208,111,.1)}
+.roster-profile-meta .grade-GOD{color:#fff0a6;border-color:rgba(255,220,110,.55);background:rgba(255,220,110,.14)}
 .roster-profile-meta .grade-A{color:#c4a7ff;border-color:rgba(196,167,255,.35);background:rgba(196,167,255,.1)}
 .roster-profile-meta .grade-B{color:#8fc7ff;border-color:rgba(143,199,255,.35);background:rgba(143,199,255,.1)}
 .roster-profile-meta .grade-C{color:#8fe0c0;border-color:rgba(143,224,192,.35);background:rgba(143,224,192,.1)}
