@@ -113,3 +113,5 @@
   .room-profile-group-heading { align-items: flex-start; }
   .room-entered-player { align-items: flex-start; }
 }
+
+.captain-profile-tag{display:inline-flex;align-items:center;margin-left:7px;padding:3px 7px;border:1px solid #a78bfa66;border-radius:999px;background:#8b5cf620;color:#ddd6fe;font-size:10px;font-weight:700;vertical-align:middle;white-space:nowrap}
