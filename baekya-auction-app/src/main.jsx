@@ -16,7 +16,7 @@ import RoomAccess from './RoomAccess.jsx';
 import ParticipantPanel from './ParticipantPanel.jsx';
 import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './participants.js';
 import { getDiscordAvatarUrl } from './discordAvatar.js';
-import { getAuctionDeadline, getAuctionSecondsLeft } from './auctionClock.js';
+import { getAuctionSecondsLeft } from './auctionClock.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
