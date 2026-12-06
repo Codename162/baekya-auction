@@ -398,8 +398,9 @@ function App() {
     if (!supabase || !session || !roomId || room?.room_type !== 'auction'
       || room?.status !== 'running' || !room?.current_player_id) return;
 
+    let active = true;
     const checkTimeout = async () => {
-      if (timeoutCheckInFlightRef.current) return;
+      if (!active || timeoutCheckInFlightRef.current) return;
       const hasBid = Boolean(room.highest_team_id && room.last_bid_at);
       const deadlineBase = hasBid ? room.last_bid_at : room.auction_started_at;
       const duration = hasBid
@@ -415,7 +416,7 @@ function App() {
           { p_room_id: roomId }
         );
         if (timeoutError) throw timeoutError;
-        if (data && !String(data).includes('아직 경매 시간이 남아')) await loadAll();
+        if (active && data && !String(data).includes('아직 경매 시간이 남아')) await loadAll();
       } catch (timeoutError) {
         // Avoid noisy repeated errors; the next tick retries safely.
         console.warn('Auction timeout fallback check failed:', timeoutError);
@@ -426,7 +427,7 @@ function App() {
 
     const timer = window.setInterval(checkTimeout, 1000);
     checkTimeout();
-    return () => window.clearInterval(timer);
+    return () => { active = false; window.clearInterval(timer); };
   }, [
     session?.user?.id, roomId, room?.room_type, room?.status, room?.current_player_id,
     room?.highest_team_id, room?.last_bid_at, room?.auction_started_at,
