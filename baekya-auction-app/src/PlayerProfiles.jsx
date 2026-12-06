@@ -241,32 +241,75 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const myProfileDirtyRef = useRef(false);
   const myUserId = session?.user?.id || '';
 
+  // Load the signed-in user's saved profile independently from room/player updates.
+  // Keep the editor mounted while other members' profiles or auction participants refresh.
   useEffect(() => {
     let cancelled = false;
-    async function loadProfiles() {
-      if (!supabase || !myUserId) { setGlobalProfiles({}); setMyGames([]); setSavedMyGames([]); setMyProfileLoaded(true); return; }
-      const ids = [...new Set([myUserId, ...players.map(p => p.discord_user_id).filter(Boolean)])];
-      const { data, error: profileError } = await supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id', ids);
+    async function loadMyProfile() {
+      if (!supabase || !myUserId) {
+        setMyGames([]);
+        setSavedMyGames([]);
+        setMyProfileLoaded(true);
+        return;
+      }
+      const { data, error: profileError } = await supabase
+        .from('profiles')
+        .select('id,discord_username,avatar_url,game_profiles')
+        .eq('id', myUserId)
+        .maybeSingle();
       if (cancelled) return;
-      if (profileError) { setError('저장된 선수 프로필을 불러오지 못했습니다: ' + profileError.message); setMyProfileLoaded(true); return; }
-      const map = Object.fromEntries((data || []).map(row => [row.id, row]));
-      setGlobalProfiles(map);
-      const own = map[myUserId];
-      if (!myProfileDirtyRef.current) setMyGames(own ? profileGames(own) : []);
-      setSavedMyGames(own ? profileGames(own) : []);
+      if (profileError) {
+        setError('저장된 선수 프로필을 불러오지 못했습니다: ' + profileError.message);
+        setMyProfileLoaded(true);
+        return;
+      }
+      const ownGames = data ? profileGames(data) : [];
+      setGlobalProfiles(prev => ({ ...prev, ...(data ? { [myUserId]: data } : {}) }));
+      if (!myProfileDirtyRef.current) setMyGames(ownGames);
+      setSavedMyGames(ownGames);
       setMyProfileLoaded(true);
     }
     setMyProfileLoaded(false);
-    loadProfiles();
+    loadMyProfile();
     const handleRealtime = event => {
-      if (event.detail?.table === 'profiles') loadProfiles();
+      if (event.detail?.table === 'profiles') loadMyProfile();
     };
     window.addEventListener('baekya:data-changed', handleRealtime);
     return () => {
       cancelled = true;
       window.removeEventListener('baekya:data-changed', handleRealtime);
     };
-  }, [supabase, myUserId, players]);
+  }, [supabase, myUserId]);
+
+  // Load profiles needed for player cards separately. This effect never controls
+  // the personal editor's loading state, so room roster changes cannot clear drafts.
+  const playerProfileIdsKey = [...new Set(players.map(player => player.discord_user_id).filter(Boolean))].sort().join(',');
+  useEffect(() => {
+    let cancelled = false;
+    async function loadPlayerProfiles() {
+      if (!supabase || !myUserId) return;
+      const ids = [...new Set([myUserId, ...playerProfileIdsKey.split(',').filter(Boolean)])];
+      const { data, error: profileError } = await supabase
+        .from('profiles')
+        .select('id,discord_username,avatar_url,game_profiles')
+        .in('id', ids);
+      if (cancelled) return;
+      if (profileError) {
+        setError('선수 프로필 정보를 불러오지 못했습니다: ' + profileError.message);
+        return;
+      }
+      setGlobalProfiles(prev => ({ ...prev, ...Object.fromEntries((data || []).map(row => [row.id, row])) }));
+    }
+    loadPlayerProfiles();
+    const handleRealtime = event => {
+      if (event.detail?.table === 'profiles') loadPlayerProfiles();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('baekya:data-changed', handleRealtime);
+    };
+  }, [supabase, myUserId, playerProfileIdsKey]);
 
   useEffect(() => {
     let cancelled = false;
