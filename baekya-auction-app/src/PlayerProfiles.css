@@ -196,3 +196,33 @@
   .room-participant-identity { gap: 7px; }
   .room-participant-identity .profile-discord-avatar { width: 34px; height: 34px; flex-basis: 34px; }
 }
+
+/* Keep room status and participant toggle together on the right.
+   This selector intentionally overrides the generic summary > div grid rule. */
+.room-profile-group-heading > .room-profile-heading-side {
+  display: flex !important;
+  flex: 0 0 auto;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: 8px;
+  width: auto;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.room-profile-group-heading > .room-profile-heading-side > .room-selection-status,
+.room-profile-group-heading > .room-profile-heading-side > .room-profile-toggle-label {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin: 0;
+}
+.room-profile-group-heading::-webkit-details-marker { display: none; }
+@media (max-width: 640px) {
+  .room-profile-group-heading { align-items: center; }
+  .room-profile-group-heading > .room-profile-heading-side {
+    align-self: center;
+    gap: 6px;
+  }
+}
