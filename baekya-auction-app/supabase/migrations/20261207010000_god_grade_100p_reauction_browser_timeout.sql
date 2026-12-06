@@ -460,8 +460,15 @@ BEGIN
     RAISE EXCEPTION '현재 선수의 낙찰 또는 유찰을 먼저 처리해 주세요.';
   END IF;
   IF EXISTS (
-    SELECT 1 FROM public.players
-    WHERE room_id = p_room_id AND status = 'available' AND NOT is_captain
+    SELECT 1 FROM public.players available_player
+    WHERE available_player.room_id = p_room_id
+      AND available_player.status = 'available'
+      AND NOT available_player.is_captain
+      AND NOT EXISTS (
+        SELECT 1 FROM public.teams captain_team
+        WHERE captain_team.room_id = p_room_id
+          AND captain_team.captain_user_id = available_player.discord_user_id
+      )
   ) THEN
     RAISE EXCEPTION '아직 경매 대기 중인 선수가 있습니다. 대기 선수 경매를 먼저 진행해 주세요.';
   END IF;
