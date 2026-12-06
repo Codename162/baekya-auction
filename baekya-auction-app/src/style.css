@@ -2057,3 +2057,67 @@ button, .btn { -webkit-tap-highlight-color: transparent; }
 .roster-profile-meta .grade-B{color:#8fc7ff;border-color:rgba(143,199,255,.35);background:rgba(143,199,255,.1)}
 .roster-profile-meta .grade-C{color:#8fe0c0;border-color:rgba(143,224,192,.35);background:rgba(143,224,192,.1)}
 .roster-profile-meta .grade-D,.roster-profile-meta .grade-unset{color:var(--muted,#9ca3af)}
+
+/* Room-scoped participant controls in admin member management */
+.member-nickname-panelhead {
+  align-items: center;
+  gap: 18px;
+}
+.member-nickname-panelhead > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.member-nickname-panelhead .tiny {
+  margin: 5px 0 0;
+}
+.member-room-picker {
+  flex: 0 1 280px;
+  min-width: 220px;
+  justify-content: flex-end;
+}
+.member-room-picker select {
+  width: 100%;
+  max-width: 100%;
+}
+.member-management .nickname-list {
+  gap: 9px;
+  max-height: 520px;
+  padding: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(165,150,255,.5) transparent;
+}
+.member-management .nickname-editor {
+  min-height: 58px;
+  gap: 9px;
+  padding: 9px 10px;
+  border-color: rgba(165,150,255,.16);
+  background: linear-gradient(110deg, rgba(19,27,49,.96), rgba(13,20,38,.96));
+}
+.member-management .nickname-editor input {
+  min-height: 40px;
+  padding: 9px 12px;
+}
+.member-management .nickname-editor .btn {
+  min-height: 40px;
+  white-space: nowrap;
+}
+@media (max-width: 650px) {
+  .member-nickname-panelhead {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .member-room-picker {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+  .member-management .nickname-editor {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(92px,auto);
+  }
+  .member-management .nickname-editor input {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
