@@ -600,11 +600,21 @@ BEGIN
     PERFORM cron.unschedule(existing_job_id);
   END IF;
 
-  PERFORM cron.schedule(
-    'baekya-auction-timeout-worker',
-    '1 second',
-    'SELECT public.process_auction_timeouts();'
-  );
+  -- Supabase pg_cron supports sub-minute intervals. Fall back to the
+  -- plural spelling for installations whose interval parser requires it.
+  BEGIN
+    PERFORM cron.schedule(
+      'baekya-auction-timeout-worker',
+      '1 second',
+      'SELECT public.process_auction_timeouts();'
+    );
+  EXCEPTION WHEN invalid_parameter_value THEN
+    PERFORM cron.schedule(
+      'baekya-auction-timeout-worker',
+      '1 seconds',
+      'SELECT public.process_auction_timeouts();'
+    );
+  END;
 END;
 $schedule$;
 
