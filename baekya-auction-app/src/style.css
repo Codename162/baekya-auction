@@ -2121,3 +2121,37 @@ button, .btn { -webkit-tap-highlight-color: transparent; }
   }
 }
 
+/* Keep temporary participant entry close to the room controls */
+.member-management .temp-participant-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 10px;
+  margin-top: 8px;
+}
+.member-management .temp-participant-form .field {
+  min-width: 0;
+  margin: 0;
+}
+.member-management .temp-participant-form > .btn {
+  min-height: 44px;
+  white-space: nowrap;
+}
+.member-management .temp-participant-form > .tiny {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 650px) {
+  .member-management .temp-participant-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .member-management .temp-participant-form .field {
+    min-width: 0;
+  }
+  .member-management .temp-participant-form > .btn {
+    padding: 10px 11px;
+    font-size: 12px;
+  }
+}
+
