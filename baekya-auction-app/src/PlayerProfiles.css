@@ -157,8 +157,9 @@
 .room-profile-metrics { display: flex; gap: 7px; flex-wrap: wrap; }
 .room-profile-metrics span { padding: 4px 8px; border-radius: 7px; background: #ffffff08; color: var(--muted); font-size: 10px; }
 .room-profile-metrics b { color: #e7e4ff; margin-left: 3px; }
-.room-profile-heading-side { display: flex; align-items: flex-end; flex-direction: column; gap: 7px; flex-shrink: 0; }
-.room-profile-toggle-label { color: #b8b1dc; font-size: 10px; }
+.room-profile-heading-side { display: flex; align-items: center; flex-direction: row; justify-content: flex-end; gap: 9px; flex-shrink: 0; white-space: nowrap; }
+.room-profile-heading-side .room-selection-status { margin: 0; }
+.room-profile-toggle-label { display: inline-flex; align-items: center; padding: 5px 8px; border: 1px solid rgba(184,177,220,.18); border-radius: 8px; background: rgba(255,255,255,.035); color: #c8c2e6; font-size: 10px; line-height: 1; white-space: nowrap; }
 .room-profile-group > summary::after { content: none; }
 .room-profile-group > summary .room-profile-toggle-label::after { content: "＋"; display: inline-block; margin-left: 6px; font-size: 13px; }
 .room-profile-group[open] > summary .room-profile-toggle-label::after { content: "−"; }
