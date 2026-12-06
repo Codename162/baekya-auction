@@ -49,7 +49,7 @@ const FAVORITE_LABEL = {
   '이터널 리턴': '주 실험체',
   '기타': '선호 캐릭터·무기'
 };
-const blankGame = game => ({ game, rank: '', tier: '', position: '', favorites: '', notes: '' });
+const blankGame = game => ({ game, rank: '', tier: '', position: '', secondaryPosition: '', favorites: '', notes: '' });
 const normalizeGame = item => ({
   ...blankGame(item.game || '기타'),
   ...item,
@@ -77,6 +77,7 @@ const serializeGames = games => (games || []).map(g => ({
   tier: gameTier(g),
   grade: ['GOD','S','A','B','C','D'].includes(g.grade) ? g.grade : '',
   position: String(g.position || '').trim(),
+  secondaryPosition: String(g.secondaryPosition || '').trim(),
   favorites: [...new Set(String(g.favorites || '').split(',').map(s => s.trim()).filter(Boolean))].slice(0, 20),
   notes: String(g.notes || '').trim().slice(0, 240)
 })).filter(g => g.game);
@@ -164,20 +165,21 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
     </div>
     {games.length > 0 && <div className="profile-added-games">
       {games.map((item, index) => <div className="profile-added-game" key={item.game + index}>
-        <div><strong>{item.game}</strong><span>{item.grade ? (item.grade === 'GOD' ? 'GOD · ' : item.grade + ' 등급 · ') : ''}{gameTier(item) || '티어 미설정'}{item.position ? ' · ' + item.position : ''}</span></div>
+        <div><strong>{item.game}</strong><span>{item.grade ? (item.grade === 'GOD' ? 'GOD · ' : item.grade + ' 등급 · ') : ''}{gameTier(item) || '티어 미설정'}{item.position ? ' · 주 ' + item.position : ''}{item.secondaryPosition ? ' · 부 ' + item.secondaryPosition : ''}</span></div>
         <div className="profile-added-game-actions"><button className="btn ghost" type="button" onClick={() => beginEdit(index)}>수정</button><button className="btn danger" type="button" onClick={() => removeGame(index)}><Trash2 size={12}/> 삭제</button></div>
       </div>)}
     </div>}
     {formOpen && <div className="profile-game-editor">
       <div className="profile-game-editor-top"><strong>{editingIndex === null ? '게임 정보 입력' : '게임 정보 수정'}</strong><button className="btn ghost" type="button" onClick={() => { setFormOpen(false); setEditingIndex(null); }}>닫기</button></div>
       <label className="field">게임
-        <select value={g.game} onChange={e => updateDraft({ game: e.target.value, rank: '', tier: '', position: '' })}>
+        <select value={g.game} onChange={e => updateDraft({ game: e.target.value, rank: '', tier: '', position: '', secondaryPosition: '' })}>
           {GAME_OPTIONS.map(game => <option key={game} value={game} disabled={games.some((item, i) => i !== editingIndex && item.game === game)}>{game}</option>)}
         </select>
       </label>
       {g.game === '기타' ? <>
         <label className="field">티어 / 랭크<input value={g.rank || g.tier || ''} maxLength={40} onChange={e => updateDraft({ rank: e.target.value, tier: e.target.value, division: '' })} placeholder="직접 입력"/></label>
-        <label className="field">포지션 / 역할<input value={g.position || ''} maxLength={50} onChange={e => updateDraft({ position: e.target.value })} placeholder="직접 입력"/></label>
+        <label className="field">주 포지션 / 역할<input value={g.position || ''} maxLength={50} onChange={e => updateDraft({ position: e.target.value, secondaryPosition: e.target.value === g.secondaryPosition ? '' : g.secondaryPosition })} placeholder="직접 입력"/></label>
+        <label className="field">부 포지션 / 역할<input value={g.secondaryPosition || ''} maxLength={50} onChange={e => updateDraft({ secondaryPosition: e.target.value })} placeholder="직접 입력 (선택)"/></label>
       </> : <>
         <label className="field">티어
           <select value={rankValue} onChange={e => updateDraft({ rank: e.target.value, tier: e.target.value })}>
@@ -191,6 +193,13 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
             <option value="">포지션 선택</option>
             {rules.positions.map(position => <option key={position} value={position}>{position}</option>)}
             {g.position && !rules.positions.includes(g.position) && <option value={g.position}>{g.position}</option>}
+          </select>
+        </label>
+        <label className="field">부 포지션 / 역할
+          <select value={g.secondaryPosition || ''} onChange={e => updateDraft({ secondaryPosition: e.target.value })}>
+            <option value="">부 포지션 선택 (선택)</option>
+            {rules.positions.filter(position => position !== g.position).map(position => <option key={position} value={position}>{position}</option>)}
+            {g.secondaryPosition && !rules.positions.includes(g.secondaryPosition) && <option value={g.secondaryPosition}>{g.secondaryPosition}</option>}
           </select>
         </label>
       </>}
@@ -452,7 +461,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           {savedMyGames.length ? <div className="saved-profile-grid">{savedMyGames.map((g,index) => <article className="saved-profile-card" key={(g.game||'game')+index}>
             <div className="saved-profile-card-top"><strong>{g.game}</strong><span>✓ 저장됨</span></div>
             {g.grade && <div className={`saved-profile-rank profile-admin-grade grade-${g.grade}`}>{g.grade === 'GOD' ? 'GOD' : g.grade + ' 등급'}</div>}{gameTier(g) && <div className="saved-profile-rank">{gameTier(g)}</div>}
-            {g.position && <p><span>포지션</span>{g.position}</p>}
+            {g.position && <p><span>주 포지션</span>{g.position}</p>}{g.secondaryPosition && <p><span>부 포지션</span>{g.secondaryPosition}</p>}
             {g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'선호 항목'}</span>{Array.isArray(g.favorites) ? g.favorites.join(' · ') : g.favorites}</p>}
             {g.notes && <p><span>소개</span>{g.notes}</p>}
           </article>)}</div> : <div className="saved-profile-empty">아직 저장된 게임 프로필이 없습니다. 아래에서 게임 정보를 등록해 주세요.</div>}
