@@ -523,21 +523,54 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       </> : <div className="empty">{adminProfiles.length ? '검색 결과가 없습니다.' : '표시할 멤버가 없습니다.'}</div>}
     </section>}
     <section className="panel admin-all-profiles room-entered-profiles">
-      <div className="panelhead"><div><p className="eyebrow">AUCTION ROOM · ENTRANTS</p><h3>경매방별 입장 선수·팀장 프로필</h3><p className="tiny">각 경매방의 참가 선수와 팀장을 함께 표시합니다. 팀장은 별도 표시되며, 같은 멤버가 여러 방에 참가한 경우 각 방에 각각 표시됩니다.</p></div><span className="pill">{roomGroups.length}개 방</span></div>
-      {roomGroups.length ? <div className="room-profile-groups">{roomGroups.map(group => (
-        <details className="room-profile-group" key={group.id}>
-          <summary className="room-profile-group-heading"><div><strong>{group.name}</strong><span>{group.game || "게임 미지정"} · 선수 {group.players.filter(player => !player.is_captain).length}명 · 팀장 {group.players.filter(player => player.is_captain).length}명 · 펼쳐서 프로필 보기</span></div><span className={"room-selection-status " + (group.status === "running" ? "running" : "")}>{({setup:"준비",running:"진행 중",paused:"일시정지",finished:"종료"})[group.status] || "상태 미확인"}</span></summary>
-          <div className="admin-profile-list">{group.players.map(player => {
-            const account = globalProfiles[player.discord_user_id];
-            const savedGames = profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles});
-            const roomGameProfile = savedGames.find(game => game.game === group.game);
-            return <article className="admin-member-row room-entered-player" key={player.id}>
-              <div className="admin-member-summary"><DiscordAvatar profile={account} name={player.name}/><div className="admin-member-name"><strong>{player.name}{player.is_captain && <span className="captain-profile-tag">팀장</span>}</strong><span>{roomGameProfile ? [roomGameProfile.grade ? roomGameProfile.grade + " 등급" : "", gameTier(roomGameProfile), roomGameProfile.position ? "주 " + roomGameProfile.position : "", roomGameProfile.secondaryPosition ? "부 " + roomGameProfile.secondaryPosition : ""].filter(Boolean).join(" · ") : "해당 게임 프로필 미등록"}</span></div></div>
-              {roomGameProfile?.riotId && <span className="pill">{roomGameProfile.riotId}</span>}
-            </article>;
-          })}</div>
-        </details>
-      ))}</div> : <div className="empty">아직 경매방에 입장한 선수나 팀장이 없습니다.</div>}
+      <div className="panelhead room-directory-title">
+        <div><p className="eyebrow">AUCTION ROOM · ENTRANTS</p><h3>경매방별 참가자 현황</h3><p className="tiny">참가자를 경매방 단위로 분류했습니다. 방을 펼치면 선수·팀장과 각 참가자의 경매 상태를 확인할 수 있습니다.</p></div>
+        <span className="pill">{roomGroups.length}개 방</span>
+      </div>
+      {roomGroups.length ? <div className="room-profile-groups">{roomGroups.map(group => {
+        const playerCount = group.players.filter(player => !player.is_captain).length;
+        const captainCount = group.players.filter(player => player.is_captain).length;
+        const statusCounts = group.players.reduce((counts, player) => {
+          const status = player.status || 'unknown';
+          counts[status] = (counts[status] || 0) + 1;
+          return counts;
+        }, {});
+        const statusLabels = { available: '대기', pending: '승인 대기', auctioning: '경매 중', sold: '낙찰', passed: '유찰', withdrawn: '취소', unknown: '상태 미확인' };
+        const roomStatusLabels = { setup: '준비', running: '진행 중', paused: '일시정지', finished: '종료' };
+        return <details className="room-profile-group" key={group.id}>
+          <summary className="room-profile-group-heading">
+            <div className="room-profile-heading-main">
+              <div className="room-profile-name-line"><strong>{group.name}</strong><span className="room-game-label">{group.game || '게임 미지정'}</span></div>
+              <div className="room-profile-metrics">
+                <span>전체 <b>{group.players.length}명</b></span><span>선수 <b>{playerCount}명</b></span><span>팀장 <b>{captainCount}명</b></span>
+              </div>
+            </div>
+            <div className="room-profile-heading-side"><span className={"room-selection-status " + (group.status === 'running' ? 'running' : '')}>{roomStatusLabels[group.status] || '상태 미확인'}</span><span className="room-profile-toggle-label">참가자 보기</span></div>
+          </summary>
+          <div className="room-profile-content">
+            <div className="room-participant-status-summary">
+              {Object.entries(statusLabels).filter(([key]) => statusCounts[key]).map(([key, label]) => <span className={'room-status-count status-' + key} key={key}>{label} <b>{statusCounts[key]}</b></span>)}
+            </div>
+            <div className="room-participant-list">{group.players.map(player => {
+              const account = globalProfiles[player.discord_user_id];
+              const savedGames = profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles});
+              const roomGameProfile = savedGames.find(game => game.game === group.game);
+              const playerStatus = player.status || 'unknown';
+              return <article className="room-participant-row" key={player.id}>
+                <div className="room-participant-identity">
+                  <DiscordAvatar profile={account} name={player.name}/>
+                  <div className="room-participant-info">
+                    <strong>{player.name}<span className={'room-participant-role ' + (player.is_captain ? 'captain' : '')}>{player.is_captain ? '팀장' : '선수'}</span></strong>
+                    <span>{roomGameProfile ? [roomGameProfile.grade ? roomGameProfile.grade + ' 등급' : '', gameTier(roomGameProfile), roomGameProfile.position ? '주 ' + roomGameProfile.position : '', roomGameProfile.secondaryPosition ? '부 ' + roomGameProfile.secondaryPosition : ''].filter(Boolean).join(' · ') : '해당 게임 프로필 미등록'}</span>
+                    {roomGameProfile?.riotId && <small>{roomGameProfile.riotId}</small>}
+                  </div>
+                </div>
+                <span className={'room-participant-status status-' + playerStatus}>{statusLabels[playerStatus] || '상태 미확인'}</span>
+              </article>;
+            })}</div>
+          </div>
+        </details>;
+      })}</div> : <div className="empty">아직 경매방에 입장한 선수나 팀장이 없습니다.</div>}
     </section>
     {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
     {loading && <p className="muted">대회 기록을 불러오는 중…</p>}
