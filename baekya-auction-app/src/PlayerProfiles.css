@@ -115,3 +115,29 @@
 }
 
 .captain-profile-tag{display:inline-flex;align-items:center;margin-left:7px;padding:3px 7px;border:1px solid #a78bfa66;border-radius:999px;background:#8b5cf620;color:#ddd6fe;font-size:10px;font-weight:700;vertical-align:middle;white-space:nowrap}
+
+
+/* Room profile groups can be collapsed independently with native disclosure controls. */
+.room-profile-group > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.room-profile-group > summary::-webkit-details-marker {
+  display: none;
+}
+.room-profile-group > summary::after {
+  content: "＋";
+  flex: 0 0 auto;
+  margin-left: 12px;
+  color: var(--muted, #9ca3af);
+  font-size: 18px;
+  line-height: 1;
+}
+.room-profile-group[open] > summary::after {
+  content: "−";
+}
+.room-profile-group > summary:focus-visible {
+  outline: 2px solid var(--accent, #8b5cf6);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
