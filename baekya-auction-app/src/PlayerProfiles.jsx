@@ -525,8 +525,8 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     <section className="panel admin-all-profiles room-entered-profiles">
       <div className="panelhead"><div><p className="eyebrow">AUCTION ROOM · ENTRANTS</p><h3>경매방별 입장 선수·팀장 프로필</h3><p className="tiny">각 경매방의 참가 선수와 팀장을 함께 표시합니다. 팀장은 별도 표시되며, 같은 멤버가 여러 방에 참가한 경우 각 방에 각각 표시됩니다.</p></div><span className="pill">{roomGroups.length}개 방</span></div>
       {roomGroups.length ? <div className="room-profile-groups">{roomGroups.map(group => (
-        <section className="room-profile-group" key={group.id}>
-          <div className="room-profile-group-heading"><div><strong>{group.name}</strong><span>{group.game || "게임 미지정"} · 선수 {group.players.filter(player => !player.is_captain).length}명 · 팀장 {group.players.filter(player => player.is_captain).length}명</span></div><span className={"room-selection-status " + (group.status === "running" ? "running" : "")}>{({setup:"준비",running:"진행 중",paused:"일시정지",finished:"종료"})[group.status] || "상태 미확인"}</span></div>
+        <details className="room-profile-group" key={group.id}>
+          <summary className="room-profile-group-heading"><div><strong>{group.name}</strong><span>{group.game || "게임 미지정"} · 선수 {group.players.filter(player => !player.is_captain).length}명 · 팀장 {group.players.filter(player => player.is_captain).length}명 · 펼쳐서 프로필 보기</span></div><span className={"room-selection-status " + (group.status === "running" ? "running" : "")}>{({setup:"준비",running:"진행 중",paused:"일시정지",finished:"종료"})[group.status] || "상태 미확인"}</span></summary>
           <div className="admin-profile-list">{group.players.map(player => {
             const account = globalProfiles[player.discord_user_id];
             const savedGames = profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles});
@@ -536,7 +536,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
               {roomGameProfile?.riotId && <span className="pill">{roomGameProfile.riotId}</span>}
             </article>;
           })}</div>
-        </section>
+        </details>
       ))}</div> : <div className="empty">아직 경매방에 입장한 선수나 팀장이 없습니다.</div>}
     </section>
     {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
