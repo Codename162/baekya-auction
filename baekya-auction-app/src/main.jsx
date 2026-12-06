@@ -23,7 +23,7 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const defaultRoomId = import.meta.env.VITE_ROOM_ID;
 const supabase = url && anon ? createClient(url, anon) : null;
-const PRICE = { S: 8, A: 6, B: 4, C: 3, D: 1 };
+const PRICE = { GOD: 10, S: 8, A: 6, B: 4, C: 3, D: 1 };
 const GAME_OPTIONS = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
 const SECTION_PATHS = {
   dashboard: '/dashboard', profiles: '/players', account: '/account', tournament: '/results',
@@ -68,7 +68,7 @@ function App() {
     const [newRoomName, setNewRoomName] = useState('');
   const [roomNameInputs, setRoomNameInputs] = useState({});
   const [roomTeamCountInputs, setRoomTeamCountInputs] = useState({});
-  const [newRoomBudget, setNewRoomBudget] = useState('30');
+  const [newRoomBudget, setNewRoomBudget] = useState('100');
   const [newRoomTeamSize, setNewRoomTeamSize] = useState('5');
   const [newRoomTeamCount, setNewRoomTeamCount] = useState('3');
   const [newRoomType, setNewRoomType] = useState('auction');
@@ -82,6 +82,7 @@ function App() {
   const realtimePendingTablesRef = useRef(new Set());
   const handledAuctionHistoryIdsRef = useRef(new Set());
   const celebrationTimerRef = useRef(null);
+  const timeoutCheckInFlightRef = useRef(false);
 
   const isAdmin = profile?.role === 'admin';
   const myTeam = teams.find(t => t.captain_user_id === session?.user?.id);
@@ -99,7 +100,7 @@ function App() {
     : (currentPlayer?.favorite_champions || []).filter(Boolean).slice(0, 3);
   const currentGamePosition = currentGameProfile?.position || currentPlayer?.main_position || '';
   const currentGameTier = currentGameProfile?.tier || currentPlayer?.tier || '';
-  const currentGameGrade = ['S','A','B','C','D'].includes(currentGameProfile?.grade) ? currentGameProfile.grade : '';
+  const currentGameGrade = ['GOD','S','A','B','C','D'].includes(currentGameProfile?.grade) ? currentGameProfile.grade : '';
   const currentGameNotes = currentGameProfile?.notes?.trim() || '';
   const currentBidAmount = room?.current_bid == null ? null : Number(room.current_bid);
   const highestTeamId = room?.highest_team_id || null;
@@ -391,6 +392,47 @@ function App() {
     return () => window.clearInterval(timer);
   }, [serverTimeOffsetMs]);
 
+  // The server cron is the primary timeout worker. This browser check is a
+  // fallback so an open auction room can still finalize after the deadline.
+  useEffect(() => {
+    if (!supabase || !session || !roomId || room?.room_type !== 'auction'
+      || room?.status !== 'running' || !room?.current_player_id) return;
+
+    const checkTimeout = async () => {
+      if (timeoutCheckInFlightRef.current) return;
+      const hasBid = Boolean(room.highest_team_id && room.last_bid_at);
+      const deadlineBase = hasBid ? room.last_bid_at : room.auction_started_at;
+      const duration = hasBid
+        ? Number(room.rebid_seconds ?? 35)
+        : Number(room.first_bid_seconds ?? 50);
+      const deadline = Date.parse(deadlineBase || '');
+      if (!Number.isFinite(deadline) || Date.now() + serverTimeOffsetMs < deadline + duration * 1000) return;
+
+      timeoutCheckInFlightRef.current = true;
+      try {
+        const { data, error: timeoutError } = await supabase.rpc(
+          'request_auction_timeout_check',
+          { p_room_id: roomId }
+        );
+        if (timeoutError) throw timeoutError;
+        if (data && !String(data).includes('아직 경매 시간이 남아')) await loadAll();
+      } catch (timeoutError) {
+        // Avoid noisy repeated errors; the next tick retries safely.
+        console.warn('Auction timeout fallback check failed:', timeoutError);
+      } finally {
+        timeoutCheckInFlightRef.current = false;
+      }
+    };
+
+    const timer = window.setInterval(checkTimeout, 1000);
+    checkTimeout();
+    return () => window.clearInterval(timer);
+  }, [
+    session?.user?.id, roomId, room?.room_type, room?.status, room?.current_player_id,
+    room?.highest_team_id, room?.last_bid_at, room?.auction_started_at,
+    room?.first_bid_seconds, room?.rebid_seconds, serverTimeOffsetMs
+  ]);
+
   useEffect(() => {
     if (!supabase || !session) return;
     const tables = [
@@ -656,7 +698,7 @@ function App() {
     {activeSection === 'auction' && roomAccess !== true && <section className="panel access-required-panel"><h3>{roomAccess === null ? '방 접근 권한 확인 중' : '이 방은 승인이 필요합니다'}</h3><p className="muted">참여 신청 후 관리자의 승인을 받으면 경매와 선수 정보를 확인할 수 있습니다.</p>{roomAccess === false && <button type="button" className="btn primary" onClick={() => navigateSection('access')}>방 참여 신청하기</button>}</section>}
     {activeSection === 'auction' && roomAccess === true && <>
     <ParticipantPanel classification={roomParticipantClassification} applicantSummary={roomApplicantSummary} sessionUserId={session?.user?.id} onNavigate={navigateSection} />
-    <section className="panel grade-price-reference"><div className="panelhead"><div><h3>등급별 경매 시작가</h3><p className="tiny">현재 경매방에 저장된 시작가 기준</p></div><span className="pill">TEAM BUDGET {room?.budget_per_team || 30}P</span></div><div className="settings-grid">{['S','A','B','C','D'].map(grade=><div className="stat" key={grade}><small>{grade}등급</small><strong>{Number(room?.grade_prices?.[grade] ?? gradePrices[grade] ?? PRICE[grade])}P</strong></div>)}</div></section>
+    <section className="panel grade-price-reference"><div className="panelhead"><div><h3>등급별 경매 시작가</h3><p className="tiny">현재 경매방에 저장된 시작가 기준</p></div><span className="pill">TEAM BUDGET {room?.budget_per_team ?? 100}P</span></div><div className="settings-grid">{['GOD','S','A','B','C','D'].map(grade=><div className="stat" key={grade}><small>{grade}등급</small><strong>{Number(room?.grade_prices?.[grade] ?? gradePrices[grade] ?? PRICE[grade])}P</strong></div>)}</div></section>
      <section className="auction-progress-panel">
       <div className="panelhead"><div><h3>경매 진행 현황</h3><p className="tiny">선수별 진행 상태와 전체 처리율</p></div><span className="pill">{room?.status === 'running' ? 'LIVE' : room?.status === 'paused' ? 'PAUSED' : room?.status === 'finished' ? 'FINISHED' : 'READY'}</span></div>
       <div className="auction-progress-metrics">
@@ -693,7 +735,7 @@ function App() {
     {currentGameNotes && <p className="auction-player-notes">{currentGameNotes}</p>}
   </div>
 </div><div className="price"><div><small>현재 최고 입찰가</small><strong>{currentPrice}P</strong></div><div className="highest">{highestTeam ? `${highestTeam.name} 최고 입찰`:'아직 입찰 없음'}</div></div><div className="price"><div><small>{room?.highest_team_id ? '추가 입찰 대기' : '남은 경매 시간'}</small><strong className={auctionSecondsLeft <= 5 ? 'auction-countdown urgent' : 'auction-countdown'}>{auctionSecondsLeft}<small>초</small></strong></div><div className="highest">{room?.highest_team_id ? `${room?.rebid_seconds ?? 35}초 동안 추가 입찰이 없으면 자동 낙찰` : `${room?.first_bid_seconds ?? 50}초 안에 입찰이 없으면 유찰`}</div></div><div className="bid-controls"><label className="field">입찰 상승 폭<select value={bidIncrement} onChange={e=>setBidIncrement(Number(e.target.value))} disabled={busy||room?.status!=='running'||!currentPlayer||highestTeamId===myTeam?.id}>{[1,2,3,4,5].map(n=><option key={n} value={n}>+{n}P</option>)}</select></label><div className="bid-next"><small>이번 입찰 금액</small><strong>{nextBidAmount}P</strong></div></div><button className="btn primary full" disabled={busy||room?.status!=='running'||auctionSecondsLeft<=0||!myTeam||myTeam.roster_count>=Number(room?.team_size||5)||(highestTeamId===myTeam?.id)||myTeam?.budget<nextBidAmount||myTeam?.budget-nextBidAmount<Math.max(0, Number(room?.team_size||5)-Number(myTeam?.roster_count||0)-1)} onClick={()=>action('place_bid',{p_room_id:roomId,p_team_id:myTeam?.id,p_expected_amount:nextBidAmount,p_bid_increment:bidIncrement})}>{myTeam?`${myTeam.name} · ${highestTeamId===myTeam.id?'최고 입찰 중':` ${nextBidAmount}P 입찰하기`}`:'팀장 계정으로 지정되지 않았습니다'}</button><p className="tiny">첫 입찰은 선수 시작가로 진행되고, 이후에는 +1~+5P 중 선택한 금액만큼 올려 입찰합니다.</p>{isAdmin && <button className="btn ghost full" disabled={busy||!hasHighestBid} onClick={()=>action('award_current_player',{p_room_id:roomId})}><BadgeCheck size={17}/> 최고 입찰 팀에 낙찰 확정</button>}{isAdmin && <button className="btn danger full" disabled={busy || room?.status !== 'running' || !currentPlayer || hasHighestBid} onClick={() => { if (window.confirm('「' + currentPlayer.name + '」 선수를 건너뛰고 유찰 처리한 뒤 다음 대기 선수 경매를 바로 시작할까요?')) action('skip_current_auction_player', { p_room_id: roomId }); }}>⏭ 다음 선수로 스킵</button>}{isAdmin && currentPlayer && hasHighestBid && <p className="tiny">입찰이 들어온 선수는 스킵할 수 없습니다. 먼저 낙찰을 확정해 주세요.</p>}{isAdmin && <button className="btn danger full" disabled={busy||history.length===0} onClick={()=>{if(window.confirm('가장 최근 낙찰을 되돌리고 해당 선수를 재경매할까요? 팀 예산과 낙찰 기록이 복구됩니다.'))action('undo_last_auction',{p_room_id:roomId});}}>↶ 직전 낙찰 되돌리기</button>}</div> : <div className="empty"><Zap size={30}/><h3>현재 경매 선수가 없습니다.</h3><p>관리자가 경매를 시작하고 선수를 선택하면 여기에 표시됩니다.</p></div>}
-    {isAdmin && <div className="admin-tools"><div className="panelhead"><h3>경매 관리</h3><span className="pill">관리자 전용</span></div><div className="buttonrow"><button className="btn primary" disabled={busy} onClick={()=>action('set_auction_status',{p_room_id:roomId,p_status:'running'})}><Play size={16}/> 시작</button><button className="btn ghost" disabled={busy} onClick={()=>action('set_auction_status',{p_room_id:roomId,p_status:'paused'})}><Pause size={16}/> 일시정지</button><button className="btn ghost" disabled={busy} onClick={()=>action('set_auction_status',{p_room_id:roomId,p_status:'finished'})}>종료</button></div><label className="field">다음 경매 선수<select id="nextPlayer" defaultValue=""><option value="" disabled>선수 선택</option>{activePlayers.map(p=><option key={p.id} value={p.id}>{p.name} · {getAuctionStartPrice(p)}P</option>)}</select></label><button className="btn primary full" disabled={busy} onClick={()=>{const id=document.getElementById('nextPlayer')?.value;if(id)action('select_auction_player',{p_room_id:roomId,p_player_id:id});}}>선수 경매 시작</button><button className="btn ghost full" disabled={busy || !isAdmin || activePlayers.length===0 || room?.status==='finished'} onClick={()=>{const pool=activePlayers;if(!pool.length){setError('무작위로 선택할 경매 대기 선수가 없습니다.');return;}const picked=pool[Math.floor(Math.random()*pool.length)];if(window.confirm('「'+picked.name+'」 선수를 다음 경매 선수로 무작위 선택할까요?')) action('select_auction_player',{p_room_id:roomId,p_player_id:picked.id});}}><RefreshCw size={16}/> 다음 선수 무작위 선택</button><p className="tiny">경매 대기 선수 중 한 명을 무작위로 선택합니다.</p></div>}
+    {isAdmin && <div className="admin-tools"><div className="panelhead"><h3>경매 관리</h3><span className="pill">관리자 전용</span></div><div className="buttonrow"><button className="btn primary" disabled={busy} onClick={()=>action('set_auction_status',{p_room_id:roomId,p_status:'running'})}><Play size={16}/> 시작</button><button className="btn ghost" disabled={busy} onClick={()=>action('set_auction_status',{p_room_id:roomId,p_status:'paused'})}><Pause size={16}/> 일시정지</button><button className="btn ghost" disabled={busy} onClick={()=>action('set_auction_status',{p_room_id:roomId,p_status:'finished'})}>종료</button></div><label className="field">다음 경매 선수<select id="nextPlayer" defaultValue=""><option value="" disabled>선수 선택</option>{activePlayers.map(p=><option key={p.id} value={p.id}>{p.name} · {getAuctionStartPrice(p)}P</option>)}</select></label><button className="btn primary full" disabled={busy} onClick={()=>{const id=document.getElementById('nextPlayer')?.value;if(id)action('select_auction_player',{p_room_id:roomId,p_player_id:id});}}>선수 경매 시작</button><button className="btn ghost full" disabled={busy || !isAdmin || activePlayers.length===0 || room?.status==='finished'} onClick={()=>{const pool=activePlayers;if(!pool.length){setError('무작위로 선택할 경매 대기 선수가 없습니다.');return;}const picked=pool[Math.floor(Math.random()*pool.length)];if(window.confirm('「'+picked.name+'」 선수를 다음 경매 선수로 무작위 선택할까요?')) action('select_auction_player',{p_room_id:roomId,p_player_id:picked.id});}}><RefreshCw size={16}/> 다음 선수 무작위 선택</button><p className="tiny">경매 대기 선수 중 한 명을 무작위로 선택합니다.</p>{isAdmin && room?.status === 'running' && !currentPlayer && activePlayers.length === 0 && eligibleAuctionPlayers.some(p => p.status === 'passed') && <button className="btn ghost full" disabled={busy} onClick={() => action('start_passed_reauction', { p_room_id: roomId })}><RefreshCw size={16}/> 유찰 선수 재경매 시작</button>}</div>}
     </section><aside className="panel"><div className="panelhead"><h3>팀별 예산 & 명단</h3><span className="pill">{room?.budget_per_team ?? 30}P / 팀</span></div><div className="teams">{teams.map((t,i)=><div className="team" key={t.id} style={{'--team': ['#a69aff','#70a9ff','#e5a1ff','#8fd3b8','#f2b36d','#e889a8','#7ec8d9','#c2a2f2','#b8c77a','#f08f78'][i%10]}}><div className="teamtop"><strong><i/> {t.name}</strong><span className="money">{t.budget}P</span></div><div className="subrow"><span>사용 {Math.max(0, Number(room?.budget_per_team ?? 30)-Number(t.budget))}P</span><span>{t.roster_count}/{room?.team_size || 5}명</span></div><div className="bar"><span style={{width:`${Math.min(100,(Number(room?.budget_per_team ?? 30)-Number(t.budget))/Math.max(1,Number(room?.budget_per_team ?? 30))*100)}%`}}/></div><p className="captain">팀장: {t.captain_name || '미지정'}</p><div className="roster-capacity"><span>팀 구성 현황</span><strong>{t.roster_count}/{room?.team_size || 5}명</strong><span>{Number(t.roster_count) >= Number(room?.team_size || 5) ? '정원 완료' : '추가 영입 가능'}</span></div><div className="team-roster-cards">{players.filter(p=>p.team_id===t.id||p.captain_team_id===t.id).map(p=><div className="roster-card" key={p.id}><div><strong>{p.name}</strong><small>{p.is_captain?"팀장":p.status==="sold"?"낙찰 선수":p.status==="auctioning"?"경매 중":"등록 선수"}</small>{!p.is_captain && <div className="roster-profile-meta"><span>{getRoomGameProfile(p)?.tier || '티어 미등록'}</span><b className={getRoomGameProfile(p)?.grade ? `grade-${getRoomGameProfile(p).grade}` : 'grade-unset'}>{getRoomGameProfile(p)?.grade ? `${getRoomGameProfile(p).grade}등급` : '등급 미지정'}</b></div>}</div><b>{p.is_captain?"CAPTAIN":p.sold_price!=null?p.sold_price+"P":"—"}</b></div>)}</div></div>)}</div></aside></div>
     <DiscordTeamResults supabase={supabase} room={room} teams={teams} players={players} isAdmin={isAdmin} />
     <div className="columns lower"><section className="panel"><div className="panelhead"><h3>경매 대기 선수</h3><span className="pill">{activePlayers.length}명</span></div>{activePlayers.length ? <div className="playerlist">{activePlayers.map(p=><div className="playerrow" key={p.id}><div className="grow"><strong>{p.name}</strong><small>시작가 {getAuctionStartPrice(p)}P</small><div className="roster-profile-meta"><span>{getRoomGameProfile(p)?.tier || '티어 미등록'}</span><b className={getRoomGameProfile(p)?.grade ? `grade-${getRoomGameProfile(p).grade}` : 'grade-unset'}>{getRoomGameProfile(p)?.grade ? `${getRoomGameProfile(p).grade}등급` : '등급 미지정'}</b></div></div>{isAdmin && <button className="btn ghost" onClick={()=>action('select_auction_player',{p_room_id:roomId,p_player_id:p.id})}>경매 선택</button>}</div>)}</div>:<div className="empty">대기 중인 선수가 없습니다.</div>}</section><section className="panel"><div className="panelhead"><h3>낙찰 기록</h3><span className="pill">{history.length}건</span></div>{history.length?<div className="playerlist">{history.map(h=><div className="playerrow" key={h.id}><div className="grow"><strong>{h.player_name} → {h.team_name}</strong><small>{new Date(h.created_at).toLocaleString('ko-KR')}</small></div><strong className="winning">{h.price}P</strong></div>)}</div>:<div className="empty">아직 낙찰 기록이 없습니다.</div>}</section></div>
@@ -732,7 +774,7 @@ function App() {
             <label className="field">팀 수<select value={String(teams.length)} disabled={busy || room?.status!=='setup'} onChange={e=>{const count=Number(e.target.value);if(count===teams.length)return;if(window.confirm('팀 수를 '+count+'개로 변경할까요? 팀장 지정이나 선수 배정이 이미 있으면 변경할 수 없습니다.'))action('set_auction_team_count',{p_room_id:roomId,p_team_count:count});}}>{Array.from({length:9},(_,i)=>i+2).map(n=><option key={n} value={n}>{n}개 팀</option>)}</select></label>
             <div className="admin-setting-subtitle"><h4>팀별 초기 예산</h4><span className="pill">{room?.status === 'setup' ? '수정 가능' : '잠김'}</span></div>
             {room?.status !== 'setup' && <p className="tiny">기존 경매 기록 보호를 위해 현재 방의 설정이 잠겨 있습니다.</p>}
-            <form onSubmit={saveRoomSettings}><div className="settings-grid">{teams.map(t=><label className="field" key={t.id}>{t.name} 예산 (P)<input type="number" min="0" max="500" value={budgetInputs[t.id] ?? ''} disabled={busy || room?.status !== 'setup'} onChange={e=>setBudgetInputs(v=>({...v,[t.id]:e.target.value}))} required /></label>)}</div><div className="admin-setting-subtitle" style={{marginTop:18}}><h4>등급별 경매 시작가</h4><span className="pill">기본 S 8P · A 6P · B 4P · C 3P · D 1P</span></div><div className="settings-grid">{['S','A','B','C','D'].map(grade=><label className="field" key={grade}>{grade}등급 시작가 (P)<input type="number" min="1" max="100" value={gradePrices[grade] ?? PRICE[grade]} disabled={busy || room?.status !== 'setup'} onChange={e=>setGradePrices(prev=>({...prev,[grade]:e.target.value}))} required /></label>)}</div><p className="tiny">저장한 등급별 시작가는 선수를 경매 목록에 올릴 때 자동 적용됩니다.</p><button className="btn primary" disabled={busy || room?.status !== 'setup'}>예산·등급별 시작가 저장</button></form>
+            <form onSubmit={saveRoomSettings}><div className="settings-grid">{teams.map(t=><label className="field" key={t.id}>{t.name} 예산 (P)<input type="number" min="0" max="500" value={budgetInputs[t.id] ?? ''} disabled={busy || room?.status !== 'setup'} onChange={e=>setBudgetInputs(v=>({...v,[t.id]:e.target.value}))} required /></label>)}</div><div className="admin-setting-subtitle" style={{marginTop:18}}><h4>등급별 경매 시작가</h4><span className="pill">기본 GOD 10P · S 8P · A 6P · B 4P · C 3P · D 1P</span></div><div className="settings-grid">{['GOD','S','A','B','C','D'].map(grade=><label className="field" key={grade}>{grade}등급 시작가 (P)<input type="number" min="1" max="100" value={gradePrices[grade] ?? PRICE[grade]} disabled={busy || room?.status !== 'setup'} onChange={e=>setGradePrices(prev=>({...prev,[grade]:e.target.value}))} required /></label>)}</div><p className="tiny">저장한 등급별 시작가는 선수를 경매 목록에 올릴 때 자동 적용됩니다.</p><button className="btn primary" disabled={busy || room?.status !== 'setup'}>예산·등급별 시작가 저장</button></form>
           </div>
         </section>
         <section className="settings-section admin-setting-card admin-setting-wide">
