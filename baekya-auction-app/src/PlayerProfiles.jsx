@@ -244,6 +244,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState('');
   const [globalProfiles, setGlobalProfiles] = useState({});
+  const [roomGroups, setRoomGroups] = useState([]);
   const [adminProfiles, setAdminProfiles] = useState([]);
   const [adminSearch, setAdminSearch] = useState('');
   const [adminPage, setAdminPage] = useState(1);
@@ -295,6 +296,30 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     };
   }, [supabase, myUserId]);
 
+  // Load every auction room and its entrants so profiles can be browsed room by room.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadRoomGroups() {
+      if (!supabase) return;
+      const [{ data: roomRows, error: roomsError }, { data: playerRows, error: playersError }] = await Promise.all([
+        supabase.from('rooms').select('id,name,game,room_type,status,created_at').eq('room_type', 'auction').order('created_at', { ascending: false }),
+        supabase.from('players').select('id,room_id,name,discord_user_id,status,is_captain,game_profiles').order('created_at', { ascending: true })
+      ]);
+      if (cancelled) return;
+      if (roomsError || playersError) { setError('경매방별 참가 프로필을 불러오지 못했습니다: ' + (roomsError || playersError).message); return; }
+      const activeRows = (playerRows || []).filter(player => !player.is_captain && player.status !== 'withdrawn');
+      setRoomGroups((roomRows || []).map(roomItem => ({ ...roomItem, players: activeRows.filter(player => player.room_id === roomItem.id) })).filter(group => group.players.length));
+      const ids = [...new Set(activeRows.map(player => player.discord_user_id).filter(Boolean))];
+      if (ids.length) {
+        const { data: profileRows, error: profilesError } = await supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id', ids);
+        if (!cancelled && !profilesError) setGlobalProfiles(prev => ({ ...prev, ...Object.fromEntries((profileRows || []).map(row => [row.id, row])) }));
+      }
+    }
+    loadRoomGroups();
+    const handleRealtime = event => { if (['players', 'rooms', 'profiles'].includes(event.detail?.table)) loadRoomGroups(); };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => { cancelled = true; window.removeEventListener('baekya:data-changed', handleRealtime); };
+  }, [supabase]);
   // Load profiles needed for player cards separately. This effect never controls
   // the personal editor's loading state, so room roster changes cannot clear drafts.
   const playerProfileIdsKey = [...new Set(players.map(player => player.discord_user_id).filter(Boolean))].sort().join(',');
@@ -496,9 +521,26 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
         </div>
       </> : <div className="empty">{adminProfiles.length ? '검색 결과가 없습니다.' : '표시할 멤버가 없습니다.'}</div>}
     </section>}
+    <section className="panel admin-all-profiles room-entered-profiles">
+      <div className="panelhead"><div><p className="eyebrow">AUCTION ROOM · ENTRANTS</p><h3>경매방별 입장 선수 프로필</h3><p className="tiny">방마다 참가자를 따로 모아 표시합니다. 같은 멤버가 여러 방에 참가한 경우 각 방에 각각 표시됩니다.</p></div><span className="pill">{roomGroups.length}개 방</span></div>
+      {roomGroups.length ? <div className="room-profile-groups">{roomGroups.map(group => (
+        <section className="room-profile-group" key={group.id}>
+          <div className="room-profile-group-heading"><div><strong>{group.name}</strong><span>{group.game || "게임 미지정"} · {group.players.length}명</span></div><span className={"room-selection-status " + (group.status === "running" ? "running" : "")}>{({setup:"준비",running:"진행 중",paused:"일시정지",finished:"종료"})[group.status] || "상태 미확인"}</span></div>
+          <div className="admin-profile-list">{group.players.map(player => {
+            const account = globalProfiles[player.discord_user_id];
+            const savedGames = profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles});
+            const roomGameProfile = savedGames.find(game => game.game === group.game);
+            return <article className="admin-member-row room-entered-player" key={player.id}>
+              <div className="admin-member-summary"><DiscordAvatar profile={account} name={player.name}/><div className="admin-member-name"><strong>{player.name}</strong><span>{roomGameProfile ? [roomGameProfile.grade ? roomGameProfile.grade + " 등급" : "", gameTier(roomGameProfile), roomGameProfile.position ? "주 " + roomGameProfile.position : "", roomGameProfile.secondaryPosition ? "부 " + roomGameProfile.secondaryPosition : ""].filter(Boolean).join(" · ") : "해당 게임 프로필 미등록"}</span></div></div>
+              {roomGameProfile?.riotId && <span className="pill">{roomGameProfile.riotId}</span>}
+            </article>;
+          })}</div>
+        </section>
+      ))}</div> : <div className="empty">아직 경매방에 입장한 선수가 없습니다.</div>}
+    </section>
     {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
     {loading && <p className="muted">대회 기록을 불러오는 중…</p>}
-    {cards.length ? <div className="profile-grid">{cards.map(player => {
+    {false && cards.length ? <div className="profile-grid">{cards.map(player => {
       const games = profileGames({ game_profiles: player.game_profiles }).length ? profileGames({ game_profiles: player.game_profiles }) : legacyGames(player);
       return <article className="profile-card" key={player.id}>
         <div className="profile-card-top"><span className="pill">{player.status==='sold'?'낙찰 완료':player.status==='auctioning'?'경매 중':player.status==='passed'?'유찰':'대기 중'}</span></div>
@@ -521,7 +563,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
         <div className="profile-card-foot"><span><Trophy size={14}/>대회 MVP {player.mvpCount}회</span><span><Gavel size={14}/>낙찰 기록 {player.auctionRecords.length}건</span><span>팀 승리 {player.wins}/{player.appearances}</span></div>
         {isAdmin && player.discord_user_id && <AdminProfileEditor player={player} initialGames={games} busy={busyId===player.id} onSave={nextGames=>saveOtherProfile(player,nextGames)}/>}
       </article>;
-    })}</div> : <div className="empty">현재 방에 표시할 선수가 없습니다.</div>}
+    })}</div> : null}
     <div className="panel profile-history"><div className="panelhead"><div><h3><Medal size={18}/> 최근 대회 기록</h3><p className="tiny">현재 선택한 방의 대회 결과를 표시합니다.</p></div><span className="pill">{tournamentResults.length}경기</span></div>
       {tournamentResults.length ? <div className="playerlist">{tournamentResults.slice(0,8).map(r=><div className="playerrow" key={r.id}><div className="grow"><strong>{r.team_a} {r.score_a} : {r.score_b} {r.team_b}</strong><small>{r.event_date} · {r.title}{r.mvp ? ' · MVP '+r.mvp : ''}</small></div><span className="pill">{r.winner || '미정'}</span></div>)}</div> : <div className="empty">아직 저장된 대회 전적이 없습니다.</div>}
     </div>
