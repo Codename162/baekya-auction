@@ -164,7 +164,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
     </div>
     {games.length > 0 && <div className="profile-added-games">
       {games.map((item, index) => <div className="profile-added-game" key={item.game + index}>
-        <div><strong>{item.game}</strong><span>{item.grade ? item.grade + ' 등급 · ' : ''}{gameTier(item) || '티어 미설정'}{item.position ? ' · ' + item.position : ''}</span></div>
+        <div><strong>{item.game}</strong><span>{item.grade ? (item.grade === 'GOD' ? 'GOD · ' : item.grade + ' 등급 · ') : ''}{gameTier(item) || '티어 미설정'}{item.position ? ' · ' + item.position : ''}</span></div>
         <div className="profile-added-game-actions"><button className="btn ghost" type="button" onClick={() => beginEdit(index)}>수정</button><button className="btn danger" type="button" onClick={() => removeGame(index)}><Trash2 size={12}/> 삭제</button></div>
       </div>)}
     </div>}
@@ -197,7 +197,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
       {allowGradeEdit && <label className="field">관리자 지정 등급
         <select value={g.grade || ''} onChange={e => updateDraft({ grade: e.target.value })}>
           <option value="">등급 미설정</option>
-          {['GOD','S','A','B','C','D'].map(grade => <option key={grade} value={grade}>{grade} 등급</option>)}
+          {['GOD','S','A','B','C','D'].map(grade => <option key={grade} value={grade}>{grade === 'GOD' ? 'GOD' : grade + ' 등급'}</option>)}
         </select>
         <small className="tiny">이 등급은 해당 게임 경매에 표시됩니다.</small>
       </label>}
@@ -451,7 +451,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           <div className="saved-profile-heading"><div><strong>저장 완료된 프로필</strong><p className="tiny">현재 계정에 저장되어 있는 게임 정보입니다.</p></div><span className="saved-profile-count">{savedMyGames.length}개 게임</span></div>
           {savedMyGames.length ? <div className="saved-profile-grid">{savedMyGames.map((g,index) => <article className="saved-profile-card" key={(g.game||'game')+index}>
             <div className="saved-profile-card-top"><strong>{g.game}</strong><span>✓ 저장됨</span></div>
-            {g.grade && <div className={`saved-profile-rank profile-admin-grade grade-${g.grade}`}>{g.grade} 등급</div>}{gameTier(g) && <div className="saved-profile-rank">{gameTier(g)}</div>}
+            {g.grade && <div className={`saved-profile-rank profile-admin-grade grade-${g.grade}`}>{g.grade === 'GOD' ? 'GOD' : g.grade + ' 등급'}</div>}{gameTier(g) && <div className="saved-profile-rank">{gameTier(g)}</div>}
             {g.position && <p><span>포지션</span>{g.position}</p>}
             {g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'선호 항목'}</span>{Array.isArray(g.favorites) ? g.favorites.join(' · ') : g.favorites}</p>}
             {g.notes && <p><span>소개</span>{g.notes}</p>}
@@ -491,7 +491,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
         <div className="profile-identity"><DiscordAvatar profile={globalProfiles[player.discord_user_id]} authUser={player.discord_user_id === myUserId ? session?.user : null} name={player.name}/><div className="profile-identity-text"><h3>{player.name}</h3><p className="profile-team"><Users size={14}/>{player.teamName}</p></div></div>
         <div className="profile-game-list">
           {games.map((g,index) => <div className="profile-game-item" key={(g.game||'game')+index}>
-            <div className="profile-game-title"><strong>{g.game||'게임'}</strong><div className="profile-game-badges">{g.grade && <span className={`profile-admin-grade grade-${g.grade}`}>{g.grade} 등급</span>}{gameTier(g) && <span>{gameTier(g)}</span>}</div></div>
+            <div className="profile-game-title"><strong>{g.game||'게임'}</strong><div className="profile-game-badges">{g.grade && <span className={`profile-admin-grade grade-${g.grade}`}>{g.grade === 'GOD' ? 'GOD' : g.grade + ' 등급'}</span>}{gameTier(g) && <span>{gameTier(g)}</span>}</div></div>
             {g.position && <p><span>주 포지션</span>{g.position}</p>}
             {Array.isArray(g.favorites) && g.favorites.length>0 && <p><span>{FAVORITE_LABEL[g.game]||'선호 캐릭터'}</span>{g.favorites.join(' · ')}</p>}
             {typeof g.favorites === 'string' && g.favorites && <p><span>{FAVORITE_LABEL[g.game]||'선호 캐릭터'}</span>{g.favorites}</p>}
