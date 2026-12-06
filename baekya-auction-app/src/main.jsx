@@ -16,6 +16,7 @@ import RoomAccess from './RoomAccess.jsx';
 import ParticipantPanel from './ParticipantPanel.jsx';
 import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './participants.js';
 import { getDiscordAvatarUrl } from './discordAvatar.js';
+import { getAuctionDeadline, getAuctionSecondsLeft } from './auctionClock.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -72,6 +73,7 @@ function App() {
   const [newRoomType, setNewRoomType] = useState('auction');
   const [newRoomGame, setNewRoomGame] = useState('리그 오브 레전드');
   const [timerNow, setTimerNow] = useState(Date.now());
+  const [serverTimeOffsetMs, setServerTimeOffsetMs] = useState(0);
   const [auctionStats, setAuctionStats] = useState(null);
   const [celebration, setCelebration] = useState(false);
   const loadAllRequestRef = useRef(0);
@@ -98,14 +100,8 @@ function App() {
   const currentGameNotes = currentGameProfile?.notes?.trim() || '';
   const highestBid = bids.filter(b => b.player_id === currentPlayer?.id).sort((a,b) => b.amount-a.amount || new Date(b.created_at)-new Date(a.created_at))[0] || null;
   const currentPrice = highestBid?.amount ?? currentPlayer?.start_price ?? null;
-  const auctionDeadline = room?.current_player_id ? new Date((room.highest_team_id && room.last_bid_at ? room.last_bid_at : room.auction_started_at || new Date().toISOString())).getTime() + (room.highest_team_id && room.last_bid_at ? 35000 : 50000) : null;
-  const auctionSecondsLeft = room?.status === 'running'
-    ? (auctionDeadline ? Math.max(0, Math.ceil((auctionDeadline - timerNow) / 1000)) : 0)
-    : room?.status === 'paused'
-      ? Math.max(0, Number(room.paused_remaining_seconds ?? (room.paused_at && auctionDeadline
-          ? Math.ceil((auctionDeadline - new Date(room.paused_at).getTime()) / 1000)
-          : 0)))
-      : 0;
+  const auctionDeadline = getAuctionDeadline(room);
+  const auctionSecondsLeft = getAuctionSecondsLeft(room, timerNow);
   const roomCaptainUserIds = allTeams.filter(team => team.room_id === roomId).map(team => team.captain_user_id).filter(Boolean);
   const roomParticipantClassification = classifyRoomPlayers(players, { game: room?.game || null, captainUserIds: roomCaptainUserIds });
   const roomApplicantSummary = countApplicants(allRoomRequests, roomId);
@@ -169,7 +165,7 @@ function App() {
     if (!supabase || !roomId) return;
     const requestId = ++loadAllRequestRef.current;
 
-    const [roomResult, teamResult, playerResult, bidResult, historyResult, profileResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult, allTeamsResult] = await Promise.all([
+    const [roomResult, teamResult, playerResult, bidResult, historyResult, profileResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult, allTeamsResult, serverTimeResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
@@ -179,7 +175,8 @@ function App() {
       supabase.from('profiles').select('id,discord_username,avatar_url,role,created_at').order('created_at'),
       supabase.from('players').select('*'),
       supabase.from('room_access_requests').select('room_id,user_id,status'),
-      supabase.from('teams').select('room_id,captain_user_id')
+      supabase.from('teams').select('room_id,captain_user_id'),
+      supabase.rpc('get_auction_server_time')
     ]);
     if (requestId !== loadAllRequestRef.current) return;
 
@@ -190,6 +187,10 @@ function App() {
 
     setRoom(roomResult.data);
     setGradePrices({ ...PRICE, ...(roomResult.data.grade_prices || {}) });
+    if (!serverTimeResult.error && serverTimeResult.data) {
+      const serverNowMs = Date.parse(serverTimeResult.data);
+      if (Number.isFinite(serverNowMs)) setServerTimeOffsetMs(serverNowMs - Date.now());
+    }
 
     const failedQuery = [
       teamResult, playerResult, bidResult, historyResult,
@@ -380,24 +381,9 @@ function App() {
   }, [session?.user?.id, roomId, isAdmin]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setTimerNow(Date.now()), 250);
+    const timer = window.setInterval(() => setTimerNow(Date.now() + serverTimeOffsetMs), 250);
     return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!session || !supabase || !roomId || room?.status !== 'running' || !room?.current_player_id || !room?.auction_started_at) return;
-    const tick = async () => {
-      if (profile?.role !== 'admin') return;
-      try {
-        const { error: finalizeError } = await supabase.rpc('auto_finalize_auction', { p_room_id: roomId });
-        if (finalizeError) throw finalizeError;
-      } catch (finalizeError) {
-        setError(current => current || '자동 경매 진행에 실패했습니다: ' + finalizeError.message);
-      }
-    };
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [session, roomId, room?.status, room?.current_player_id, room?.auction_started_at, room?.last_bid_at, profile?.role]);
+  }, [serverTimeOffsetMs]);
 
   useEffect(() => {
     if (!supabase || !session) return;
@@ -688,7 +674,7 @@ function App() {
     </div>}
     {currentGameNotes && <p className="auction-player-notes">{currentGameNotes}</p>}
   </div>
-</div><div className="price"><div><small>현재 최고 입찰가</small><strong>{currentPrice}P</strong></div><div className="highest">{highestBid ? `${teams.find(t=>t.id===highestBid.team_id)?.name || '팀'} 최고 입찰`:'아직 입찰 없음'}</div></div><div className="price"><div><small>{highestBid ? '추가 입찰 대기' : '남은 경매 시간'}</small><strong className={auctionSecondsLeft <= 5 ? 'auction-countdown urgent' : 'auction-countdown'}>{auctionSecondsLeft}<small>초</small></strong></div><div className="highest">{highestBid ? '35초 동안 추가 입찰이 없으면 자동 낙찰' : '50초 안에 입찰이 없으면 유찰'}</div></div><div className="bid-controls"><label className="field">입찰 상승 폭<select value={bidIncrement} onChange={e=>setBidIncrement(Number(e.target.value))} disabled={busy||room?.status!=='running'||!currentPlayer||highestBid?.team_id===myTeam?.id}>{[1,2,3,4,5].map(n=><option key={n} value={n}>+{n}P</option>)}</select></label><div className="bid-next"><small>이번 입찰 금액</small><strong>{highestBid ? highestBid.amount + bidIncrement : currentPlayer.start_price}P</strong></div></div><button className="btn primary full" disabled={busy||room?.status!=='running'||!myTeam||myTeam.roster_count>=Number(room?.team_size||5)||(highestBid?.team_id===myTeam?.id)||myTeam?.budget<(highestBid?highestBid.amount+bidIncrement:currentPlayer.start_price)||myTeam?.budget-(highestBid?highestBid.amount+bidIncrement:currentPlayer.start_price)<Math.max(0, Number(room?.team_size||5)-Number(myTeam?.roster_count||0)-1)} onClick={()=>action('place_bid',{p_room_id:roomId,p_team_id:myTeam?.id,p_expected_amount:highestBid ? highestBid.amount + bidIncrement : currentPlayer.start_price,p_bid_increment:bidIncrement})}>{myTeam?`${myTeam.name} · ${highestBid?.team_id===myTeam.id?'최고 입찰 중':` ${highestBid ? highestBid.amount + bidIncrement : currentPlayer.start_price}P 입찰하기`}`:'팀장 계정으로 지정되지 않았습니다'}</button><p className="tiny">첫 입찰은 선수 시작가로 진행되고, 이후에는 +1~+5P 중 선택한 금액만큼 올려 입찰합니다.</p>{isAdmin && <button className="btn ghost full" disabled={busy||!highestBid} onClick={()=>action('award_current_player',{p_room_id:roomId})}><BadgeCheck size={17}/> 최고 입찰 팀에 낙찰 확정</button>}{isAdmin && <button className="btn danger full" disabled={busy || room?.status !== 'running' || !currentPlayer || !!highestBid} onClick={() => { if (window.confirm('「' + currentPlayer.name + '」 선수를 건너뛰고 유찰 처리한 뒤 다음 대기 선수 경매를 바로 시작할까요?')) action('skip_current_auction_player', { p_room_id: roomId }); }}>⏭ 다음 선수로 스킵</button>}{isAdmin && currentPlayer && highestBid && <p className="tiny">입찰이 들어온 선수는 스킵할 수 없습니다. 먼저 낙찰을 확정해 주세요.</p>}{isAdmin && <button className="btn danger full" disabled={busy||history.length===0} onClick={()=>{if(window.confirm('가장 최근 낙찰을 되돌리고 해당 선수를 재경매할까요? 팀 예산과 낙찰 기록이 복구됩니다.'))action('undo_last_auction',{p_room_id:roomId});}}>↶ 직전 낙찰 되돌리기</button>}</div> : <div className="empty"><Zap size={30}/><h3>현재 경매 선수가 없습니다.</h3><p>관리자가 경매를 시작하고 선수를 선택하면 여기에 표시됩니다.</p></div>}
+</div><div className="price"><div><small>현재 최고 입찰가</small><strong>{currentPrice}P</strong></div><div className="highest">{highestBid ? `${teams.find(t=>t.id===highestBid.team_id)?.name || '팀'} 최고 입찰`:'아직 입찰 없음'}</div></div><div className="price"><div><small>{highestBid ? '추가 입찰 대기' : '남은 경매 시간'}</small><strong className={auctionSecondsLeft <= 5 ? 'auction-countdown urgent' : 'auction-countdown'}>{auctionSecondsLeft}<small>초</small></strong></div><div className="highest">{highestBid ? `${room?.rebid_seconds ?? 35}초 동안 추가 입찰이 없으면 자동 낙찰` : `${room?.first_bid_seconds ?? 50}초 안에 입찰이 없으면 유찰`}</div></div><div className="bid-controls"><label className="field">입찰 상승 폭<select value={bidIncrement} onChange={e=>setBidIncrement(Number(e.target.value))} disabled={busy||room?.status!=='running'||!currentPlayer||highestBid?.team_id===myTeam?.id}>{[1,2,3,4,5].map(n=><option key={n} value={n}>+{n}P</option>)}</select></label><div className="bid-next"><small>이번 입찰 금액</small><strong>{highestBid ? highestBid.amount + bidIncrement : currentPlayer.start_price}P</strong></div></div><button className="btn primary full" disabled={busy||room?.status!=='running'||!myTeam||myTeam.roster_count>=Number(room?.team_size||5)||(highestBid?.team_id===myTeam?.id)||myTeam?.budget<(highestBid?highestBid.amount+bidIncrement:currentPlayer.start_price)||myTeam?.budget-(highestBid?highestBid.amount+bidIncrement:currentPlayer.start_price)<Math.max(0, Number(room?.team_size||5)-Number(myTeam?.roster_count||0)-1)} onClick={()=>action('place_bid',{p_room_id:roomId,p_team_id:myTeam?.id,p_expected_amount:highestBid ? highestBid.amount + bidIncrement : currentPlayer.start_price,p_bid_increment:bidIncrement})}>{myTeam?`${myTeam.name} · ${highestBid?.team_id===myTeam.id?'최고 입찰 중':` ${highestBid ? highestBid.amount + bidIncrement : currentPlayer.start_price}P 입찰하기`}`:'팀장 계정으로 지정되지 않았습니다'}</button><p className="tiny">첫 입찰은 선수 시작가로 진행되고, 이후에는 +1~+5P 중 선택한 금액만큼 올려 입찰합니다.</p>{isAdmin && <button className="btn ghost full" disabled={busy||!highestBid} onClick={()=>action('award_current_player',{p_room_id:roomId})}><BadgeCheck size={17}/> 최고 입찰 팀에 낙찰 확정</button>}{isAdmin && <button className="btn danger full" disabled={busy || room?.status !== 'running' || !currentPlayer || !!highestBid} onClick={() => { if (window.confirm('「' + currentPlayer.name + '」 선수를 건너뛰고 유찰 처리한 뒤 다음 대기 선수 경매를 바로 시작할까요?')) action('skip_current_auction_player', { p_room_id: roomId }); }}>⏭ 다음 선수로 스킵</button>}{isAdmin && currentPlayer && highestBid && <p className="tiny">입찰이 들어온 선수는 스킵할 수 없습니다. 먼저 낙찰을 확정해 주세요.</p>}{isAdmin && <button className="btn danger full" disabled={busy||history.length===0} onClick={()=>{if(window.confirm('가장 최근 낙찰을 되돌리고 해당 선수를 재경매할까요? 팀 예산과 낙찰 기록이 복구됩니다.'))action('undo_last_auction',{p_room_id:roomId});}}>↶ 직전 낙찰 되돌리기</button>}</div> : <div className="empty"><Zap size={30}/><h3>현재 경매 선수가 없습니다.</h3><p>관리자가 경매를 시작하고 선수를 선택하면 여기에 표시됩니다.</p></div>}
     {isAdmin && <div className="admin-tools"><div className="panelhead"><h3>경매 관리</h3><span className="pill">관리자 전용</span></div><div className="buttonrow"><button className="btn primary" disabled={busy} onClick={()=>action('set_auction_status',{p_room_id:roomId,p_status:'running'})}><Play size={16}/> 시작</button><button className="btn ghost" disabled={busy} onClick={()=>action('set_auction_status',{p_room_id:roomId,p_status:'paused'})}><Pause size={16}/> 일시정지</button><button className="btn ghost" disabled={busy} onClick={()=>action('set_auction_status',{p_room_id:roomId,p_status:'finished'})}>종료</button></div><label className="field">다음 경매 선수<select id="nextPlayer" defaultValue=""><option value="" disabled>선수 선택</option>{activePlayers.map(p=><option key={p.id} value={p.id}>{p.name} · {getAuctionStartPrice(p)}P</option>)}</select></label><button className="btn primary full" disabled={busy} onClick={()=>{const id=document.getElementById('nextPlayer')?.value;if(id)action('select_auction_player',{p_room_id:roomId,p_player_id:id});}}>선수 경매 시작</button><button className="btn ghost full" disabled={busy || !isAdmin || activePlayers.length===0 || room?.status==='finished'} onClick={()=>{const pool=activePlayers;if(!pool.length){setError('무작위로 선택할 경매 대기 선수가 없습니다.');return;}const picked=pool[Math.floor(Math.random()*pool.length)];if(window.confirm('「'+picked.name+'」 선수를 다음 경매 선수로 무작위 선택할까요?')) action('select_auction_player',{p_room_id:roomId,p_player_id:picked.id});}}><RefreshCw size={16}/> 다음 선수 무작위 선택</button><p className="tiny">경매 대기 선수 중 한 명을 무작위로 선택합니다.</p></div>}
     </section><aside className="panel"><div className="panelhead"><h3>팀별 예산 & 명단</h3><span className="pill">{room?.budget_per_team ?? 30}P / 팀</span></div><div className="teams">{teams.map((t,i)=><div className="team" key={t.id} style={{'--team': ['#a69aff','#70a9ff','#e5a1ff'][i%3]}}><div className="teamtop"><strong><i/> {t.name}</strong><span className="money">{t.budget}P</span></div><div className="subrow"><span>사용 {Math.max(0, Number(room?.budget_per_team ?? 30)-Number(t.budget))}P</span><span>{t.roster_count}/{room?.team_size || 5}명</span></div><div className="bar"><span style={{width:`${Math.min(100,(Number(room?.budget_per_team ?? 30)-Number(t.budget))/Math.max(1,Number(room?.budget_per_team ?? 30))*100)}%`}}/></div><p className="captain">팀장: {t.captain_name || '미지정'}</p><div className="roster-capacity"><span>팀 구성 현황</span><strong>{t.roster_count}/{room?.team_size || 5}명</strong><span>{Number(t.roster_count) >= Number(room?.team_size || 5) ? '정원 완료' : '추가 영입 가능'}</span></div><div className="team-roster-cards">{players.filter(p=>p.team_id===t.id||p.captain_team_id===t.id).map(p=><div className="roster-card" key={p.id}><div><strong>{p.name}</strong><small>{p.is_captain?"팀장":p.status==="sold"?"낙찰 선수":p.status==="auctioning"?"경매 중":"등록 선수"}</small>{!p.is_captain && <div className="roster-profile-meta"><span>{getRoomGameProfile(p)?.tier || '티어 미등록'}</span><b className={getRoomGameProfile(p)?.grade ? `grade-${getRoomGameProfile(p).grade}` : 'grade-unset'}>{getRoomGameProfile(p)?.grade ? `${getRoomGameProfile(p).grade}등급` : '등급 미지정'}</b></div>}</div><b>{p.is_captain?"CAPTAIN":p.sold_price!=null?p.sold_price+"P":"—"}</b></div>)}</div></div>)}</div></aside></div>
     <DiscordTeamResults supabase={supabase} room={room} teams={teams} players={players} isAdmin={isAdmin} />
