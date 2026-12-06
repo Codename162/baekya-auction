@@ -607,3 +607,28 @@ BEGIN
   );
 END;
 $schedule$;
+
+-- pg_cron does not purge its run history automatically.
+-- Keep only the last 2 days; run this cleanup every hour at minute 17.
+DO $schedule_cleanup$
+DECLARE
+  existing_job_id bigint;
+BEGIN
+  SELECT jobid INTO existing_job_id
+  FROM cron.job
+  WHERE jobname = 'baekya-cron-history-cleanup';
+
+  IF existing_job_id IS NOT NULL THEN
+    PERFORM cron.unschedule(existing_job_id);
+  END IF;
+
+  PERFORM cron.schedule(
+    'baekya-cron-history-cleanup',
+    '17 * * * *',
+    $cleanup$
+      DELETE FROM cron.job_run_details
+      WHERE end_time < now() - interval '2 days';
+    $cleanup$
+  );
+END;
+$schedule_cleanup$;
