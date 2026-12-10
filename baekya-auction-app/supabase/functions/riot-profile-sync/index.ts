@@ -368,7 +368,7 @@ Deno.serve(async (req: Request) => {
       await fetch(accountPatchUrl, {
         method: "PATCH",
         headers: { ...dbHeaders, Prefer: "return=minimal" },
-        body: JSON.stringify({ ...profile, updated_at: new Date().toISOString() }),
+        body: JSON.stringify({ ...accountPayload(profile), updated_at: new Date().toISOString() }),
       });
     }
 
