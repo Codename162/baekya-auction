@@ -1,0 +1,40 @@
+
+.destruction-parties,.destruction-tournament{display:grid;gap:14px;margin-top:18px}
+.destruction-party-create{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:14px;border:1px solid var(--border,#343945);border-radius:12px}
+.destruction-party-create .field{flex:1;min-width:220px}
+.destruction-party-create .tiny{flex-basis:100%;margin:0}
+.destruction-my-party,.destruction-party-card,.destruction-team-card,.destruction-match-card{padding:14px;border:1px solid var(--border,#343945);border-radius:12px;background:var(--surface-2,rgba(128,128,128,.05))}
+.destruction-party-roster{display:grid;gap:8px;margin:12px 0}
+.destruction-party-member{display:flex;align-items:center;gap:10px;min-width:0}
+.destruction-party-member .grow{min-width:0;display:grid;gap:3px}
+.destruction-party-member strong{display:flex;align-items:center;gap:5px}
+.destruction-party-member small,.destruction-party-card small,.destruction-team-card small{color:var(--muted,#a0a6b2);font-size:11px}
+.destruction-party-avatar{width:32px;height:32px;flex:0 0 32px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--surface,#20242c)}
+.destruction-party-avatar img{width:100%;height:100%;object-fit:cover}
+.destruction-party-member-actions,.destruction-party-actions{display:flex;gap:6px;flex-wrap:wrap}
+.destruction-party-actions{margin-top:12px}
+.destruction-party-list,.destruction-party-review{display:grid;gap:10px}
+.destruction-party-card{display:grid;gap:8px}
+.destruction-party-card>.panelhead{margin:0}
+.destruction-party-card>.field{margin-top:6px}
+.destruction-party-member.compact{gap:8px}
+.destruction-tournament-teams{display:grid;gap:10px}
+.destruction-team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.destruction-team-card{display:grid;gap:5px}
+.destruction-team-card>span{font-size:12px;color:var(--muted,#a0a6b2)}
+.destruction-champion{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--accent,#8575ff);border-radius:12px}
+.destruction-champion div{display:grid;gap:3px;flex:1}
+.destruction-champion small{color:var(--muted,#a0a6b2)}
+.destruction-bracket{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:start}
+.destruction-round{display:grid;gap:10px}
+.destruction-round h5{margin:0;font-size:14px}
+.destruction-match-card{display:grid;gap:8px}
+.destruction-match-title{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:11px;color:var(--muted,#a0a6b2)}
+.destruction-match-team{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--surface,#171b24)}
+.destruction-match-team.winner{outline:1px solid var(--accent,#8575ff)}
+.destruction-match-bye{font-size:12px;color:var(--muted,#a0a6b2);padding:6px 10px}
+.destruction-score-editor{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:6px}
+.destruction-score-editor label{display:grid;gap:4px;font-size:11px;color:var(--muted,#a0a6b2)}
+.destruction-score-editor input{width:70px}
+.destruction-score-editor .btn{margin-left:auto}
+@media(max-width:640px){.destruction-party-create{align-items:stretch}.destruction-party-create .field{min-width:100%}.destruction-party-actions .btn{flex:1}.destruction-bracket{grid-template-columns:1fr}.destruction-score-editor .btn{width:100%;margin-left:0}}
