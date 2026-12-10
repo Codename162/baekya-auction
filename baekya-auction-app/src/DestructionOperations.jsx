@@ -328,7 +328,7 @@ export default function DestructionOperations({ supabase, session, profile, even
           {event.status !== 'finished' && <button className="btn ghost" type="button" disabled={busy} onClick={() => setEventStatus('finished')}>대회 종료</button>}
         </div>}
       </div>
-      {isAdmin && !matches.length && <button className="btn primary" type="button" disabled={busy || event.status === 'recruiting'} onClick={generateBracket}><Swords size={15}/> 대진표 자동 생성 ({readyParties.length}개 확정 파티)</button>}
+      {isAdmin && !matches.length && <button className="btn primary" type="button" disabled={busy || !['closed','ongoing'].includes(event.status)} onClick={generateBracket}><Swords size={15}/> 대진표 자동 생성 ({readyParties.length}개 확정 파티)</button>}
       {matches.length === 0 ? <div className="empty">대진표가 아직 생성되지 않았습니다. 모집을 마감한 뒤 관리자가 생성할 수 있습니다.</div> : <div className="destruction-match-list">
         {matchRows.map(match => <article className="destruction-match-card" key={match.id}>
           <div className="destruction-match-title"><strong>{match.round_number}라운드 · {match.match_number}경기</strong><span className="pill">{match.status === 'finished' ? '경기 종료' : match.status === 'live' ? '진행 중' : '예정'}</span></div>
