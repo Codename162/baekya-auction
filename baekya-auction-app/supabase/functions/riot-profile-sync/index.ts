@@ -14,10 +14,14 @@ const QUEUE_ID = 420;
 class AppError extends Error {
   code: string;
   status: number;
-  constructor(code: string, status = 400) {
+  stage?: string;
+  riotStatus?: number;
+  constructor(code: string, status = 400, stage?: string, riotStatus?: number) {
     super(code);
     this.code = code;
     this.status = status;
+    this.stage = stage;
+    this.riotStatus = riotStatus;
   }
 }
 
@@ -25,12 +29,13 @@ function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: corsHeaders });
 }
 
-async function riotJson(url: string, apiKey: string) {
+async function riotJson(url: string, apiKey: string, stage: string) {
   const response = await fetch(url, { headers: { "X-Riot-Token": apiKey } });
-  if (response.status === 403) throw new AppError("riot_key_invalid_or_expired", 502);
-  if (response.status === 429) throw new AppError("riot_rate_limited", 429);
-  if (response.status === 404) throw new AppError("riot_resource_not_found", 404);
-  if (!response.ok) throw new AppError("riot_api_unavailable", 502);
+  if (response.status === 403) throw new AppError("riot_forbidden", 502, stage, 403);
+  if (response.status === 401) throw new AppError("riot_unauthorized", 502, stage, 401);
+  if (response.status === 429) throw new AppError("riot_rate_limited", 429, stage, 429);
+  if (response.status === 404) throw new AppError("riot_resource_not_found", 404, stage, 404);
+  if (!response.ok) throw new AppError("riot_api_unavailable", 502, stage, response.status);
   return await response.json();
 }
 
@@ -45,7 +50,7 @@ async function getCurrentSoloGames(puuid: string, apiKey: string) {
     url.searchParams.set("queue", String(QUEUE_ID));
     url.searchParams.set("start", String(start));
     url.searchParams.set("count", String(pageSize));
-    const ids = await riotJson(url.toString(), apiKey);
+    const ids = await riotJson(url.toString(), apiKey, "match_history_lookup");
     if (!Array.isArray(ids)) throw new AppError("riot_api_unavailable", 502);
     total += ids.length;
     if (ids.length < pageSize) return total;
@@ -122,6 +127,7 @@ Deno.serve(async (req: Request) => {
       account = await riotJson(
         `https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
         riotKey,
+        "account_lookup",
       );
     } catch (error) {
       if (error instanceof AppError && error.code === "riot_resource_not_found") {
@@ -133,6 +139,7 @@ Deno.serve(async (req: Request) => {
     const summoner = await riotJson(
       `https://kr.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`,
       riotKey,
+      "summoner_lookup",
     );
 
     let leagueEntries: any[] = [];
@@ -140,6 +147,7 @@ Deno.serve(async (req: Request) => {
       const entries = await riotJson(
         `https://kr.api.riotgames.com/lol/league/v4/entries/by-summoner/${encodeURIComponent(summoner.id)}`,
         riotKey,
+        "league_lookup",
       );
       if (Array.isArray(entries)) leagueEntries = entries;
     } catch (error) {
@@ -196,7 +204,14 @@ Deno.serve(async (req: Request) => {
       registration: savedRows?.[0] ?? null,
     });
   } catch (error) {
-    if (error instanceof AppError) return json({ ok: false, error: error.code }, error.status);
+    if (error instanceof AppError) {
+      return json({
+        ok: false,
+        error: error.code,
+        stage: error.stage ?? null,
+        riot_status: error.riotStatus ?? null,
+      }, error.status);
+    }
     return json({ ok: false, error: "riot_api_unavailable" }, 502);
   }
 });
