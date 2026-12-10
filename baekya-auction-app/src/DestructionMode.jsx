@@ -4,6 +4,7 @@ import {
   Search, History, Link2, AlertTriangle, ChevronDown, Activity, UserRound
 } from 'lucide-react';
 import './DestructionMode.css';
+import DestructionOperations from './DestructionOperations.jsx';
 
 const STATUS_LABELS = { pending: '확인 대기', approved: '승인', rejected: '반려' };
 const STATUS_FILTERS = [
@@ -297,8 +298,10 @@ export default function DestructionMode({ supabase, session, profile }) {
       <span>2026 랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
       <span className={'event-status ' + mine.verification_status}>{STATUS_LABELS[mine.verification_status]}</span>
       {mine.verification_status === 'approved' && <span>패널티 {Number(mine.penalty_points).toFixed(1)}점</span>}
-      <span className="tiny">계정 소유권은 Riot Sign On 인증 전까지 확정되지 않습니다.</span>
+      <span className="tiny">Riot 공개 API로 조회한 계정 정보이며, 계정 소유 여부를 별도로 인증한 것은 아닙니다.</span>
     </div>}
+
+    {current && <DestructionOperations supabase={supabase} session={session} profile={profile} event={current} registrations={registrations} onRefresh={() => load(selected)} />}
 
     {current && <div className="destruction-list">
       <div className="panelhead">
@@ -384,6 +387,6 @@ export default function DestructionMode({ supabase, session, profile }) {
         </article>;
       })}
     </div>}
-    <p className="tiny destruction-note">Riot 공개 API는 Riot ID와 전적을 조회하지만 계정 소유권 자체를 증명하지는 않습니다. 현재 연결은 Discord 로그인 계정 기준이며, 실제 소유권 인증은 Riot Sign On(RSO) 연동이 필요합니다.</p>
+    <p className="tiny destruction-note">Riot 공개 API는 Riot ID와 전적 정보를 조회하지만 계정 소유 여부를 별도로 인증하지는 않습니다.</p>
   </section>;
 }
