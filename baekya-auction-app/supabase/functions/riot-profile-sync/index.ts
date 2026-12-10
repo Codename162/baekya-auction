@@ -136,16 +136,12 @@ Deno.serve(async (req: Request) => {
       throw error;
     }
 
-    const summoner = await riotJson(
-      `https://kr.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`,
-      riotKey,
-      "summoner_lookup",
-    );
-
+    // League-V4 now supports PUUID lookup. Avoid the legacy by-summoner route,
+    // which depends on Summoner IDs and is no longer supported.
     let leagueEntries: any[] = [];
     try {
       const entries = await riotJson(
-        `https://kr.api.riotgames.com/lol/league/v4/entries/by-summoner/${encodeURIComponent(summoner.id)}`,
+        `https://kr.api.riotgames.com/lol/league/v4/entries/by-puuid/${encodeURIComponent(account.puuid)}`,
         riotKey,
         "league_lookup",
       );
