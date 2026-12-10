@@ -98,7 +98,8 @@ export default function DestructionOperations({ supabase, session, profile, even
     ['pending','approved'].includes(row.membership_status));
   const myRegistration = registrations.find(row => row.user_id === session?.user?.id);
   const approvedRegistration = myRegistration?.verification_status === 'approved' && myRegistration.attendance_status === 'registered';
-  const readyParties = partyGroups.filter(p => p.members.filter(m => m.membership_status === 'approved').length === 5);
+  const activeMember = m => m.membership_status === 'approved' && ['registered','checked_in'].includes(m.attendance_status || 'registered');
+  const readyParties = partyGroups.filter(p => p.members.filter(activeMember).length === 5);
 
   const runRpc = async (name, args, successText) => {
     setBusy(true); setError(''); setNotice('');
@@ -197,7 +198,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     }
     const byeCount = size - ordered.length;
     ordered.forEach((party, index) => {
-      const slot = index < byeCount ? index * 2 : byeCount + (index - byeCount) * 2;
+      const slot = index < byeCount ? index * 2 : byeCount * 2 + (index - byeCount);
       const match = rounds[0][Math.floor(slot / 2)];
       if (slot % 2 === 0) match.team_a_id = party.id;
       else match.team_b_id = party.id;
@@ -293,7 +294,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       {myPartyMembership && <p className="tiny">현재 가입 상태: <strong>{myPartyMembership.party_name}</strong> · {myPartyMembership.membership_status === 'pending' ? '파티장 승인 대기' : '파티 소속'}</p>}
       {partyGroups.length === 0 ? <div className="empty">아직 생성된 파티가 없습니다.</div> : <div className="destruction-party-grid">
         {partyGroups.map(party => {
-          const approved = party.members.filter(m => m.membership_status === 'approved');
+          const approved = party.members.filter(activeMember);
           const pending = party.members.filter(m => m.membership_status === 'pending');
           const mine = party.members.find(m => m.member_user_id === session?.user?.id);
           const isCaptain = party.captainId === session?.user?.id;
@@ -304,7 +305,7 @@ export default function DestructionOperations({ supabase, session, profile, even
               {party.members.map(member => <div className="destruction-party-member" key={member.membership_id}>
                 {member.avatar_url ? <img src={member.avatar_url} alt=""/> : <span className="destruction-avatar destruction-avatar-fallback"><Users size={14}/></span>}
                 <div className="grow"><strong>{member.discord_username || '백야 회원'} {member.member_user_id === party.captainId && '👑'}</strong><small>{member.riot_id} · {member.tier} · 시즌 {member.current_season_solo_games}판</small></div>
-                <span className={'event-status ' + member.membership_status}>{member.membership_status === 'approved' ? '가입' : member.membership_status === 'pending' ? '대기' : '거절'}</span>
+                <span className={'event-status ' + member.membership_status}>{member.membership_status === 'approved' ? (member.attendance_status === 'no_show' ? '노쇼' : member.attendance_status === 'withdrawn' ? '중도 포기' : member.attendance_status === 'cancelled' ? '취소' : '가입') : member.membership_status === 'pending' ? '대기' : '거절'}</span>
                 {isCaptain && member.membership_status === 'pending' && <span className="destruction-party-actions">
                   <button className="btn ghost" type="button" disabled={busy} onClick={() => reviewJoin(member.membership_id,true)} title="승인"><Check size={14}/></button>
                   <button className="btn danger" type="button" disabled={busy} onClick={() => reviewJoin(member.membership_id,false)} title="거절"><X size={14}/></button>
