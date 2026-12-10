@@ -50,7 +50,8 @@ export default function DestructionMode({ supabase, session, profile }) {
     } else {
       const messages = {
         riot_api_key_missing:'Supabase Secrets에 RIOT_API_KEY가 없습니다.',
-        riot_key_invalid_or_expired:'Riot API 키가 만료됐거나 유효하지 않습니다. 개발 키를 새로 발급해 등록해 주세요.',
+        riot_forbidden:'Riot API 요청 권한이 거부되었습니다.',
+        riot_unauthorized:'Riot API 인증이 거부되었습니다.',
         riot_rate_limited:'Riot API 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',
         riot_api_unreachable:'Riot API 서버에 연결할 수 없습니다.'
       };
@@ -82,12 +83,26 @@ export default function DestructionMode({ supabase, session, profile }) {
         riot_api_unavailable:'Riot API에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
         registration_save_failed:'조회는 완료했지만 참가 신청 저장에 실패했습니다. 운영진에게 알려 주세요.'
       };
+      const formatRiotError = payload => {
+        const stages = {
+          account_lookup:'Riot ID 계정 조회',
+          summoner_lookup:'소환사 정보 조회',
+          league_lookup:'솔로 랭크 티어 조회',
+          match_history_lookup:'이번 시즌 랭크 판수 조회'
+        };
+        if (payload?.error === 'riot_forbidden' || payload?.error === 'riot_unauthorized') {
+          const stage = stages[payload.stage] || payload.stage || '알 수 없는';
+          const status = payload.riot_status || (payload.error === 'riot_forbidden' ? 403 : 401);
+          return `Riot API ${stage} 단계에서 HTTP ${status} 응답을 받았습니다. 키 자체의 문제인지 해당 API 접근 권한/경로 문제인지 추가 확인이 필요합니다.`;
+        }
+        return messages[payload?.error] || 'Riot 정보 조회 또는 참가 신청에 실패했습니다.';
+      };
       if(invokeError) {
         let payload=null;
         try { payload=await invokeError.context?.json(); } catch {}
-        throw new Error(messages[payload?.error]||invokeError.message||'Riot API 조회에 실패했습니다.');
+        throw new Error(payload?.error ? formatRiotError(payload) : (invokeError.message||'Riot API 조회에 실패했습니다.'));
       }
-      if(!data?.ok) throw new Error(messages[data?.error]||'Riot 정보 조회 또는 참가 신청에 실패했습니다.');
+      if(!data?.ok) throw new Error(formatRiotError(data));
       const p=data.profile;
       setNotice('Riot API 조회 및 참가 신청 완료: '+p.tier+' · 이번 시즌 솔로랭크 '+p.soloGames+'판. 계정 소유권은 별도 확인 대기 상태입니다.');
       setRiotId('');
