@@ -12,7 +12,7 @@ const TIER_LABELS = {
 const TIER_RANK = Object.fromEntries(TIER_KEYS.map((key, index) => [key, index]));
 const rankKey = tier => {
   const value = String(tier || '').toUpperCase();
-  return TIER_KEYS.find(key => value.includes(key)) ||
+  return [...TIER_KEYS].sort((a,b) => b.length-a.length).find(key => value.includes(key)) ||
     (value.includes('아이언') ? 'IRON' : value.includes('브론즈') ? 'BRONZE' :
       value.includes('실버') ? 'SILVER' : value.includes('골드') ? 'GOLD' :
       value.includes('플래티넘') ? 'PLATINUM' : value.includes('에메랄드') ? 'EMERALD' :
@@ -194,9 +194,11 @@ export default function DestructionOperations({ supabase, session, profile, even
         score_a: 0, score_b: 0, status: 'scheduled', winner_team_id: null,
       })));
     }
+    const byeCount = size - ordered.length;
     ordered.forEach((party, index) => {
-      const match = rounds[0][Math.floor(index / 2)];
-      if (index % 2 === 0) match.team_a_id = party.id;
+      const slot = index < byeCount ? index * 2 : byeCount + (index - byeCount) * 2;
+      const match = rounds[0][Math.floor(slot / 2)];
+      if (slot % 2 === 0) match.team_a_id = party.id;
       else match.team_b_id = party.id;
     });
     for (let round = 0; round < rounds.length - 1; round++) {
@@ -238,12 +240,13 @@ export default function DestructionOperations({ supabase, session, profile, even
     if (updateError) setError(updateError.message);
     else {
       const next = matches.find(m => m.round_number === match.round_number + 1 && m.match_number === Math.ceil(match.match_number / 2));
+      let advanceFailed = false;
       if (next) {
         const field = match.match_number % 2 === 1 ? 'team_a_id' : 'team_b_id';
         const { error: advanceError } = await supabase.from('lol_destruction_matches').update({ [field]: winner, updated_at: new Date().toISOString() }).eq('id', next.id);
-        if (advanceError) setError('경기 결과는 저장했지만 다음 라운드 진출팀 반영에 실패했습니다: ' + advanceError.message);
+        if (advanceError) { setError('경기 결과는 저장했지만 다음 라운드 진출팀 반영에 실패했습니다: ' + advanceError.message); advanceFailed = true; }
       }
-      if (!error) setNotice('경기 결과를 저장하고 승리팀을 다음 라운드에 반영했습니다.');
+      if (!advanceFailed) setNotice('경기 결과를 저장하고 승리팀을 다음 라운드에 반영했습니다.');
       await load();
     }
     setBusy(false);
