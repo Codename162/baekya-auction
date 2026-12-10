@@ -214,11 +214,6 @@ export default function DestructionOperations({ supabase, session, profile, even
         }
       });
     }
-    const finalRound = rounds[rounds.length - 1];
-    if (finalRound?.length === 1 && Boolean(finalRound[0].team_a_id) !== Boolean(finalRound[0].team_b_id)) {
-      finalRound[0].winner_team_id = finalRound[0].team_a_id || finalRound[0].team_b_id;
-      finalRound[0].status = 'finished';
-    }
     const { error: insertError } = await supabase.from('lol_destruction_matches').insert(rounds.flat());
     if (insertError) setError(insertError.message);
     else { setNotice('단판 토너먼트 대진표를 생성했습니다. 부전승은 자동 반영했습니다.'); await load(); }
