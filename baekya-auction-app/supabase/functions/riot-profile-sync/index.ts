@@ -39,16 +39,24 @@ async function riotJson(url: string, apiKey: string, stage: string) {
   return await response.json();
 }
 
+function tierLabel(tier: string, division?: string) {
+  const names: Record<string, string> = {
+    IRON: "아이언", BRONZE: "브론즈", SILVER: "실버", GOLD: "골드",
+    PLATINUM: "플래티넘", EMERALD: "에메랄드", DIAMOND: "다이아몬드",
+    MASTER: "마스터", GRANDMASTER: "그랜드마스터", CHALLENGER: "챌린저",
+  };
+  return `${names[tier] ?? tier}${division ? ` ${division}` : ""}`;
+}
+
 async function getCurrentSoloGames(puuid: string, apiKey: string) {
   let total = 0;
   const pageSize = 100;
   const maxPages = 50;
   for (let page = 0; page < maxPages; page++) {
-    const start = page * pageSize;
     const url = new URL(`https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids`);
     url.searchParams.set("startTime", String(SEASON_START));
     url.searchParams.set("queue", String(QUEUE_ID));
-    url.searchParams.set("start", String(start));
+    url.searchParams.set("start", String(page * pageSize));
     url.searchParams.set("count", String(pageSize));
     const ids = await riotJson(url.toString(), apiKey, "match_history_lookup");
     if (!Array.isArray(ids)) throw new AppError("riot_api_unavailable", 502);
@@ -56,6 +64,70 @@ async function getCurrentSoloGames(puuid: string, apiKey: string) {
     if (ids.length < pageSize) return total;
   }
   throw new AppError("too_many_matches_to_count", 422);
+}
+
+async function getRiotProfileById(riotId: string, apiKey: string) {
+  const splitAt = riotId.lastIndexOf("#");
+  if (splitAt < 1 || splitAt === riotId.length - 1) throw new AppError("riot_id_invalid");
+  const gameName = riotId.slice(0, splitAt).trim();
+  const tagLine = riotId.slice(splitAt + 1).trim();
+  if (!gameName || !tagLine || gameName.length > 64 || tagLine.length > 16) {
+    throw new AppError("riot_id_invalid");
+  }
+  const account = await riotJson(
+    `https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
+    apiKey,
+    "account_lookup",
+  );
+  return await getRiotProfileByPuuid(account.puuid, apiKey);
+}
+
+async function getRiotProfileByPuuid(puuid: string, apiKey: string) {
+  const account = await riotJson(
+    `https://asia.api.riotgames.com/riot/account/v1/accounts/by-puuid/${encodeURIComponent(puuid)}`,
+    apiKey,
+    "account_lookup",
+  );
+  const entries = await riotJson(
+    `https://kr.api.riotgames.com/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`,
+    apiKey,
+    "league_lookup",
+  );
+  const soloEntry = Array.isArray(entries)
+    ? entries.find((entry: any) => entry.queueType === "RANKED_SOLO_5x5")
+    : null;
+  const tier = soloEntry ? tierLabel(soloEntry.tier, soloEntry.rank) : "언랭크";
+  const soloGames = await getCurrentSoloGames(puuid, apiKey);
+  return {
+    puuid,
+    riot_id: `${account.gameName}#${account.tagLine}`,
+    tier,
+    current_season_solo_games: soloGames,
+    wins: soloEntry?.wins ?? 0,
+    losses: soloEntry?.losses ?? 0,
+    league_points: soloEntry?.leaguePoints ?? 0,
+    season: SEASON_KEY,
+    last_synced_at: new Date().toISOString(),
+  };
+}
+
+async function restRows(url: URL, headers: Record<string, string>, stage = "database_lookup") {
+  const response = await fetch(url, { headers });
+  if (!response.ok) throw new AppError("database_unavailable", 500, stage, response.status);
+  return await response.json();
+}
+
+function accountPayload(profile: Record<string, any>) {
+  return {
+    puuid: profile.puuid,
+    riot_id: profile.riot_id,
+    tier: profile.tier,
+    current_season_solo_games: profile.current_season_solo_games,
+    wins: profile.wins,
+    losses: profile.losses,
+    league_points: profile.league_points,
+    last_synced_at: profile.last_synced_at,
+  };
 }
 
 Deno.serve(async (req: Request) => {
@@ -81,32 +153,164 @@ Deno.serve(async (req: Request) => {
     const userId = user?.id;
     if (!userId) return json({ ok: false, error: "unauthorized" }, 401);
 
-    const body = await req.json().catch(() => ({}));
-    const eventId = String(body?.eventId ?? "").trim();
-    const inputRiotId = String(body?.riotId ?? "").trim();
-    const splitAt = inputRiotId.lastIndexOf("#");
-    if (!eventId) return json({ ok: false, error: "event_required" }, 400);
-    if (splitAt < 1 || splitAt === inputRiotId.length - 1) {
-      return json({ ok: false, error: "riot_id_invalid" }, 400);
-    }
-    const gameName = inputRiotId.slice(0, splitAt).trim();
-    const tagLine = inputRiotId.slice(splitAt + 1).trim();
-    if (!gameName || !tagLine || gameName.length > 64 || tagLine.length > 16) {
-      return json({ ok: false, error: "riot_id_invalid" }, 400);
-    }
-
     const dbHeaders = {
       apikey: serviceKey,
       Authorization: `Bearer ${serviceKey}`,
       "Content-Type": "application/json",
     };
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action ?? "register");
+    const isAdminUrl = new URL(`${supabaseUrl}/rest/v1/profiles`);
+    isAdminUrl.searchParams.set("id", `eq.${userId}`);
+    isAdminUrl.searchParams.set("select", "role");
+    isAdminUrl.searchParams.set("limit", "1");
+    const callerProfiles = await restRows(isAdminUrl, dbHeaders);
+    const callerIsAdmin = callerProfiles?.[0]?.role === "admin";
+
+    if (action === "refresh") {
+      const registrationId = String(body?.registrationId ?? "").trim();
+      if (!registrationId) return json({ ok: false, error: "registration_required" }, 400);
+      const regUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_registrations`);
+      regUrl.searchParams.set("id", `eq.${registrationId}`);
+      regUrl.searchParams.set("select", "id,event_id,user_id,riot_id,tier,puuid");
+      regUrl.searchParams.set("limit", "1");
+      const regs = await restRows(regUrl, dbHeaders);
+      const registration = regs?.[0];
+      if (!registration) return json({ ok: false, error: "registration_not_found" }, 404);
+      if (!callerIsAdmin && registration.user_id !== userId) return json({ ok: false, error: "forbidden" }, 403);
+
+      const accountUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+      accountUrl.searchParams.set("user_id", `eq.${registration.user_id}`);
+      accountUrl.searchParams.set("select", "user_id,puuid,riot_id,tier");
+      accountUrl.searchParams.set("limit", "1");
+      const linkedAccounts = await restRows(accountUrl, dbHeaders);
+      const linked = linkedAccounts?.[0];
+      const puuid = linked?.puuid ?? registration.puuid;
+      if (!puuid) return json({ ok: false, error: "riot_account_relink_required" }, 409);
+      const profile = await getRiotProfileByPuuid(puuid, riotKey);
+      const previousTier = linked?.tier ?? registration.tier;
+      const changedTier = previousTier !== profile.tier;
+      const accountPatch = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+      accountPatch.searchParams.set("user_id", `eq.${registration.user_id}`);
+      const patchAccount = await fetch(accountPatch, {
+        method: "PATCH",
+        headers: { ...dbHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify({ ...accountPayload(profile), updated_at: new Date().toISOString() }),
+      });
+      if (!patchAccount.ok) throw new AppError("database_unavailable", 500, "account_update", patchAccount.status);
+
+      const regsPatch = new URL(`${supabaseUrl}/rest/v1/lol_destruction_registrations`);
+      regsPatch.searchParams.set("user_id", `eq.${registration.user_id}`);
+      const regPatchBody: Record<string, unknown> = {
+        riot_id: profile.riot_id,
+        puuid: profile.puuid,
+        tier: profile.tier,
+        current_season_solo_games: profile.current_season_solo_games,
+        wins: profile.wins,
+        losses: profile.losses,
+        league_points: profile.league_points,
+        last_synced_at: profile.last_synced_at,
+        updated_at: new Date().toISOString(),
+      };
+      if (changedTier) regPatchBody.tier_changed_at = new Date().toISOString();
+      const patchRegs = await fetch(regsPatch, {
+        method: "PATCH",
+        headers: { ...dbHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify(regPatchBody),
+      });
+      if (!patchRegs.ok) throw new AppError("database_unavailable", 500, "registration_update", patchRegs.status);
+
+      const history = {
+        user_id: registration.user_id,
+        event_id: registration.event_id,
+        changed_by: userId,
+        change_type: changedTier ? "tier_changed" : "stats_refreshed",
+        before_data: { tier: previousTier },
+        after_data: profile,
+        note: changedTier ? "Riot API 재조회 중 티어 변경 감지" : "Riot API 참가자 정보 갱신",
+      };
+      await fetch(`${supabaseUrl}/rest/v1/lol_destruction_participant_history`, {
+        method: "POST",
+        headers: { ...dbHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify(history),
+      });
+      return json({ ok: true, profile, tierChanged: changedTier, previousTier });
+    }
+
+    if (action === "admin_relink") {
+      if (!callerIsAdmin) return json({ ok: false, error: "forbidden" }, 403);
+      const targetUserId = String(body?.userId ?? "").trim();
+      const riotId = String(body?.riotId ?? "").trim();
+      if (!targetUserId || !riotId) return json({ ok: false, error: "invalid_relink_request" }, 400);
+      const profile = await getRiotProfileById(riotId, riotKey);
+
+      const ownerUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+      ownerUrl.searchParams.set("puuid", `eq.${profile.puuid}`);
+      ownerUrl.searchParams.set("select", "user_id,riot_id");
+      ownerUrl.searchParams.set("limit", "1");
+      const owners = await restRows(ownerUrl, dbHeaders);
+      if (owners?.[0] && owners[0].user_id !== targetUserId) {
+        return json({ ok: false, error: "riot_account_linked_to_other_user" }, 409);
+      }
+
+      const oldUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+      oldUrl.searchParams.set("user_id", `eq.${targetUserId}`);
+      oldUrl.searchParams.set("select", "user_id,puuid,riot_id,tier");
+      oldUrl.searchParams.set("limit", "1");
+      const oldRows = await restRows(oldUrl, dbHeaders);
+      const old = oldRows?.[0];
+      const accountWriteUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+      accountWriteUrl.searchParams.set("on_conflict", "user_id");
+      const accountWrite = await fetch(accountWriteUrl, {
+        method: "POST",
+        headers: { ...dbHeaders, Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ user_id: targetUserId, ...accountPayload(profile), updated_at: new Date().toISOString() }),
+      });
+      if (!accountWrite.ok) {
+        if (accountWrite.status === 409) return json({ ok: false, error: "riot_id_already_linked" }, 409);
+        throw new AppError("database_unavailable", 500, "account_relink", accountWrite.status);
+      }
+
+      const regsPatch = new URL(`${supabaseUrl}/rest/v1/lol_destruction_registrations`);
+      regsPatch.searchParams.set("user_id", `eq.${targetUserId}`);
+      const patch = await fetch(regsPatch, {
+        method: "PATCH",
+        headers: { ...dbHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify({
+          riot_id: profile.riot_id, puuid: profile.puuid, tier: profile.tier,
+          current_season_solo_games: profile.current_season_solo_games,
+          wins: profile.wins, losses: profile.losses, league_points: profile.league_points,
+          last_synced_at: profile.last_synced_at, updated_at: new Date().toISOString(),
+          ...(old?.tier && old.tier !== profile.tier ? { tier_changed_at: new Date().toISOString() } : {}),
+        }),
+      });
+      if (!patch.ok) throw new AppError("database_unavailable", 500, "registration_relink", patch.status);
+
+      await fetch(`${supabaseUrl}/rest/v1/lol_destruction_participant_history`, {
+        method: "POST",
+        headers: { ...dbHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify({
+          user_id: targetUserId,
+          changed_by: userId,
+          change_type: old ? "account_changed" : "account_linked",
+          before_data: old ?? {},
+          after_data: profile,
+          note: old ? "운영진이 참가자의 Riot 계정을 변경함" : "운영진이 참가자의 Riot 계정을 연결함",
+        }),
+      });
+      return json({ ok: true, profile, accountChanged: Boolean(old) });
+    }
+
+    if (action !== "register") return json({ ok: false, error: "unsupported_action" }, 400);
+    const eventId = String(body?.eventId ?? "").trim();
+    const riotId = String(body?.riotId ?? "").trim();
+    if (!eventId) return json({ ok: false, error: "event_required" }, 400);
+
     const eventUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_events`);
     eventUrl.searchParams.set("id", `eq.${eventId}`);
     eventUrl.searchParams.set("select", "id,status");
     eventUrl.searchParams.set("limit", "1");
-    const eventResponse = await fetch(eventUrl, { headers: dbHeaders });
-    if (!eventResponse.ok) throw new AppError("database_unavailable", 500);
-    const events = await eventResponse.json();
+    const events = await restRows(eventUrl, dbHeaders);
     if (!events?.length || events[0].status !== "recruiting") {
       return json({ ok: false, error: "event_not_open" }, 409);
     }
@@ -116,97 +320,91 @@ Deno.serve(async (req: Request) => {
     existingUrl.searchParams.set("user_id", `eq.${userId}`);
     existingUrl.searchParams.set("select", "id");
     existingUrl.searchParams.set("limit", "1");
-    const existingResponse = await fetch(existingUrl, { headers: dbHeaders });
-    if (!existingResponse.ok) throw new AppError("database_unavailable", 500);
-    if ((await existingResponse.json()).length) {
+    if ((await restRows(existingUrl, dbHeaders)).length) {
       return json({ ok: false, error: "registration_exists" }, 409);
     }
 
-    let account: any;
-    try {
-      account = await riotJson(
-        `https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
-        riotKey,
-        "account_lookup",
-      );
-    } catch (error) {
-      if (error instanceof AppError && error.code === "riot_resource_not_found") {
-        return json({ ok: false, error: "riot_account_not_found" }, 404);
+    const profile = await getRiotProfileById(riotId, riotKey);
+    const linkedByUserUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+    linkedByUserUrl.searchParams.set("user_id", `eq.${userId}`);
+    linkedByUserUrl.searchParams.set("select", "user_id,puuid,riot_id,tier");
+    linkedByUserUrl.searchParams.set("limit", "1");
+    const linkedByUser = (await restRows(linkedByUserUrl, dbHeaders))?.[0];
+    if (linkedByUser && linkedByUser.puuid !== profile.puuid) {
+      return json({ ok: false, error: "riot_account_change_requires_admin" }, 409);
+    }
+
+    const linkedByPuuidUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+    linkedByPuuidUrl.searchParams.set("puuid", `eq.${profile.puuid}`);
+    linkedByPuuidUrl.searchParams.set("select", "user_id,riot_id");
+    linkedByPuuidUrl.searchParams.set("limit", "1");
+    const linkedByPuuid = (await restRows(linkedByPuuidUrl, dbHeaders))?.[0];
+    if (linkedByPuuid && linkedByPuuid.user_id !== userId) {
+      return json({ ok: false, error: "riot_account_linked_to_other_user" }, 409);
+    }
+
+    if (!linkedByUser) {
+      const accountInsert = await fetch(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`, {
+        method: "POST",
+        headers: { ...dbHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify({ user_id: userId, ...accountPayload(profile) }),
+      });
+      if (!accountInsert.ok) {
+        if (accountInsert.status === 409) return json({ ok: false, error: "riot_account_linked_to_other_user" }, 409);
+        throw new AppError("database_unavailable", 500, "account_link", accountInsert.status);
       }
-      throw error;
+      await fetch(`${supabaseUrl}/rest/v1/lol_destruction_participant_history`, {
+        method: "POST",
+        headers: { ...dbHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify({
+          user_id: userId, event_id: eventId, changed_by: userId,
+          change_type: "account_linked", before_data: {}, after_data: profile,
+          note: "참가 신청과 함께 Riot 계정을 Discord 로그인 계정에 연결함",
+        }),
+      });
+    } else {
+      const accountPatchUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+      accountPatchUrl.searchParams.set("user_id", `eq.${userId}`);
+      await fetch(accountPatchUrl, {
+        method: "PATCH",
+        headers: { ...dbHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify({ ...accountPayload(profile), updated_at: new Date().toISOString() }),
+      });
     }
-
-    // League-V4 now supports PUUID lookup. Avoid the legacy by-summoner route,
-    // which depends on Summoner IDs and is no longer supported.
-    let leagueEntries: any[] = [];
-    try {
-      const entries = await riotJson(
-        `https://kr.api.riotgames.com/lol/league/v4/entries/by-puuid/${encodeURIComponent(account.puuid)}`,
-        riotKey,
-        "league_lookup",
-      );
-      if (Array.isArray(entries)) leagueEntries = entries;
-    } catch (error) {
-      if (!(error instanceof AppError && error.code === "riot_resource_not_found")) throw error;
-    }
-
-    const soloEntry = leagueEntries.find((entry) => entry.queueType === "RANKED_SOLO_5x5");
-    const tierNames: Record<string, string> = {
-      IRON: "아이언", BRONZE: "브론즈", SILVER: "실버", GOLD: "골드",
-      PLATINUM: "플래티넘", EMERALD: "에메랄드", DIAMOND: "다이아몬드",
-      MASTER: "마스터", GRANDMASTER: "그랜드마스터", CHALLENGER: "챌린저",
-    };
-    const tier = soloEntry
-      ? `${tierNames[soloEntry.tier] ?? soloEntry.tier}${soloEntry.rank ? ` ${soloEntry.rank}` : ""}`
-      : "언랭크";
-    const soloGames = await getCurrentSoloGames(account.puuid, riotKey);
 
     const registration = {
-      event_id: eventId,
-      user_id: userId,
-      riot_id: `${account.gameName}#${account.tagLine}`,
-      tier,
-      current_season_solo_games: soloGames,
-      verification_status: "pending",
-      penalty_points: 0,
-      verification_note: "Riot 공개 API 자동 조회 완료. Riot ID 조회이며 계정 소유권은 RSO 연동 전까지 미확인.",
+      event_id: eventId, user_id: userId, riot_id: profile.riot_id, puuid: profile.puuid,
+      tier: profile.tier, tier_at_registration: profile.tier,
+      current_season_solo_games: profile.current_season_solo_games,
+      wins: profile.wins, losses: profile.losses, league_points: profile.league_points,
+      last_synced_at: profile.last_synced_at,
+      verification_status: "pending", penalty_points: 0,
+      verification_note: "Riot 공개 API 자동 조회 완료. Riot ID와 Discord 계정을 연결했으며, 본인 소유 여부는 RSO 인증 전까지 미확인.",
     };
-    const insertResponse = await fetch(
-      `${supabaseUrl}/rest/v1/lol_destruction_registrations`,
-      {
-        method: "POST",
-        headers: { ...dbHeaders, Prefer: "return=representation" },
-        body: JSON.stringify(registration),
-      },
-    );
-    if (insertResponse.status === 409) return json({ ok: false, error: "registration_exists" }, 409);
-    if (!insertResponse.ok) throw new AppError("registration_save_failed", 500);
+    const insertResponse = await fetch(`${supabaseUrl}/rest/v1/lol_destruction_registrations`, {
+      method: "POST",
+      headers: { ...dbHeaders, Prefer: "return=representation" },
+      body: JSON.stringify(registration),
+    });
+    if (!insertResponse.ok) {
+      if (insertResponse.status === 409) return json({ ok: false, error: "riot_account_already_registered" }, 409);
+      throw new AppError("registration_save_failed", 500, "registration_save", insertResponse.status);
+    }
     const savedRows = await insertResponse.json();
-
     return json({
       ok: true,
       profile: {
-        riotId: registration.riot_id,
-        tier,
-        soloGames,
-        wins: soloEntry?.wins ?? 0,
-        losses: soloEntry?.losses ?? 0,
-        leaguePoints: soloEntry?.leaguePoints ?? 0,
-        season: SEASON_KEY,
-        seasonStart: new Date(SEASON_START * 1000).toISOString(),
-        checkedAt: new Date().toISOString(),
+        riotId: profile.riot_id, tier: profile.tier,
+        soloGames: profile.current_season_solo_games, wins: profile.wins,
+        losses: profile.losses, leaguePoints: profile.league_points,
+        season: profile.season, checkedAt: profile.last_synced_at,
         ownershipVerified: false,
       },
       registration: savedRows?.[0] ?? null,
     });
   } catch (error) {
     if (error instanceof AppError) {
-      return json({
-        ok: false,
-        error: error.code,
-        stage: error.stage ?? null,
-        riot_status: error.riotStatus ?? null,
-      }, error.status);
+      return json({ ok: false, error: error.code, stage: error.stage ?? null, riot_status: error.riotStatus ?? null }, error.status);
     }
     return json({ ok: false, error: "riot_api_unavailable" }, 502);
   }
