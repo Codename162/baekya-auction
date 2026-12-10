@@ -176,7 +176,7 @@ export default function DestructionMode({ supabase, session, profile }) {
         : errorMessage(payload?.error));
     } else {
       const p = data.profile;
-      setNotice(`참가 신청 완료 · ${p.tier} · ${p.soloGames}판 · 승률 ${winRate(p.wins, p.losses)}`);
+      setNotice(`참가 신청 완료 · ${p.tier} · 시즌 판수 ${p.soloGames}판 · 연간 랭크 승률 ${winRate(p.wins, p.losses)}`);
       setRiotId('');
       await load(selected);
     }
@@ -245,7 +245,7 @@ export default function DestructionMode({ supabase, session, profile }) {
       <div>
         <p className="eyebrow">BAEKYA · LOL DESTRUCTION</p>
         <h3><Swords size={20}/> 롤 멸망전</h3>
-        <p className="tiny">이번 시즌 솔로 랭크 전적을 자동 조회하고 Discord 계정과 Riot 계정을 연결해 참가자를 관리합니다.</p>
+        <p className="tiny">시즌 3 솔로 랭크 판수와 2026년 랭크 누적 승패를 구분해 조회하고 참가자를 관리합니다.</p>
       </div>
       <button className="btn ghost" type="button" onClick={() => load(selected)}><RefreshCw size={15}/> 새로고침</button>
     </div>
@@ -287,14 +287,14 @@ export default function DestructionMode({ supabase, session, profile }) {
     {current && !mine && current.status === 'recruiting' && <form className="destruction-apply" onSubmit={apply}>
       <strong><UserPlus size={17}/> Riot 계정 연결 및 참가 신청</strong>
       <label className="field">라이엇 ID<input value={riotId} onChange={e => setRiotId(e.target.value)} placeholder="게임이름#태그" minLength={3} maxLength={80} required/></label>
-      <p className="tiny">신청하면 Riot API에서 티어, LP, 이번 시즌 솔로 랭크 판수, 승·패를 조회합니다. Riot 계정은 현재 로그인한 Discord 계정에 연결됩니다. 이미 다른 참가자에게 연결된 Riot 계정은 등록할 수 없습니다.</p>
+      <p className="tiny">신청하면 Riot API에서 티어·LP·시즌 3 솔로 랭크 판수와 2026년 랭크 누적 승패를 조회합니다. 판수 패널티에는 시즌 3 판수만 사용합니다. Riot 계정은 현재 로그인한 Discord 계정에 연결되며, 다른 참가자에게 연결된 계정은 등록할 수 없습니다.</p>
       <button className="btn primary" disabled={busy || !riotId.trim()}>{busy ? 'Riot 정보 조회 중…' : '정보 조회 후 참가 신청'}</button>
     </form>}
 
     {mine && <div className="destruction-mine">
       <strong>내 참가 신청</strong>
       <span>{mine.riot_id} · {mine.tier} · 이번 시즌 {mine.current_season_solo_games}판</span>
-      <span>승 {mine.wins ?? 0} · 패 {mine.losses ?? 0} · 승률 {winRate(mine.wins, mine.losses)}</span>
+      <span>2026 랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
       <span className={'event-status ' + mine.verification_status}>{STATUS_LABELS[mine.verification_status]}</span>
       {mine.verification_status === 'approved' && <span>패널티 {Number(mine.penalty_points).toFixed(1)}점</span>}
       <span className="tiny">계정 소유권은 Riot Sign On 인증 전까지 확정되지 않습니다.</span>
@@ -326,9 +326,9 @@ export default function DestructionMode({ supabase, session, profile }) {
               <strong>{member?.discord_username || 'Discord 참가자'} <span className="destruction-muted">· {row.riot_id}</span></strong>
               <div className="destruction-metrics">
                 <span className={tierChanged ? 'destruction-tier-changed' : ''}>{row.tier}</span>
-                <span>시즌 {row.current_season_solo_games}판</span>
-                <span>승 {row.wins ?? 0} / 패 {row.losses ?? 0}</span>
-                <span>승률 {winRate(row.wins, row.losses)}</span>
+                <span>시즌 3 {row.current_season_solo_games}판</span>
+                <span>연간 {row.wins ?? 0}승 / {row.losses ?? 0}패</span>
+                <span>연간 승률 {winRate(row.wins, row.losses)}</span>
                 <span>LP {row.league_points ?? 0}</span>
               </div>
               <div className="destruction-meta">
@@ -347,7 +347,8 @@ export default function DestructionMode({ supabase, session, profile }) {
             <div className="destruction-detail-grid">
               <div><small>Discord 사용자 ID</small><code>{row.user_id}</code></div>
               <div><small>Riot PUUID</small><code>{row.puuid || account?.puuid || '기존 기록에는 없음'}</code></div>
-              <div><small>솔로 랭크 전적</small><strong>{totalGames ? `${row.wins ?? 0}승 ${row.losses ?? 0}패 · ${winRate(row.wins, row.losses)}` : '기록 없음'}</strong></div>
+              <div><small>2026 랭크 누적 전적</small><strong>{totalGames ? `${row.wins ?? 0}승 ${row.losses ?? 0}패 · ${winRate(row.wins, row.losses)}` : '기록 없음'}</strong></div>
+              <div><small>판수 기준</small><strong>2026 시즌 3 · {row.current_season_solo_games ?? 0}판</strong></div>
               <div><small>최초 등록 티어</small><strong>{row.tier_at_registration || row.tier}</strong></div>
             </div>
             {isAdmin && <div className="destruction-admin-actions">
