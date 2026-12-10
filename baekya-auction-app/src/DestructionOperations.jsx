@@ -132,7 +132,11 @@ export default function DestructionOperations({ supabase, session, profile, even
     const per10 = Number(penaltyConfig.per_10_missing_games);
     const bonus = Number(penaltyConfig.high_tier_bonus);
     const bases = Object.fromEntries(TIER_KEYS.map(key => [key, Number(penaltyConfig.tier_base_points[key])]));
-    if (!Number.isInteger(target) || target < 1 || target > 10000 ||
+    if (String(penaltyConfig.target_games).trim() === '' ||
+        String(penaltyConfig.per_10_missing_games).trim() === '' ||
+        String(penaltyConfig.high_tier_bonus).trim() === '' ||
+        TIER_KEYS.some(key => String(penaltyConfig.tier_base_points[key]).trim() === '') ||
+        !Number.isInteger(target) || target < 1 || target > 10000 ||
         !Number.isFinite(per10) || per10 < 0 || !Number.isFinite(bonus) || bonus < 0 ||
         TIER_KEYS.some(key => !Number.isFinite(bases[key]) || bases[key] < 0)) {
       setError('기준 판수, 판수 패널티, 고티어 추가 점수와 모든 티어 기본 점수를 올바르게 입력해 주세요.');
@@ -159,9 +163,11 @@ export default function DestructionOperations({ supabase, session, profile, even
     }
     setBusy(true); setError(''); setNotice('');
     const rows = registrations.filter(row => row.verification_status === 'approved' && row.attendance_status !== 'cancelled' && row.attendance_status !== 'withdrawn');
+    let calculated = 0;
+    let skipped = 0;
     for (const row of rows) {
       const key = rankKey(row.tier);
-      if (!key) continue;
+      if (!key) { skipped += 1; continue; }
       const rank = TIER_RANK[key];
       const minRank = TIER_RANK[cfg.high_tier_min] ?? TIER_RANK.MASTER;
       const missing = Math.max(0, Number(cfg.target_games) - Number(row.current_season_solo_games || 0));
@@ -174,8 +180,9 @@ export default function DestructionOperations({ supabase, session, profile, even
         .update({ penalty_points: total, penalty_breakdown: breakdown, penalty_calculated_at: new Date().toISOString(), updated_at: new Date().toISOString() })
         .eq('id', row.id);
       if (updateError) { setError(updateError.message); setBusy(false); return; }
+      calculated += 1;
     }
-    setNotice(`승인 참가자 ${rows.length}명의 패널티를 계산하고 저장했습니다.`);
+    setNotice(`패널티 ${calculated}명 계산 완료${skipped ? ` · 티어 분류 불가 ${skipped}명 제외` : ''}.`);
     await onRefresh?.(); await load(); setBusy(false);
   };
 
