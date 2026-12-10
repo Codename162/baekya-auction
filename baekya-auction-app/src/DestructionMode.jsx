@@ -10,8 +10,6 @@ export default function DestructionMode({ supabase, session, profile }) {
   const [title,setTitle] = useState('백야 롤 멸망전');
   const [season,setSeason] = useState('현재 시즌');
   const [riotId,setRiotId] = useState('');
-  const [tier,setTier] = useState('');
-  const [games,setGames] = useState('');
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
@@ -73,19 +71,23 @@ export default function DestructionMode({ supabase, session, profile }) {
       const {data,error:invokeError}=await supabase.functions.invoke('riot-profile-sync',{
         body:{eventId:selected,riotId:riotId.trim()}
       });
-      if(invokeError) throw new Error(invokeError.message||'Riot API 조회에 실패했습니다.');
-      if(!data?.ok) {
-        const messages={
-          riot_id_invalid:'Riot ID 형식이 올바르지 않습니다. 게임이름#태그 형식으로 입력해 주세요.',
-          riot_account_not_found:'해당 Riot ID를 찾을 수 없습니다. 게임이름과 태그를 확인해 주세요.',
-          riot_key_invalid_or_expired:'Riot API 키가 만료됐거나 유효하지 않습니다. 개발 키를 새로 발급해 등록해 주세요.',
-          riot_rate_limited:'Riot API 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',
-          registration_exists:'이미 이 대회에 참가 신청한 기록이 있습니다.',
-          event_not_open:'현재 참가 신청을 받지 않는 대회입니다.',
-          riot_api_unavailable:'Riot API에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
-        };
-        throw new Error(messages[data?.error]||'Riot 정보 조회 또는 참가 신청에 실패했습니다.');
+      const messages={
+        riot_id_invalid:'Riot ID 형식이 올바르지 않습니다. 게임이름#태그 형식으로 입력해 주세요.',
+        riot_account_not_found:'해당 Riot ID를 찾을 수 없습니다. 게임이름과 태그를 확인해 주세요.',
+        riot_api_key_missing:'Supabase Secrets에 RIOT_API_KEY가 없습니다.',
+        riot_key_invalid_or_expired:'Riot API 키가 만료됐거나 유효하지 않습니다. 개발 키를 새로 발급해 등록해 주세요.',
+        riot_rate_limited:'Riot API 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',
+        registration_exists:'이미 이 대회에 참가 신청한 기록이 있습니다.',
+        event_not_open:'현재 참가 신청을 받지 않는 대회입니다.',
+        riot_api_unavailable:'Riot API에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+        registration_save_failed:'조회는 완료했지만 참가 신청 저장에 실패했습니다. 운영진에게 알려 주세요.'
+      };
+      if(invokeError) {
+        let payload=null;
+        try { payload=await invokeError.context?.json(); } catch {}
+        throw new Error(messages[payload?.error]||invokeError.message||'Riot API 조회에 실패했습니다.');
       }
+      if(!data?.ok) throw new Error(messages[data?.error]||'Riot 정보 조회 또는 참가 신청에 실패했습니다.');
       const p=data.profile;
       setNotice('Riot API 조회 및 참가 신청 완료: '+p.tier+' · 이번 시즌 솔로랭크 '+p.soloGames+'판. 계정 소유권은 별도 확인 대기 상태입니다.');
       setRiotId('');
