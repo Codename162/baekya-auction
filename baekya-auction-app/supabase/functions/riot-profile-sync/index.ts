@@ -117,6 +117,19 @@ async function restRows(url: URL, headers: Record<string, string>, stage = "data
   return await response.json();
 }
 
+function accountPayload(profile: Record<string, any>) {
+  return {
+    puuid: profile.puuid,
+    riot_id: profile.riot_id,
+    tier: profile.tier,
+    current_season_solo_games: profile.current_season_solo_games,
+    wins: profile.wins,
+    losses: profile.losses,
+    league_points: profile.league_points,
+    last_synced_at: profile.last_synced_at,
+  };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
@@ -182,7 +195,7 @@ Deno.serve(async (req: Request) => {
       const patchAccount = await fetch(accountPatch, {
         method: "PATCH",
         headers: { ...dbHeaders, Prefer: "return=minimal" },
-        body: JSON.stringify({ ...profile, updated_at: new Date().toISOString() }),
+        body: JSON.stringify({ ...accountPayload(profile), updated_at: new Date().toISOString() }),
       });
       if (!patchAccount.ok) throw new AppError("database_unavailable", 500, "account_update", patchAccount.status);
 
@@ -251,7 +264,7 @@ Deno.serve(async (req: Request) => {
       const accountWrite = await fetch(accountWriteUrl, {
         method: "POST",
         headers: { ...dbHeaders, Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ user_id: targetUserId, ...profile, updated_at: new Date().toISOString() }),
+        body: JSON.stringify({ user_id: targetUserId, ...accountPayload(profile), updated_at: new Date().toISOString() }),
       });
       if (!accountWrite.ok) {
         if (accountWrite.status === 409) return json({ ok: false, error: "riot_id_already_linked" }, 409);
@@ -334,7 +347,7 @@ Deno.serve(async (req: Request) => {
       const accountInsert = await fetch(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`, {
         method: "POST",
         headers: { ...dbHeaders, Prefer: "return=minimal" },
-        body: JSON.stringify({ user_id: userId, ...profile }),
+        body: JSON.stringify({ user_id: userId, ...accountPayload(profile) }),
       });
       if (!accountInsert.ok) {
         if (accountInsert.status === 409) return json({ ok: false, error: "riot_account_linked_to_other_user" }, 409);
