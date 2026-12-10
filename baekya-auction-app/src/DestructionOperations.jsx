@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import './DestructionOperations.css';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, AlertTriangle, ShieldAlert, RefreshCw } from 'lucide-react';
 
 const ACTION_LABELS = {
