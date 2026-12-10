@@ -15,6 +15,8 @@ export default function DestructionMode({ supabase, session, profile }) {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
+  const [riotCheckBusy,setRiotCheckBusy] = useState(false);
+  const [riotCheckResult,setRiotCheckResult] = useState('');
 
   const load = useCallback(async () => {
     if (!supabase || !session?.user?.id) return;
@@ -40,6 +42,24 @@ export default function DestructionMode({ supabase, session, profile }) {
     return ()=>window.removeEventListener('baekya:data-changed',handler);
   },[load]);
 
+  const checkRiotApi = async () => {
+    setRiotCheckBusy(true);setRiotCheckResult('');setError('');setNotice('');
+    const {data,error:invokeError}=await supabase.functions.invoke('riot-api-check',{method:'GET'});
+    if(invokeError) {
+      setError('Riot API 연결 확인 실패: '+(invokeError.message || '함수 호출 오류'));
+    } else if(data?.ok) {
+      setRiotCheckResult('연결 성공 · KR 서버 · '+new Date(data.checked_at).toLocaleString('ko-KR'));
+    } else {
+      const messages = {
+        riot_api_key_missing:'Supabase Secrets에 RIOT_API_KEY가 없습니다.',
+        riot_key_invalid_or_expired:'Riot API 키가 만료됐거나 유효하지 않습니다. 개발 키를 새로 발급해 등록해 주세요.',
+        riot_rate_limited:'Riot API 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',
+        riot_api_unreachable:'Riot API 서버에 연결할 수 없습니다.'
+      };
+      setError(messages[data?.error] || 'Riot API 연결에 실패했습니다.');
+    }
+    setRiotCheckBusy(false);
+  };
   const createEvent=async e=>{
     e.preventDefault();setBusy(true);setError('');setNotice('');
     const {data,error:err}=await supabase.from('lol_destruction_events').insert({title:title.trim(),season_label:season.trim(),created_by:session.user.id}).select().single();
@@ -69,6 +89,12 @@ export default function DestructionMode({ supabase, session, profile }) {
   return <section className="panel destruction-panel">
     <div className="panelhead"><div><p className="eyebrow">BAEKYA · LOL DESTRUCTION</p><h3><Swords size={20}/> 롤 멸망전</h3><p className="tiny">이번 시즌 솔로 랭크 판수와 티어를 확인해 참가자를 관리합니다.</p></div><button className="btn ghost" type="button" onClick={load}><RefreshCw size={15}/> 새로고침</button></div>
     {error&&<div className="alert">{error}</div>}{notice&&<div className="success">{notice}</div>}
+    {isAdmin&&<div className="destruction-create">
+      <strong>Riot API 연결 확인 · 관리자</strong>
+      <p className="tiny">Supabase 서버에 보관된 Riot API 키로 KR 서버 연결을 확인합니다. 키 값은 화면이나 브라우저에 표시되지 않습니다.</p>
+      <button className="btn ghost" type="button" onClick={checkRiotApi} disabled={riotCheckBusy}><RefreshCw size={15}/> {riotCheckBusy?"연결 확인 중…":"Riot API 연결 테스트"}</button>
+      {riotCheckResult&&<p className="tiny">{riotCheckResult}</p>}
+    </div>}
     {isAdmin&&<form className="destruction-create" onSubmit={createEvent}>
       <strong>새 멸망전 만들기 · 관리자</strong>
       <div className="settings-grid"><label className="field">대회 이름<input value={title} onChange={e=>setTitle(e.target.value)} minLength={2} maxLength={120} required/></label><label className="field">시즌<input value={season} onChange={e=>setSeason(e.target.value)} maxLength={60} required/></label></div>
