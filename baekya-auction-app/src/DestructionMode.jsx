@@ -67,11 +67,34 @@ export default function DestructionMode({ supabase, session, profile }) {
     setBusy(false);
   };
   const apply=async e=>{
-    e.preventDefault();if(!selected)return;
+    e.preventDefault();if(!selected||!riotId.trim())return;
     setBusy(true);setError('');setNotice('');
-    const {error:err}=await supabase.from('lol_destruction_registrations').upsert({event_id:selected,user_id:session.user.id,riot_id:riotId.trim(),tier,current_season_solo_games:Number(games),verification_status:'pending',penalty_points:0},{onConflict:'event_id,user_id'});
-    if(err)setError(err.message);else{setNotice('참가 신청을 접수했습니다. 티어와 이번 시즌 솔로 랭크 판수 확인 후 승인됩니다.');setRiotId('');setTier('');setGames('');await load();}
-    setBusy(false);
+    try {
+      const {data,error:invokeError}=await supabase.functions.invoke('riot-profile-sync',{
+        body:{eventId:selected,riotId:riotId.trim()}
+      });
+      if(invokeError) throw new Error(invokeError.message||'Riot API 조회에 실패했습니다.');
+      if(!data?.ok) {
+        const messages={
+          riot_id_invalid:'Riot ID 형식이 올바르지 않습니다. 게임이름#태그 형식으로 입력해 주세요.',
+          riot_account_not_found:'해당 Riot ID를 찾을 수 없습니다. 게임이름과 태그를 확인해 주세요.',
+          riot_key_invalid_or_expired:'Riot API 키가 만료됐거나 유효하지 않습니다. 개발 키를 새로 발급해 등록해 주세요.',
+          riot_rate_limited:'Riot API 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',
+          registration_exists:'이미 이 대회에 참가 신청한 기록이 있습니다.',
+          event_not_open:'현재 참가 신청을 받지 않는 대회입니다.',
+          riot_api_unavailable:'Riot API에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+        };
+        throw new Error(messages[data?.error]||'Riot 정보 조회 또는 참가 신청에 실패했습니다.');
+      }
+      const p=data.profile;
+      setNotice('Riot API 조회 및 참가 신청 완료: '+p.tier+' · 이번 시즌 솔로랭크 '+p.soloGames+'판. 계정 소유권은 별도 확인 대기 상태입니다.');
+      setRiotId('');
+      await load();
+    } catch(err) {
+      setError(err.message||'참가 신청 중 오류가 발생했습니다.');
+    } finally {
+      setBusy(false);
+    }
   };
   const review=async (row,status,penalty=row.penalty_points)=>{
     setBusy(true);setError('');setNotice('');
@@ -105,14 +128,15 @@ export default function DestructionMode({ supabase, session, profile }) {
       {current&&<div className="destruction-stats"><span><Trophy size={15}/> {current.status==='recruiting'?'참가 접수 중':current.status}</span><span><Users size={15}/> 신청 {registrations.length}명</span><span><ShieldCheck size={15}/> 승인 {approved}명</span></div>}
     </div>
     {current&&!mine&&current.status==='recruiting'&&<form className="destruction-apply" onSubmit={apply}>
-      <strong><UserPlus size={17}/> 참가 신청</strong>
-      <div className="settings-grid"><label className="field">라이엇 ID<input value={riotId} onChange={e=>setRiotId(e.target.value)} placeholder="게임이름#태그" minLength={3} maxLength={80} required/></label><label className="field">현재 티어<select value={tier} onChange={e=>setTier(e.target.value)} required><option value="">티어 선택</option>{['아이언','브론즈','실버','골드','플래티넘','에메랄드','다이아몬드','마스터','그랜드마스터','챌린저'].map(t=><option key={t}>{t}</option>)}</select></label><label className="field">이번 시즌 솔로 랭크 판수<input type="number" min="0" max="10000" value={games} onChange={e=>setGames(e.target.value)} required/></label></div>
-      <p className="tiny">판수 기준은 이번 시즌 솔로 랭크입니다. 티어 및 판수는 운영진이 확인합니다.</p><button className="btn primary" disabled={busy}>참가 신청</button>
+      <strong><UserPlus size={17}/> Riot ID 자동 조회 참가 신청</strong>
+      <label className="field">라이엇 ID<input value={riotId} onChange={e=>setRiotId(e.target.value)} placeholder="게임이름#태그" minLength={3} maxLength={80} required/></label>
+      <p className="tiny">신청 시 Riot API에서 현재 솔로랭크 티어와 2026 시즌 3 시작 이후 솔로랭크 판수를 자동 조회합니다. 티어와 판수는 직접 입력할 수 없습니다.</p>
+      <button className="btn primary" disabled={busy||!riotId.trim()}>{busy?'Riot 정보 조회 중…':'Riot 정보 조회 후 참가 신청'}</button>
     </form>}
     {mine&&<div className="destruction-mine"><strong>내 참가 신청</strong><span>{mine.riot_id} · {mine.tier} · 이번 시즌 {mine.current_season_solo_games}판</span><span className={'event-status '+mine.verification_status}>{mine.verification_status==='approved'?'승인 완료':mine.verification_status==='rejected'?'반려':'확인 대기'}</span>{mine.verification_status==='approved'&&<span>패널티 {Number(mine.penalty_points).toFixed(1)}점</span>}</div>}
     {current&&<div className="destruction-list"><div className="panelhead"><h4>참가자 명단</h4><span className="pill">{registrations.length}명</span></div>
       {registrations.length===0?<div className="empty">아직 참가 신청자가 없습니다.</div>:registrations.map(row=><article className="destruction-row" key={row.id}><div className="grow"><strong>{row.riot_id}</strong><small>{row.tier} · 이번 시즌 솔로 랭크 {row.current_season_solo_games}판</small></div><span className={'event-status '+row.verification_status}>{row.verification_status==='approved'?'승인':row.verification_status==='rejected'?'반려':'대기'}</span>{isAdmin&&<div className="destruction-review"><label className="field">패널티 점수<input type="number" min="0" step="0.5" defaultValue={row.penalty_points} onBlur={e=>Number(e.target.value)!==Number(row.penalty_points)&&updatePenalty(row,e.target.value)}/></label><button className="btn primary" type="button" disabled={busy} onClick={()=>review(row,'approved') }><Check size={14}/> 승인</button><button className="btn danger" type="button" disabled={busy} onClick={()=>review(row,'rejected')}><X size={14}/> 반려</button></div>}</article>)}
     </div>}
-    <p className="tiny destruction-note">현재 단계에서는 티어·판수 증빙을 운영진이 수동 확인하고 패널티 점수를 기록합니다. 자동 판수 조회(Riot API/RSO)와 자동 팀 편성은 아직 연결되지 않았습니다.</p>
+    <p className="tiny destruction-note">티어와 판수는 Riot 공개 API에서 자동 조회됩니다. Riot ID 검색은 계정 소유권 인증을 의미하지 않으므로, 운영진 승인 전까지 소유권 확인 대기 상태로 처리됩니다.</p>
   </section>;
 }
