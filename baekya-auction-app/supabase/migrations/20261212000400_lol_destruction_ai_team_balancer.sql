@@ -45,10 +45,11 @@ begin
     raise exception 'at_least_two_teams_required';
   end if;
 
-  if not exists (
-    select 1 from public.lol_destruction_events e
-    where e.id = p_event_id and e.status = 'closed'
-  ) then
+  perform 1
+  from public.lol_destruction_events e
+  where e.id = p_event_id and e.status = 'closed'
+  for update;
+  if not found then
     raise exception 'event_must_be_closed';
   end if;
 
