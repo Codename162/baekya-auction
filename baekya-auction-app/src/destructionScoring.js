@@ -84,6 +84,7 @@ export const SCORING_RULES = {
   version: 2,
   teamSize: 5,
   teamLimit: 100,
+  tierLabels: TIER_LABELS,
   tierPoints: {
     IRON: 'IV 1 · III 2 · II 3 · I 4',
     BRONZE: 'IV 5 · III 6 · II 7 · I 8',
