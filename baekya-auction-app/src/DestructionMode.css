@@ -35,3 +35,6 @@
   .destruction-admin-actions { align-items:stretch; }
   .destruction-admin-actions .btn { flex:1 1 auto; justify-content:center; }
 }
+.destruction-position-options { display:flex; flex-wrap:wrap; gap:7px; margin-top:7px; }
+.destruction-position-options button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:7px 12px; border:1px solid var(--border,#353b48); border-radius:9px; color:inherit; background:var(--surface-2,rgba(128,128,128,.06)); cursor:pointer; }
+.destruction-position-options button.selected { border-color:var(--accent,#8b78ed); background:rgba(139,120,237,.14); color:var(--text,#fff); }
