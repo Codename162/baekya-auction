@@ -35,7 +35,7 @@ test('a team is eligible only with five valid players and at most 100 points', (
   ];
   assert.equal(calculateTeamScore(members).eligible, true);
   assert.equal(calculateTeamScore(members.slice(0,4)).eligible, false);
-  const overLimit = members.map((p,i) => i===0 ? {tier:'챌린저',games:0} : p);
+  const overLimit = members.map((p,i) => i<2 ? {tier:'챌린저',games:0} : p);
   assert.equal(calculateTeamScore(overLimit).eligible, false);
 });
 
