@@ -579,6 +579,7 @@ export default function DestructionOperations({ supabase, session, profile, even
         <button className="btn primary" type="button" disabled={busy} onClick={saveCheckInWindow}>체크인 시간 저장</button>
       </div>}
       {!isAdmin && myRegistration?.verification_status === 'approved' && myRegistration.attendance_status === 'checked_in' && <p className="success">출석 체크인이 완료되었습니다.</p>}
+      {!isAdmin && myRegistration?.verification_status === 'approved' && myRegistration.attendance_status === 'no_show' && <p className="alert">체크인 마감 시간 내 출석 확인이 없어 노쇼 처리되었습니다. 운영진에게 문의해 주세요.</p>}
       {!isAdmin && myRegistration?.verification_status === 'approved' && ['registered', null, undefined].includes(myRegistration.attendance_status) && ['closed', 'ongoing'].includes(event.status) && event.check_in_opens_at && event.check_in_closes_at && Date.now() >= new Date(event.check_in_opens_at).getTime() && Date.now() <= new Date(event.check_in_closes_at).getTime() && <button className="btn primary" type="button" disabled={busy} onClick={checkIn}><Check size={15}/> 출석 체크인</button>}
       {event.check_in_opens_at && event.check_in_closes_at && <p className="tiny">체크인 시간: {new Date(event.check_in_opens_at).toLocaleString('ko-KR')} ~ {new Date(event.check_in_closes_at).toLocaleString('ko-KR')}</p>}
     </section>
