@@ -421,12 +421,20 @@ Deno.serve(async (req: Request) => {
       }
 
       const killerCounts = (events: any[]) => {
-        const counts = new Map<number, number>();
+        const timesByKiller = new Map<number, number[]>();
         for (const event of events) {
           const killer = Number(event.killerId || 0);
-          if (killer) counts.set(killer, (counts.get(killer) || 0) + 1);
+          if (killer) timesByKiller.set(killer, [...(timesByKiller.get(killer) || []), Number(event.timestamp)]);
         }
-        return [...counts.values()].reduce((best, count) => Math.max(best, count), 0);
+        let best = 0;
+        for (const times of timesByKiller.values()) {
+          let start = 0;
+          for (let end = 0; end < times.length; end++) {
+            while (times[end] - times[start] > 10000) start++;
+            best = Math.max(best, end - start + 1);
+          }
+        }
+        return best;
       };
       const labelObjective = (event: any) => {
         if (event.type === "ELITE_MONSTER_KILL") {
