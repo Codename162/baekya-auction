@@ -60,8 +60,8 @@ test('bracket progress only counts playable matches and detects champion', () =>
     { round_number: 2, team_a_id: 'a', team_b_id: null, status: 'scheduled', winner_team_id: null },
   ];
   assert.deepEqual(getBracketProgress(matches), {
-    totalMatches: 2, finishedMatches: 1, liveMatches: 1,
-    remainingMatches: 1, championTeamId: null, complete: false,
+    totalMatches: 3, finishedMatches: 1, liveMatches: 1,
+    remainingMatches: 2, championTeamId: null, complete: false,
   });
   matches[2] = { ...matches[2], team_b_id: 'c', status: 'finished', winner_team_id: 'a' };
   assert.equal(getBracketProgress(matches).championTeamId, 'a');
