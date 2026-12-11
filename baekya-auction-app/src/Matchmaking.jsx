@@ -137,6 +137,7 @@ export default function Matchmaking({ supabase, session, profile }) {
           riot_forbidden:'라이엇 API 키의 권한 또는 접근 경로를 확인해야 합니다.',
           riot_rate_limited:'라이엇 API 요청이 많습니다. 잠시 후 다시 시도해 주세요.',
           matchmaking_riot_account_change_requires_admin:'이미 연결한 라이엇 계정은 운영진 확인 없이 변경할 수 없습니다.',
+          riot_account_change_requires_admin:'롤 멸망전과 연결된 라이엇 계정은 운영진 확인 없이 변경할 수 없습니다.',
           riot_account_linked_to_other_user:'다른 백야 계정에 연결된 Riot 계정입니다.'
         };
         throw new Error(messages[data?.error] || data?.error || '라이엇 정보를 불러오지 못했습니다.');
