@@ -17,7 +17,7 @@ const youtubeId = value => {
 };
 const formatSize = bytes => bytes < 1024 * 1024 ? Math.max(1,Math.round(bytes/1024))+' KB' : (bytes/1024/1024).toFixed(1)+' MB';
 
-export default function MatchReplays({ supabase, session, room, canManage }) {
+export default function MatchReplays({ supabase, session, room, canManage, canUpload }) {
   const [items,setItems] = useState([]);
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
@@ -108,7 +108,7 @@ export default function MatchReplays({ supabase, session, room, canManage }) {
 
   return <section className="match-replays">
     <div className="match-replays-head"><h4><Film size={16} style={{verticalAlign:'-3px',marginRight:6}}/>경기 리플레이</h4><span className="tiny">.rofl 파일 · 영상 파일 · YouTube</span></div>
-    {canManage && <form className="match-replay-form" onSubmit={addReplay}>
+    {canUpload && <form className="match-replay-form" onSubmit={addReplay}>
       <label className="field">등록 방식<select value={mode} onChange={e=>setMode(e.target.value)}><option value="file">파일 업로드 (.rofl / 영상)</option><option value="youtube">YouTube 링크</option></select></label>
       <label className="field">리플레이 제목<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={100} placeholder="예: 1세트 경기 리플레이"/></label>
       {mode==='youtube' ? <label className="field">YouTube 주소<input type="url" value={youtubeUrl} onChange={e=>setYoutubeUrl(e.target.value)} placeholder="https://youtu.be/..." required/></label> : <label className="field">파일 선택<input id={'match-replay-file-'+room.id} className="match-replay-file" type="file" accept=".rofl,.mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" onChange={e=>setFile(e.target.files?.[0] || null)} required/></label>}
