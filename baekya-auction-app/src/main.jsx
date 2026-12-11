@@ -53,7 +53,7 @@ function App() {
   const [allTeams, setAllTeams] = useState([]);
   const [allRoomRequests, setAllRoomRequests] = useState([]);
   const [bids, setBids] = useState([]);
-  const [bidCount, setBidCount] = useState(0)
+  const [bidCount, setBidCount] = useState(0);
   const [history, setHistory] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [captainTeamId, setCaptainTeamId] = useState('');
