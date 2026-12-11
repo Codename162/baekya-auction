@@ -20,7 +20,7 @@ test('keeps pre-made parties together while balancing the remaining solo players
   const players = [
     ...Array.from({ length: 2 }, (_, i) => player(`a${i}`, 18 + i, ['TOP'], 'party-a')),
     ...Array.from({ length: 2 }, (_, i) => player(`b${i}`, 17 + i, ['JUNGLE'], 'party-b')),
-    ...Array.from({ length: 6 }, (_, i) => player(`s${i}`, 10 + i),
+    ...Array.from({ length: 6 }, (_, i) => player(`s${i}`, 10 + i)),
   ];
   const result = balanceDestructionTeams({ players });
   assert.equal(result.ok, true);
