@@ -1,47 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
+import { calculatePlayerScore, calculateTeamScore, SCORING_RULES } from './destructionScoring.js';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, AlertTriangle, ShieldAlert, RefreshCw } from 'lucide-react';
 
 const ACTION_LABELS = {
   no_show: '노쇼', withdrawal: '중도 포기', warning: '경고', cancellation: '참가 취소', check_in: '출석 확인',
-};
-const TIER_KEYS = ['IRON','BRONZE','SILVER','GOLD','PLATINUM','EMERALD','DIAMOND','MASTER','GRANDMASTER','CHALLENGER'];
-const TIER_LABELS = {
-  IRON: '아이언', BRONZE: '브론즈', SILVER: '실버', GOLD: '골드', PLATINUM: '플래티넘',
-  EMERALD: '에메랄드', DIAMOND: '다이아몬드', MASTER: '마스터', GRANDMASTER: '그랜드마스터', CHALLENGER: '챌린저',
-};
-const TIER_RANK = Object.fromEntries(TIER_KEYS.map((key, index) => [key, index]));
-const PENALTY_RULES = {
-  version: 1,
-  ranked_queue: 'solo_duo',
-  game_count_source: 'current_season',
-  tier_base_points: {
-    IRON: 1, BRONZE: 2, SILVER: 3, GOLD: 4, PLATINUM: 6,
-    EMERALD: 8, DIAMOND: 11, MASTER: 15, GRANDMASTER: 19, CHALLENGER: 24,
-  },
-  game_count_penalties: [
-    { min: 0, max: 9, points: 5 },
-    { min: 10, max: 19, points: 4 },
-    { min: 20, max: 39, points: 3 },
-    { min: 40, max: 59, points: 2 },
-    { min: 60, max: 99, points: 1 },
-    { min: 100, max: null, points: 0 },
-  ],
-  low_games_threshold: 20,
-  low_games_tier_bonus: {
-    IRON: 0, BRONZE: 0, SILVER: 0, GOLD: 0,
-    PLATINUM: 1, EMERALD: 1, DIAMOND: 2,
-    MASTER: 3, GRANDMASTER: 4, CHALLENGER: 5,
-  },
-};
-const rankKey = tier => {
-  const value = String(tier || '').toUpperCase();
-  return [...TIER_KEYS].sort((a,b) => b.length-a.length).find(key => value.includes(key)) ||
-    (value.includes('아이언') ? 'IRON' : value.includes('브론즈') ? 'BRONZE' :
-      value.includes('실버') ? 'SILVER' : value.includes('골드') ? 'GOLD' :
-      value.includes('플래티넘') ? 'PLATINUM' : value.includes('에메랄드') ? 'EMERALD' :
-      value.includes('다이아') ? 'DIAMOND' : value.includes('그랜드') ? 'GRANDMASTER' :
-      value.includes('챌린저') ? 'CHALLENGER' : value.includes('마스터') ? 'MASTER' : null);
 };
 const messageFor = error => ({
   approved_registration_required: '참가 승인된 회원만 파티를 만들거나 가입 신청할 수 있습니다.',
@@ -110,7 +73,21 @@ export default function DestructionOperations({ supabase, session, profile, even
   const myRegistration = registrations.find(row => row.user_id === session?.user?.id);
   const approvedRegistration = myRegistration?.verification_status === 'approved' && myRegistration.attendance_status === 'registered';
   const activeMember = m => m.membership_status === 'approved' && ['registered','checked_in'].includes(m.attendance_status || 'registered');
-  const readyParties = partyGroups.filter(p => p.members.filter(activeMember).length === 5);
+  const teamEvaluations = useMemo(() => partyGroups.map(party => {
+    const active = party.members.filter(activeMember);
+    const evaluation = calculateTeamScore(active.map(member => {
+      const registration = registrations.find(row => row.id === member.registration_id);
+      return {
+        member_user_id: member.member_user_id,
+        riot_id: member.riot_id,
+        tier: registration?.tier || member.tier,
+        peakTier: registration?.peak_tier || member.peak_tier,
+        games: registration?.current_season_solo_games ?? member.current_season_solo_games,
+      };
+    }));
+    return { ...party, activeMembers: active, evaluation };
+  }), [partyGroups, registrations]);
+  const readyParties = teamEvaluations.filter(p => p.evaluation.eligible);
 
   const runRpc = async (name, args, successText) => {
     setBusy(true); setError(''); setNotice('');
@@ -138,64 +115,36 @@ export default function DestructionOperations({ supabase, session, profile, even
     runRpc('disband_lol_destruction_party', { p_team_id: id }, '파티를 해산했습니다.');
   };
 
-  const savePenaltyConfig = async () => {
-    setBusy(true); setError(''); setNotice('');
-    const rules = { ...(event.rules || {}), penalty_config: PENALTY_RULES };
-    const { error: saveError } = await supabase.from('lol_destruction_events')
-      .update({ rules, updated_at: new Date().toISOString() }).eq('id', event.id);
-    if (saveError) setError(saveError.message);
-    else { setNotice('백야 멸망전 패널티 운영 규정을 저장했습니다.'); await onRefresh?.(); }
-    setBusy(false);
-  };
-
   const calculatePenalties = async () => {
-    const cfg = event.rules?.penalty_config;
-    if (cfg?.version !== PENALTY_RULES.version) {
-      setError('먼저 백야 멸망전 패널티 운영 규정을 저장해 주세요.');
-      return;
-    }
     setBusy(true); setError(''); setNotice('');
-    const rows = registrations.filter(row =>
-      row.verification_status === 'approved' &&
-      !['cancelled','withdrawn'].includes(row.attendance_status)
-    );
     let calculated = 0;
-    let skippedTier = 0;
-    let skippedGames = 0;
-    for (const row of rows) {
-      const key = rankKey(row.tier);
-      if (!key) { skippedTier += 1; continue; }
-      const rawGames = row.current_season_solo_games;
-      if (rawGames === null || rawGames === undefined || !Number.isFinite(Number(rawGames)) || Number(rawGames) < 0) {
-        skippedGames += 1;
-        continue;
-      }
-      const games = Math.floor(Number(rawGames));
-      const gameBracket = PENALTY_RULES.game_count_penalties.find(item =>
-        games >= item.min && (item.max === null || games <= item.max)
-      );
-      if (!gameBracket) { skippedGames += 1; continue; }
-      const tierBase = PENALTY_RULES.tier_base_points[key];
-      const lowGamesBonus = games < PENALTY_RULES.low_games_threshold
-        ? PENALTY_RULES.low_games_tier_bonus[key] : 0;
-      const total = tierBase + gameBracket.points + lowGamesBonus;
+    let skipped = 0;
+    for (const row of registrations.filter(item =>
+      item.verification_status === 'approved' &&
+      !['cancelled','withdrawn'].includes(item.attendance_status)
+    )) {
+      const result = calculatePlayerScore({
+        tier: row.tier,
+        peakTier: row.peak_tier,
+        games: row.current_season_solo_games,
+      });
+      if (!result.valid) { skipped += 1; continue; }
       const breakdown = {
-        rule_version: PENALTY_RULES.version,
+        rule_version: SCORING_RULES.version,
         ranked_queue: 'solo_duo',
         game_count_source: 'current_season',
-        tier: row.tier,
-        tier_key: key,
-        tier_base_points: tierBase,
-        season_solo_games: games,
-        game_count_bracket: gameBracket.max === null ? '100+' : `${gameBracket.min}-${gameBracket.max}`,
-        game_count_penalty: gameBracket.points,
-        low_games_threshold: PENALTY_RULES.low_games_threshold,
-        low_games_tier_bonus: lowGamesBonus,
-        total,
+        peak_tier: row.peak_tier || row.tier,
+        current_tier: row.tier,
+        tier_points: result.tierScore,
+        season_solo_games: result.games,
+        game_count_bracket: result.gameBracket,
+        game_count_penalty: result.gamePenalty,
+        total_score: result.totalScore,
+        team_limit: SCORING_RULES.teamLimit,
       };
       const { error: updateError } = await supabase.from('lol_destruction_registrations')
         .update({
-          penalty_points: total,
+          penalty_points: result.gamePenalty,
           penalty_breakdown: breakdown,
           penalty_calculated_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -203,7 +152,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       if (updateError) { setError(updateError.message); setBusy(false); return; }
       calculated += 1;
     }
-    setNotice(`패널티 ${calculated}명 계산 완료${skippedTier ? ` · 티어 확인 불가 ${skippedTier}명 제외` : ''}${skippedGames ? ` · 시즌 판수 확인 불가 ${skippedGames}명 제외` : ''}.`);
+    setNotice(`개인별 점수 ${calculated}명 재계산 완료${skipped ? ` · 티어 또는 시즌 판수 확인이 필요한 ${skipped}명 제외` : ''}.`);
     await onRefresh?.(); await load(); setBusy(false);
   };
 
@@ -300,7 +249,6 @@ export default function DestructionOperations({ supabase, session, profile, even
   const teamName = id => partyGroups.find(p => p.id === id)?.name || '미정';
   const matchRows = matches.map(match => ({ ...match, teamAName: teamName(match.team_a_id), teamBName: teamName(match.team_b_id) }));
   const canManage = isAdmin;
-  const cfgReady = event.rules?.penalty_config?.version === PENALTY_RULES.version;
 
   if (!event) return null;
   return <div className="destruction-operations">
@@ -315,18 +263,19 @@ export default function DestructionOperations({ supabase, session, profile, even
       </form>}
       {myPartyMembership && <p className="tiny">현재 가입 상태: <strong>{myPartyMembership.party_name}</strong> · {myPartyMembership.membership_status === 'pending' ? '파티장 승인 대기' : '파티 소속'}</p>}
       {partyGroups.length === 0 ? <div className="empty">아직 생성된 파티가 없습니다.</div> : <div className="destruction-party-grid">
-        {partyGroups.map(party => {
-          const approved = party.members.filter(activeMember);
+        {teamEvaluations.map(party => {
+          const approved = party.activeMembers;
+          const scoreByUser = new Map(party.evaluation.players.map(item => [item.member_user_id, item.score]));
           const pending = party.members.filter(m => m.membership_status === 'pending');
           const mine = party.members.find(m => m.member_user_id === session?.user?.id);
           const isCaptain = party.captainId === session?.user?.id;
           const canJoin = event.status === 'recruiting' && approvedRegistration && !myPartyMembership && approved.length + pending.length < 5;
           return <article className="destruction-party-card" key={party.id}>
-            <div className="destruction-section-heading"><div><strong>{party.name}</strong><p className="tiny">{isCaptain ? '내가 만든 파티' : '파티장: ' + (party.members.find(m => m.member_user_id === party.captainId)?.discord_username || '회원')}</p></div><span className="pill">{approved.length}/5명</span></div>
+            <div className="destruction-section-heading"><div><strong>{party.name}</strong><p className="tiny">{isCaptain ? '내가 만든 파티' : '파티장: ' + (party.members.find(m => m.member_user_id === party.captainId)?.discord_username || '회원')}</p><p className="destruction-party-scoreline">{party.evaluation.totalScore === null ? '팀 점수 산정 대기' : `팀 총점 ${party.evaluation.totalScore}/100점`} · <strong className={party.evaluation.eligible ? 'score-approved' : 'score-ineligible'}>{party.evaluation.eligible ? '참가 기준 통과' : party.evaluation.complete ? (party.evaluation.valid ? '100점 초과' : '점수 확인 필요') : '5명 구성 필요'}</strong></p></div><span className="pill">{approved.length}/5명</span></div>
             <div className="destruction-party-roster">
               {party.members.map(member => <div className="destruction-party-member" key={member.membership_id}>
                 {member.avatar_url ? <img src={member.avatar_url} alt=""/> : <span className="destruction-avatar destruction-avatar-fallback"><Users size={14}/></span>}
-                <div className="grow"><strong>{member.discord_username || '백야 회원'} {member.member_user_id === party.captainId && '👑'}</strong><small>{member.riot_id} · {member.tier} · 시즌 {member.current_season_solo_games}판</small></div>
+                <div className="grow"><strong>{member.discord_username || '백야 회원'} {member.member_user_id === party.captainId && '👑'}</strong><small>{member.riot_id} · 현재 {member.tier} · 최고 {scoreByUser.get(member.member_user_id)?.effectiveTier || member.tier} · 시즌 {member.current_season_solo_games}판</small>{scoreByUser.get(member.member_user_id)?.valid && <small>티어 {scoreByUser.get(member.member_user_id).tierScore}점 + 판수 패널티 {scoreByUser.get(member.member_user_id).gamePenalty}점 = {scoreByUser.get(member.member_user_id).totalScore}점</small>}</div>
                 <span className={'event-status ' + member.membership_status}>{member.membership_status === 'approved' ? (member.attendance_status === 'no_show' ? '노쇼' : member.attendance_status === 'withdrawn' ? '중도 포기' : member.attendance_status === 'cancelled' ? '취소' : '가입') : member.membership_status === 'pending' ? '대기' : '거절'}</span>
                 {isCaptain && member.membership_status === 'pending' && <span className="destruction-party-actions">
                   <button className="btn ghost" type="button" disabled={busy} onClick={() => reviewJoin(member.membership_id,true)} title="승인"><Check size={14}/></button>
@@ -367,19 +316,16 @@ export default function DestructionOperations({ supabase, session, profile, even
     </section>
 
     {isAdmin && <section className="destruction-create destruction-penalty-config">
-      <div className="destruction-section-heading"><div><strong><ShieldAlert size={17}/> 백야 멸망전 패널티 기준</strong><p className="tiny">이번 시즌 솔로 랭크 판수만 반영합니다. 일반·자유 랭크와 칼바람은 제외하며, 판수 구간 패널티와 20판 미만 고티어 추가 패널티를 합산합니다.</p></div><span className="pill">{cfgReady ? '규정 적용됨' : '규정 저장 필요'}</span></div>
-      <div className="destruction-tier-points">{TIER_KEYS.map(key => <div className="field" key={key}><strong>{TIER_LABELS[key]}</strong><span>{PENALTY_RULES.tier_base_points[key]}점</span></div>)}</div>
+      <div className="destruction-section-heading"><div><strong><ShieldAlert size={17}/> 백야 멸망전 팀 승인 기준</strong><p className="tiny">5명 각각의 이번 시즌 최고 티어 점수와 개인별 솔로 랭크 판수 패널티를 합산합니다. 일반·자유 랭크와 칼바람은 제외합니다.</p></div><span className="pill">팀 총점 100점 이하</span></div>
+      <div className="destruction-tier-points">{Object.entries(SCORING_RULES.tierPoints).map(([key,points]) => <div className="field" key={key}><strong>{SCORING_RULES.tierLabels[key]}</strong><span>{typeof points === 'number' ? points + '점' : points}</span></div>)}</div>
       <div className="destruction-penalty-settings">
-        <div className="field"><strong>시즌 솔로 랭크 판수</strong><span>0~9판 +5 · 10~19판 +4 · 20~39판 +3</span></div>
-        <div className="field"><strong>시즌 솔로 랭크 판수</strong><span>40~59판 +2 · 60~99판 +1 · 100판 이상 +0</span></div>
-        <div className="field"><strong>20판 미만 고티어 추가</strong><span>플래티넘 +1 · 에메랄드 +1 · 다이아 +2</span></div>
-        <div className="field"><strong>20판 미만 고티어 추가</strong><span>마스터 +3 · 그랜드마스터 +4 · 챌린저 +5</span></div>
+        <div className="field"><strong>판수 구간</strong><span>{SCORING_RULES.gameBrackets.join(' · ')}</span></div>
+        {Object.entries(SCORING_RULES.gamePenalties).map(([label,points]) => <div className="field" key={label}><strong>{label}</strong><span>{points.map(value => '+' + value).join(' / ')}</span></div>)}
       </div>
       <div className="destruction-inline-actions">
-        <button className="btn ghost" type="button" disabled={busy || cfgReady} onClick={savePenaltyConfig}>운영 규정 저장</button>
-        <button className="btn primary" type="button" disabled={busy || !cfgReady} onClick={calculatePenalties}><RefreshCw size={14}/> 승인 참가자 패널티 자동 계산</button>
+        <button className="btn primary" type="button" disabled={busy} onClick={calculatePenalties}><RefreshCw size={14}/> 개인별 점수 재계산 및 저장</button>
       </div>
-      <p className="tiny">최종 패널티 = 티어 기본 점수 + 시즌 판수 구간 점수 + (시즌 20판 미만일 때만 적용하는 티어별 추가 점수). 시즌 판수와 티어를 확인할 수 없는 참가자는 자동 계산에서 제외합니다.</p>
+      <p className="tiny">팀원 5명의 점수를 합산해 100점 이하면 참가 기준 통과, 100점 초과면 대진표 생성 대상에서 제외됩니다. 시즌 최고 티어는 Riot API 연동 후 확인된 최고 기록을 누적합니다.</p>
     </section>}
 
     {isAdmin && <section className="destruction-create destruction-discipline">
