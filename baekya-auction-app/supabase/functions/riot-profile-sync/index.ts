@@ -127,7 +127,7 @@ function matchmakingRankScore(tier: string, leaguePoints = 0) {
     ["GRANDMASTER", 900], ["그랜드마스터", 900], ["CHALLENGER", 1000], ["챌린저", 1000],
   ] as const;
   const base = tiers.find(([key]) => normalized.includes(key))?.[1] ?? 100;
-  const division = normalized.match(/\\b(IV|III|II|I)\\b/)?.[1];
+  const division = normalized.match(/\b(IV|III|II|I)\b/)?.[1];
   const divisionBonus = division ? ({ IV: 0, III: 5, II: 10, I: 15 }[division] ?? 0) : Math.min(9, Math.floor(Number(leaguePoints || 0) / 10));
   return base + divisionBonus;
 }
