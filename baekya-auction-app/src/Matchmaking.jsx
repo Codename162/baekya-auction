@@ -209,9 +209,10 @@ export default function Matchmaking({ supabase, session, profile }) {
     const rating=matchProfileById[`${member.user_id}:${room.game}`];
     const riot=room.game==='리그 오브 레전드' ? riotProfileById[member.user_id] : null;
     const selectedGame=(account?.game_profiles || []).find(item=>item.game===room.game);
-    const tier=rating?.tier || riot?.tier || selectedGame?.rank || selectedGame?.tier || '';
+    const tier=(rating?.tier && rating.tier!=='언랭크' ? rating.tier : '') || riot?.tier || selectedGame?.rank || selectedGame?.tier || '';
     const initialTier=selectedGame?.rank || selectedGame?.tier || '';
-    const grade=visibleMatchGrade(rating) || (initialTier ? {grade:gradeFromScore(estimateGameRankScore(room.game,initialTier,selectedGame?.division,selectedGame?.grade)),source:'tier'} : null);
+    const hasStoredRating=rating && (rating.tier!=='언랭크' || Number(rating.inhouse_games || 0)>=5);
+    const grade=(hasStoredRating ? visibleMatchGrade(rating) : null) || (initialTier ? {grade:gradeFromScore(estimateGameRankScore(room.game,initialTier,selectedGame?.division,selectedGame?.grade)),source:'tier'} : null);
     const position=member.assigned_position || member.primary_position || member.secondary_position || selectedGame?.position || '';
     return <div className="match-member" key={member.id}>
       <div className="match-member-avatar">{account?.avatar_url ? <img src={account.avatar_url} alt="" onError={event=>{event.currentTarget.style.display='none';}}/> : displayName(member.user_id).slice(0,1)}</div>
@@ -227,7 +228,8 @@ export default function Matchmaking({ supabase, session, profile }) {
 
   const myGameProfile=(profileById[myId]?.game_profiles || []).find(item=>item.game==='리그 오브 레전드');
   const myInitialTier=myGameProfile?.rank || myGameProfile?.tier || '';
-  const myGrade=visibleMatchGrade(myGameRating) || (myInitialTier ? {grade:gradeFromScore(estimateGameRankScore('리그 오브 레전드',myInitialTier,myGameProfile?.division,myGameProfile?.grade)),source:'tier'} : null);
+  const hasMyStoredRating=myGameRating && (myGameRating.tier!=='언랭크' || Number(myGameRating.inhouse_games || 0)>=5);
+  const myGrade=(hasMyStoredRating ? visibleMatchGrade(myGameRating) : null) || (myInitialTier ? {grade:gradeFromScore(estimateGameRankScore('리그 오브 레전드',myInitialTier,myGameProfile?.division,myGameProfile?.grade)),source:'tier'} : null);
 
   return <section className="matchmaking-page">
     <section className="panel match-riot-card">
