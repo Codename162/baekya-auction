@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import './DestructionMode.css';
 import DestructionOperations from './DestructionOperations.jsx';
+import DestructionExtras from './DestructionExtras.jsx';
 
 const STATUS_LABELS = { pending: '확인 대기', approved: '승인', rejected: '반려' };
 const STATUS_FILTERS = [
@@ -302,6 +303,7 @@ export default function DestructionMode({ supabase, session, profile }) {
     </div>}
 
     {current && <DestructionOperations supabase={supabase} session={session} profile={profile} event={current} registrations={registrations} onRefresh={() => load(selected)} />}
+    {current && <DestructionExtras supabase={supabase} session={session} profile={profile} event={current} registrations={registrations} />}
 
     {current && <div className="destruction-list">
       <div className="panelhead">
