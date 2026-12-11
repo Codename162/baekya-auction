@@ -103,6 +103,7 @@ $$;
 
 revoke all on function public.check_in_lol_destruction_event(uuid) from public;
 grant execute on function public.check_in_lol_destruction_event(uuid) to authenticated;
+revoke all on function public.mark_lol_destruction_no_shows() from public, anon, authenticated;
 
 -- Run once per minute. Rollback: select cron.unschedule('lol-destruction-checkin-no-show-worker');
 select cron.schedule(
