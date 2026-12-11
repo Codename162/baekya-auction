@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Check, Gamepad2, Plus, RefreshCw, Shuffle, Users, X } from 'lucide-react';
 import './Matchmaking.css';
+import MatchReplays from './MatchReplays.jsx';
 
 const GAMES = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
 const localDateTime = date => {
@@ -185,6 +186,7 @@ export default function Matchmaking({ supabase, session, profile }) {
               {canManage && ['recruiting','closed'].includes(room.status) && approved.length>=2 && pending.length===0 && <button className="btn primary" type="button" disabled={busy} onClick={()=>assignTeams(room.id)}><Shuffle size={15}/> 무작위 팀 배정</button>}{canManage && ['recruiting','closed'].includes(room.status) && pending.length>0 && <small className="tiny">팀 배정 전 승인 대기 신청 {pending.length}건을 먼저 처리해 주세요.</small>}
             </div>
           </div>
+          {room.status==='started' && <MatchReplays supabase={supabase} session={session} room={room} canManage={canManage} canUpload={canManage || approved.some(member=>member.user_id===myId)} />}
         </article>;
       })}
     </div>}
