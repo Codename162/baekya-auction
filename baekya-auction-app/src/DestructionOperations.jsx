@@ -486,8 +486,6 @@ export default function DestructionOperations({ supabase, session, profile, even
             {isCaptain && event.status === 'recruiting' && <button className="btn danger" type="button" disabled={busy} onClick={() => disbandParty(party.id)}><Trash2 size={14}/> 파티 해산</button>}
           </article>;
         })}
-          </div>
-        </section>)}
       </div>}
     </section>
 
@@ -580,6 +578,8 @@ export default function DestructionOperations({ supabase, session, profile, even
             </>}
           </article>;
         })}
+          </div>
+        </section>)}
       </div>}
     </section>
 
