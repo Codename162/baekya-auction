@@ -11,6 +11,29 @@ const TIER_LABELS = {
   EMERALD: '에메랄드', DIAMOND: '다이아몬드', MASTER: '마스터', GRANDMASTER: '그랜드마스터', CHALLENGER: '챌린저',
 };
 const TIER_RANK = Object.fromEntries(TIER_KEYS.map((key, index) => [key, index]));
+const PENALTY_RULES = {
+  version: 1,
+  ranked_queue: 'solo_duo',
+  game_count_source: 'current_season',
+  tier_base_points: {
+    IRON: 1, BRONZE: 2, SILVER: 3, GOLD: 4, PLATINUM: 6,
+    EMERALD: 8, DIAMOND: 11, MASTER: 15, GRANDMASTER: 19, CHALLENGER: 24,
+  },
+  game_count_penalties: [
+    { min: 0, max: 9, points: 5 },
+    { min: 10, max: 19, points: 4 },
+    { min: 20, max: 39, points: 3 },
+    { min: 40, max: 59, points: 2 },
+    { min: 60, max: 99, points: 1 },
+    { min: 100, max: null, points: 0 },
+  ],
+  low_games_threshold: 20,
+  low_games_tier_bonus: {
+    IRON: 0, BRONZE: 0, SILVER: 0, GOLD: 0,
+    PLATINUM: 1, EMERALD: 1, DIAMOND: 2,
+    MASTER: 3, GRANDMASTER: 4, CHALLENGER: 5,
+  },
+};
 const rankKey = tier => {
   const value = String(tier || '').toUpperCase();
   return [...TIER_KEYS].sort((a,b) => b.length-a.length).find(key => value.includes(key)) ||
@@ -43,10 +66,6 @@ export default function DestructionOperations({ supabase, session, profile, even
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [scores, setScores] = useState({});
-  const [penaltyConfig, setPenaltyConfig] = useState({
-    target_games: '', per_10_missing_games: '', high_tier_min: 'MASTER', high_tier_bonus: '',
-    tier_base_points: Object.fromEntries(TIER_KEYS.map(key => [key, ''])),
-  });
 
   const load = useCallback(async () => {
     if (!event?.id || !session?.user?.id) { setParties([]); setMatches([]); return; }
@@ -64,14 +83,6 @@ export default function DestructionOperations({ supabase, session, profile, even
     else setMatches(matchResult.data || []);
     if (actionResult.error) setError(actionResult.error.message);
     else setActions(actionResult.data || []);
-    const saved = event.rules?.penalty_config || {};
-    setPenaltyConfig({
-      target_games: saved.target_games ?? '',
-      per_10_missing_games: saved.per_10_missing_games ?? '',
-      high_tier_min: saved.high_tier_min || 'MASTER',
-      high_tier_bonus: saved.high_tier_bonus ?? '',
-      tier_base_points: Object.fromEntries(TIER_KEYS.map(key => [key, saved.tier_base_points?.[key] ?? ''])),
-    });
   }, [supabase, session?.user?.id, event?.id, event?.rules, isAdmin]);
 
   useEffect(() => { load(); }, [load]);
@@ -128,61 +139,71 @@ export default function DestructionOperations({ supabase, session, profile, even
   };
 
   const savePenaltyConfig = async () => {
-    const target = Number(penaltyConfig.target_games);
-    const per10 = Number(penaltyConfig.per_10_missing_games);
-    const bonus = Number(penaltyConfig.high_tier_bonus);
-    const bases = Object.fromEntries(TIER_KEYS.map(key => [key, Number(penaltyConfig.tier_base_points[key])]));
-    if (String(penaltyConfig.target_games).trim() === '' ||
-        String(penaltyConfig.per_10_missing_games).trim() === '' ||
-        String(penaltyConfig.high_tier_bonus).trim() === '' ||
-        TIER_KEYS.some(key => String(penaltyConfig.tier_base_points[key]).trim() === '') ||
-        !Number.isInteger(target) || target < 1 || target > 10000 ||
-        !Number.isFinite(per10) || per10 < 0 || !Number.isFinite(bonus) || bonus < 0 ||
-        TIER_KEYS.some(key => !Number.isFinite(bases[key]) || bases[key] < 0)) {
-      setError('기준 판수, 판수 패널티, 고티어 추가 점수와 모든 티어 기본 점수를 올바르게 입력해 주세요.');
-      return;
-    }
     setBusy(true); setError(''); setNotice('');
-    const rules = { ...(event.rules || {}), penalty_config: {
-      target_games: target, per_10_missing_games: per10,
-      high_tier_min: penaltyConfig.high_tier_min, high_tier_bonus: bonus,
-      tier_base_points: bases,
-    }};
-    const { error: saveError } = await supabase.from('lol_destruction_events').update({ rules, updated_at: new Date().toISOString() }).eq('id', event.id);
+    const rules = { ...(event.rules || {}), penalty_config: PENALTY_RULES };
+    const { error: saveError } = await supabase.from('lol_destruction_events')
+      .update({ rules, updated_at: new Date().toISOString() }).eq('id', event.id);
     if (saveError) setError(saveError.message);
-    else { setNotice('자동 패널티 계산 기준을 저장했습니다.'); await onRefresh?.(); }
+    else { setNotice('백야 멸망전 패널티 운영 규정을 저장했습니다.'); await onRefresh?.(); }
     setBusy(false);
   };
 
   const calculatePenalties = async () => {
     const cfg = event.rules?.penalty_config;
-    if (!cfg || !cfg.target_games || cfg.per_10_missing_games == null || cfg.high_tier_bonus == null ||
-        TIER_KEYS.some(key => cfg.tier_base_points?.[key] == null)) {
-      setError('먼저 자동 패널티 계산 기준을 모두 설정해 주세요.');
+    if (cfg?.version !== PENALTY_RULES.version) {
+      setError('먼저 백야 멸망전 패널티 운영 규정을 저장해 주세요.');
       return;
     }
     setBusy(true); setError(''); setNotice('');
-    const rows = registrations.filter(row => row.verification_status === 'approved' && row.attendance_status !== 'cancelled' && row.attendance_status !== 'withdrawn');
+    const rows = registrations.filter(row =>
+      row.verification_status === 'approved' &&
+      !['cancelled','withdrawn'].includes(row.attendance_status)
+    );
     let calculated = 0;
-    let skipped = 0;
+    let skippedTier = 0;
+    let skippedGames = 0;
     for (const row of rows) {
       const key = rankKey(row.tier);
-      if (!key) { skipped += 1; continue; }
-      const rank = TIER_RANK[key];
-      const minRank = TIER_RANK[cfg.high_tier_min] ?? TIER_RANK.MASTER;
-      const missing = Math.max(0, Number(cfg.target_games) - Number(row.current_season_solo_games || 0));
-      const base = Number(cfg.tier_base_points[key] || 0);
-      const gamesPenalty = Math.ceil(missing / 10) * Number(cfg.per_10_missing_games || 0);
-      const highTierBonus = rank >= minRank ? Number(cfg.high_tier_bonus || 0) : 0;
-      const total = Number((base + gamesPenalty + highTierBonus).toFixed(2));
-      const breakdown = { tier: row.tier, tier_key: key, tier_base: base, season_games: Number(row.current_season_solo_games || 0), target_games: Number(cfg.target_games), missing_games: missing, per_10_missing_games: Number(cfg.per_10_missing_games), games_penalty: gamesPenalty, high_tier_min: cfg.high_tier_min, high_tier_bonus: highTierBonus, total };
+      if (!key) { skippedTier += 1; continue; }
+      const rawGames = row.current_season_solo_games;
+      if (rawGames === null || rawGames === undefined || !Number.isFinite(Number(rawGames)) || Number(rawGames) < 0) {
+        skippedGames += 1;
+        continue;
+      }
+      const games = Math.floor(Number(rawGames));
+      const gameBracket = PENALTY_RULES.game_count_penalties.find(item =>
+        games >= item.min && (item.max === null || games <= item.max)
+      );
+      if (!gameBracket) { skippedGames += 1; continue; }
+      const tierBase = PENALTY_RULES.tier_base_points[key];
+      const lowGamesBonus = games < PENALTY_RULES.low_games_threshold
+        ? PENALTY_RULES.low_games_tier_bonus[key] : 0;
+      const total = tierBase + gameBracket.points + lowGamesBonus;
+      const breakdown = {
+        rule_version: PENALTY_RULES.version,
+        ranked_queue: 'solo_duo',
+        game_count_source: 'current_season',
+        tier: row.tier,
+        tier_key: key,
+        tier_base_points: tierBase,
+        season_solo_games: games,
+        game_count_bracket: gameBracket.max === null ? '100+' : `${gameBracket.min}-${gameBracket.max}`,
+        game_count_penalty: gameBracket.points,
+        low_games_threshold: PENALTY_RULES.low_games_threshold,
+        low_games_tier_bonus: lowGamesBonus,
+        total,
+      };
       const { error: updateError } = await supabase.from('lol_destruction_registrations')
-        .update({ penalty_points: total, penalty_breakdown: breakdown, penalty_calculated_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-        .eq('id', row.id);
+        .update({
+          penalty_points: total,
+          penalty_breakdown: breakdown,
+          penalty_calculated_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }).eq('id', row.id);
       if (updateError) { setError(updateError.message); setBusy(false); return; }
       calculated += 1;
     }
-    setNotice(`패널티 ${calculated}명 계산 완료${skipped ? ` · 티어 분류 불가 ${skipped}명 제외` : ''}.`);
+    setNotice(`패널티 ${calculated}명 계산 완료${skippedTier ? ` · 티어 확인 불가 ${skippedTier}명 제외` : ''}${skippedGames ? ` · 시즌 판수 확인 불가 ${skippedGames}명 제외` : ''}.`);
     await onRefresh?.(); await load(); setBusy(false);
   };
 
@@ -279,8 +300,7 @@ export default function DestructionOperations({ supabase, session, profile, even
   const teamName = id => partyGroups.find(p => p.id === id)?.name || '미정';
   const matchRows = matches.map(match => ({ ...match, teamAName: teamName(match.team_a_id), teamBName: teamName(match.team_b_id) }));
   const canManage = isAdmin;
-  const cfgReady = Boolean(event.rules?.penalty_config?.target_games && event.rules?.penalty_config?.per_10_missing_games != null &&
-    event.rules?.penalty_config?.high_tier_bonus != null && TIER_KEYS.every(key => event.rules?.penalty_config?.tier_base_points?.[key] != null));
+  const cfgReady = event.rules?.penalty_config?.version === PENALTY_RULES.version;
 
   if (!event) return null;
   return <div className="destruction-operations">
@@ -347,19 +367,19 @@ export default function DestructionOperations({ supabase, session, profile, even
     </section>
 
     {isAdmin && <section className="destruction-create destruction-penalty-config">
-      <div className="destruction-section-heading"><div><strong><ShieldAlert size={17}/> 자동 패널티 계산</strong><p className="tiny">티어 기본 점수 + 기준 판수 미달 패널티 + 지정 티어 이상 추가 패널티. 설정값과 계산 근거를 참가자별로 저장합니다.</p></div><span className="pill">{cfgReady ? '설정 완료' : '기준 설정 필요'}</span></div>
+      <div className="destruction-section-heading"><div><strong><ShieldAlert size={17}/> 백야 멸망전 패널티 기준</strong><p className="tiny">이번 시즌 솔로 랭크 판수만 반영합니다. 일반·자유 랭크와 칼바람은 제외하며, 판수 구간 패널티와 20판 미만 고티어 추가 패널티를 합산합니다.</p></div><span className="pill">{cfgReady ? '규정 적용됨' : '규정 저장 필요'}</span></div>
+      <div className="destruction-tier-points">{TIER_KEYS.map(key => <div className="field" key={key}><strong>{TIER_LABELS[key]}</strong><span>{PENALTY_RULES.tier_base_points[key]}점</span></div>)}</div>
       <div className="destruction-penalty-settings">
-        <label className="field">기준 시즌 판수<input type="number" min="1" max="10000" value={penaltyConfig.target_games} onChange={e => setPenaltyConfig(prev => ({ ...prev, target_games: e.target.value }))} placeholder="기준 판수"/></label>
-        <label className="field">10판 부족할 때 추가 점수<input type="number" min="0" step="0.1" value={penaltyConfig.per_10_missing_games} onChange={e => setPenaltyConfig(prev => ({ ...prev, per_10_missing_games: e.target.value }))} placeholder="예: 0.5"/></label>
-        <label className="field">고티어 추가 적용 기준<select value={penaltyConfig.high_tier_min} onChange={e => setPenaltyConfig(prev => ({ ...prev, high_tier_min: e.target.value }))}>{TIER_KEYS.map(key => <option key={key} value={key}>{TIER_LABELS[key]} 이상</option>)}</select></label>
-        <label className="field">고티어 추가 점수<input type="number" min="0" step="0.1" value={penaltyConfig.high_tier_bonus} onChange={e => setPenaltyConfig(prev => ({ ...prev, high_tier_bonus: e.target.value }))} placeholder="추가 점수"/></label>
+        <div className="field"><strong>시즌 솔로 랭크 판수</strong><span>0~9판 +5 · 10~19판 +4 · 20~39판 +3</span></div>
+        <div className="field"><strong>시즌 솔로 랭크 판수</strong><span>40~59판 +2 · 60~99판 +1 · 100판 이상 +0</span></div>
+        <div className="field"><strong>20판 미만 고티어 추가</strong><span>플래티넘 +1 · 에메랄드 +1 · 다이아 +2</span></div>
+        <div className="field"><strong>20판 미만 고티어 추가</strong><span>마스터 +3 · 그랜드마스터 +4 · 챌린저 +5</span></div>
       </div>
-      <div className="destruction-tier-points">{TIER_KEYS.map(key => <label className="field" key={key}>{TIER_LABELS[key]} 기본 점수<input type="number" min="0" step="0.1" value={penaltyConfig.tier_base_points[key]} onChange={e => setPenaltyConfig(prev => ({ ...prev, tier_base_points: { ...prev.tier_base_points, [key]: e.target.value } }))} placeholder="점수"/></label>)}</div>
       <div className="destruction-inline-actions">
-        <button className="btn ghost" type="button" disabled={busy} onClick={savePenaltyConfig}>계산 기준 저장</button>
+        <button className="btn ghost" type="button" disabled={busy || cfgReady} onClick={savePenaltyConfig}>운영 규정 저장</button>
         <button className="btn primary" type="button" disabled={busy || !cfgReady} onClick={calculatePenalties}><RefreshCw size={14}/> 승인 참가자 패널티 자동 계산</button>
       </div>
-      <p className="tiny">판수 패널티는 기준 판수보다 적은 판수 10판마다 설정한 점수를 추가하며, 고티어 추가 점수는 지정 티어 이상에 한 번 적용됩니다. 수치는 운영진이 확정한 규칙으로 입력해 주세요.</p>
+      <p className="tiny">최종 패널티 = 티어 기본 점수 + 시즌 판수 구간 점수 + (시즌 20판 미만일 때만 적용하는 티어별 추가 점수). 시즌 판수와 티어를 확인할 수 없는 참가자는 자동 계산에서 제외합니다.</p>
     </section>}
 
     {isAdmin && <section className="destruction-create destruction-discipline">
