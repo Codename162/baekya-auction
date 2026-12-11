@@ -327,8 +327,8 @@ Deno.serve(async (req: Request) => {
 
     if (action === "matchmaking_highlights") {
       const replayId = String(body?.replayId ?? "").trim();
-      const matchId = String(body?.matchId ?? "").trim().toUpperCase();
-      if (!replayId || !/^[A-Z0-9]+_\\d+$/.test(matchId)) {
+      let matchId = String(body?.matchId ?? "").trim().toUpperCase();
+      if (!replayId || (matchId && !/^[A-Z0-9]+_\d+$/.test(matchId))) {
         return json({ ok: false, error: "invalid_highlight_request" }, 400);
       }
 
@@ -365,6 +365,14 @@ Deno.serve(async (req: Request) => {
       profileUrl.searchParams.set("limit", "1");
       const linkedProfile = (await restRows(profileUrl, dbHeaders))?.[0];
       if (!linkedProfile?.puuid) return json({ ok: false, error: "riot_profile_required" }, 409);
+      if (!matchId) {
+        const recentUrl = new URL(`https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(linkedProfile.puuid)}/ids`);
+        recentUrl.searchParams.set("start", "0");
+        recentUrl.searchParams.set("count", "10");
+        const recentMatches = await riotJson(recentUrl.toString(), riotKey, "recent_match_lookup");
+        matchId = Array.isArray(recentMatches) ? String(recentMatches[0] ?? "") : "";
+        if (!matchId) return json({ ok: false, error: "riot_recent_match_not_found" }, 404);
+      }
 
       const match = await riotJson(
         `https://asia.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}`,
