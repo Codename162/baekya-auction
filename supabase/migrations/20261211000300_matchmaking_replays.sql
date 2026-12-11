@@ -11,7 +11,7 @@ create table if not exists public.community_match_replays (
   file_size bigint check (file_size is null or file_size between 0 and 209715200),
   created_at timestamptz not null default now(),
   constraint community_match_replays_source_check check (
-    (replay_type='youtube' and external_url ~* '^https?://(www\\.)?(youtube\\.com|youtu\\.be)/' and storage_path is null)
+    (replay_type='youtube' and external_url is not null and external_url ~* '^https?://(www\.)?(youtube\.com|youtu\.be)/' and storage_path is null)
     or (replay_type in ('rofl','video') and storage_path is not null and external_url is null)
   )
 );
