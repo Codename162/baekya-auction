@@ -123,10 +123,7 @@ declare
   v_wins integer := 0;
   v_riot public.community_match_player_profiles%rowtype;
 begin
-  if exists(select 1 from public.community_match_game_player_profiles where user_id=p_user_id and game=p_game) then
-    -- Existing profiles are refreshed below, while their earned in-house rating is retained.
-    null;
-  end if;
+  -- Refresh the saved tier while preserving any earned in-house rating.
 
   select items.item into v_saved
   from public.profiles p
