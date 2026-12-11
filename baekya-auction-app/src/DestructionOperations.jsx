@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
 import { calculatePlayerScore, calculateTeamScore, SCORING_RULES } from './destructionScoring.js';
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
+import { balanceDestructionTeams } from './destructionTeamBalancer.js';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
 
 const toLocalDateTimeInput = value => {
@@ -39,6 +40,7 @@ export default function DestructionOperations({ supabase, session, profile, even
   const [notice, setNotice] = useState('');
   const [scores, setScores] = useState({});
   const [scheduleInputs, setScheduleInputs] = useState({});
+  const [balanceDraft, setBalanceDraft] = useState(null);
 
   const load = useCallback(async () => {
     if (!event?.id || !session?.user?.id) { setParties([]); setMatches([]); return; }
@@ -164,6 +166,53 @@ export default function DestructionOperations({ supabase, session, profile, even
     }
     setNotice(`개인별 점수 ${calculated}명 재계산 완료${skipped ? ` · 티어 또는 시즌 판수 확인이 필요한 ${skipped}명 제외` : ''}.`);
     await onRefresh?.(); await load(); setBusy(false);
+  };
+
+  const previewAutoBalance = () => {
+    if (matches.length) {
+      setError('대진표가 생성된 뒤에는 팀 구성을 변경할 수 없습니다.');
+      return;
+    }
+    const partyByRegistration = new Map();
+    partyGroups.forEach(party => {
+      party.members.filter(activeMember).forEach(member => {
+        partyByRegistration.set(member.registration_id, { partyId: party.id, partyName: party.name });
+      });
+    });
+    const candidates = registrations.filter(row =>
+      row.verification_status === 'approved' &&
+      ['registered', 'checked_in'].includes(row.attendance_status || 'registered')
+    );
+    const players = [];
+    const unverified = [];
+    candidates.forEach(row => {
+      const score = calculatePlayerScore({
+        tier: row.tier, peakTier: row.peak_tier, games: row.current_season_solo_games,
+      });
+      if (!score.valid) {
+        unverified.push(row.riot_id || row.id);
+        return;
+      }
+      const party = partyByRegistration.get(row.id);
+      players.push({
+        id: row.id,
+        userId: row.user_id,
+        name: partyGroups.flatMap(group => group.members).find(member => member.registration_id === row.id)?.discord_username || row.riot_id,
+        score: score.totalScore,
+        preferredPositions: row.preferred_positions || [],
+        partyId: party?.partyId || null,
+        partyName: party?.partyName || '',
+      });
+    });
+    const result = balanceDestructionTeams({ players, teamLimit: SCORING_RULES.teamLimit });
+    if (!result.ok) {
+      setBalanceDraft(null);
+      setError(result.reason);
+      return;
+    }
+    setError('');
+    setBalanceDraft({ ...result, unverifiedCount: unverified.length, candidateCount: candidates.length });
+    setNotice(`AI 팀 편성 미리보기 완료 · ${result.teamCount}팀 · 파티 유지 ${result.teams.reduce((sum, team) => sum + team.partyIds.length, 0)}개${unverified.length ? ` · 정보 확인 필요 ${unverified.length}명 제외` : ''}`);
   };
 
   const generateBracket = async () => {
@@ -330,6 +379,34 @@ export default function DestructionOperations({ supabase, session, profile, even
         })}
       </div>}
     </section>
+
+    {isAdmin && !matches.length && <section className="destruction-create destruction-ai-balance">
+      <div className="destruction-section-heading"><div><strong><Users size={17}/> AI 자동 팀 편성</strong><p className="tiny">승인된 참가자를 대상으로 개인 점수와 희망 포지션을 반영합니다. 미리보기에서는 기존 파티를 해체하지 않고 같은 파티원을 한 팀으로 유지합니다.</p></div><span className="pill">5명 × 팀 수</span></div>
+      <div className="destruction-inline-actions">
+        <button className="btn primary" type="button" disabled={busy} onClick={previewAutoBalance}><Swords size={15}/> AI 팀 밸런스 미리보기</button>
+        {balanceDraft && <button className="btn ghost" type="button" onClick={() => setBalanceDraft(null)}>미리보기 닫기</button>}
+      </div>
+      {balanceDraft && <>
+        <div className="destruction-balance-summary">
+          <span><strong>{balanceDraft.totalPlayers}명</strong><small>편성 참가자</small></span>
+          <span><strong>{balanceDraft.teamCount}팀</strong><small>자동 구성</small></span>
+          <span><strong>{balanceDraft.scoreSpread}점</strong><small>팀 점수 차이</small></span>
+          <span><strong>{balanceDraft.eligibleTeams}/{balanceDraft.teamCount}</strong><small>100점 이하 팀</small></span>
+          {balanceDraft.unverifiedCount > 0 && <span><strong>{balanceDraft.unverifiedCount}명</strong><small>티어·판수 확인 필요</small></span>}
+        </div>
+        <div className="destruction-ai-team-grid">
+          {balanceDraft.teams.map(team => <article className="destruction-ai-team" key={team.teamNumber}>
+            <div className="destruction-section-heading"><strong>AI {team.teamNumber}팀</strong><span className={'event-status ' + (team.eligible ? 'approved' : 'rejected')}>{team.totalScore}/100점 · {team.eligible ? '기준 통과' : '점수 초과'}</span></div>
+            {team.members.map(member => <div className="destruction-ai-member" key={member.id}>
+              <span className="destruction-ai-role">{({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서폿' })[member.assignedPosition]}</span>
+              <span className="grow"><strong>{member.name}</strong><small>{member.partyName ? `파티 · ${member.partyName}` : '개인 참가'}{member.positionPreferenceMatched ? ' · 희망 포지션 반영' : ' · 포지션 조정'}</small></span>
+              <strong>{member.score}점</strong>
+            </div>)}
+          </article>)}
+        </div>
+        <p className="tiny">이 화면은 편성 제안입니다. 기존 파티·참가 데이터는 변경하지 않았으며, 대진표가 생성되기 전까지 다시 계산할 수 있습니다.</p>
+      </>}
+    </section>}
 
     <section className="destruction-create destruction-bracket">
       <div className="destruction-section-heading"><div><strong><Trophy size={17}/> 대진표 및 경기 결과</strong><p className="tiny">5명으로 확정된 파티를 기준으로 단판 토너먼트를 자동 생성합니다. 부전승과 다음 라운드 진출을 반영합니다.</p></div>
