@@ -334,7 +334,7 @@ Deno.serve(async (req: Request) => {
       existingUrl.searchParams.set("select", "user_id,puuid,inhouse_games,rank_score");
       existingUrl.searchParams.set("limit", "1");
       const existing = (await restRows(existingUrl, dbHeaders))?.[0];
-      if (existing && existing.puuid !== profile.puuid) {
+      if (existing?.puuid && existing.puuid !== profile.puuid) {
         return json({ ok: false, error: "matchmaking_riot_account_change_requires_admin" }, 409);
       }
 
