@@ -39,6 +39,26 @@ async function riotJson(url: string, apiKey: string, stage: string) {
   return await response.json();
 }
 
+function tierScore(tier: string) {
+  const value = String(tier || "").toUpperCase();
+  const keys = ["GRANDMASTER", "CHALLENGER", "MASTER", "DIAMOND", "EMERALD", "PLATINUM", "GOLD", "SILVER", "BRONZE", "IRON"];
+  const key = keys.find((item) => value.includes(item)) ?? null;
+  if (!key) return 0;
+  if (key === "MASTER") return 32;
+  if (key === "GRANDMASTER") return 36;
+  if (key === "CHALLENGER") return 40;
+  const division = value.match(/(?:^|\\s)(IV|III|II|I)(?:\\s|$)/)?.[1];
+  if (!division) return 0;
+  const base: Record<string, number> = { IRON: 1, BRONZE: 5, SILVER: 9, GOLD: 13, PLATINUM: 17, EMERALD: 21, DIAMOND: 25 };
+  const offset: Record<string, number> = { IV: 0, III: 1, II: 2, I: 3 };
+  return base[key] + offset[division];
+}
+
+function withPeakRank(profile: Record<string, any>, previousPeak: string | null | undefined, previousSeason: string | null | undefined) {
+  const keepPrevious = previousSeason === profile.season && tierScore(previousPeak ?? "") > tierScore(profile.tier);
+  return { ...profile, peak_tier: keepPrevious ? previousPeak : profile.tier, peak_season: profile.season };
+}
+
 function tierLabel(tier: string, division?: string) {
   const names: Record<string, string> = {
     IRON: "아이언", BRONZE: "브론즈", SILVER: "실버", GOLD: "골드",
@@ -151,6 +171,8 @@ function accountPayload(profile: Record<string, any>) {
     losses: profile.losses,
     league_points: profile.league_points,
     last_synced_at: profile.last_synced_at,
+    peak_tier: profile.peak_tier ?? profile.tier,
+    peak_season: profile.peak_season ?? profile.season,
   };
 }
 
@@ -196,7 +218,7 @@ Deno.serve(async (req: Request) => {
       if (!registrationId) return json({ ok: false, error: "registration_required" }, 400);
       const regUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_registrations`);
       regUrl.searchParams.set("id", `eq.${registrationId}`);
-      regUrl.searchParams.set("select", "id,event_id,user_id,riot_id,tier,puuid");
+      regUrl.searchParams.set("select", "id,event_id,user_id,riot_id,tier,puuid,peak_tier,peak_season");
       regUrl.searchParams.set("limit", "1");
       const regs = await restRows(regUrl, dbHeaders);
       const registration = regs?.[0];
@@ -205,13 +227,13 @@ Deno.serve(async (req: Request) => {
 
       const accountUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
       accountUrl.searchParams.set("user_id", `eq.${registration.user_id}`);
-      accountUrl.searchParams.set("select", "user_id,puuid,riot_id,tier");
+      accountUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season");
       accountUrl.searchParams.set("limit", "1");
       const linkedAccounts = await restRows(accountUrl, dbHeaders);
       const linked = linkedAccounts?.[0];
       const puuid = linked?.puuid ?? registration.puuid;
       if (!puuid) return json({ ok: false, error: "riot_account_relink_required" }, 409);
-      const profile = await getRiotProfileByPuuid(puuid, riotKey);
+      const profile = withPeakRank(await getRiotProfileByPuuid(puuid, riotKey), linked?.peak_tier ?? registration.peak_tier, linked?.peak_season ?? registration.peak_season);
       const previousTier = linked?.tier ?? registration.tier;
       const changedTier = previousTier !== profile.tier;
       const accountPatch = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
@@ -229,6 +251,8 @@ Deno.serve(async (req: Request) => {
         riot_id: profile.riot_id,
         puuid: profile.puuid,
         tier: profile.tier,
+        peak_tier: profile.peak_tier,
+        peak_season: profile.peak_season,
         current_season_solo_games: profile.current_season_solo_games,
         wins: profile.wins,
         losses: profile.losses,
@@ -266,7 +290,7 @@ Deno.serve(async (req: Request) => {
       const targetUserId = String(body?.userId ?? "").trim();
       const riotId = String(body?.riotId ?? "").trim();
       if (!targetUserId || !riotId) return json({ ok: false, error: "invalid_relink_request" }, 400);
-      const profile = await getRiotProfileById(riotId, riotKey);
+      const profile = withPeakRank(await getRiotProfileById(riotId, riotKey), null, null);
 
       const ownerUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
       ownerUrl.searchParams.set("puuid", `eq.${profile.puuid}`);
@@ -302,6 +326,7 @@ Deno.serve(async (req: Request) => {
         headers: { ...dbHeaders, Prefer: "return=minimal" },
         body: JSON.stringify({
           riot_id: profile.riot_id, puuid: profile.puuid, tier: profile.tier,
+          peak_tier: profile.peak_tier, peak_season: profile.peak_season,
           current_season_solo_games: profile.current_season_solo_games,
           wins: profile.wins, losses: profile.losses, league_points: profile.league_points,
           last_synced_at: profile.last_synced_at, updated_at: new Date().toISOString(),
@@ -622,16 +647,17 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, error: "registration_exists" }, 409);
     }
 
-    const profile = await getRiotProfileById(riotId, riotKey);
+    const rawProfile = await getRiotProfileById(riotId, riotKey);
     const linkedByUserUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
     linkedByUserUrl.searchParams.set("user_id", `eq.${userId}`);
-    linkedByUserUrl.searchParams.set("select", "user_id,puuid,riot_id,tier");
+    linkedByUserUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season");
     linkedByUserUrl.searchParams.set("limit", "1");
     const linkedByUser = (await restRows(linkedByUserUrl, dbHeaders))?.[0];
     if (linkedByUser && linkedByUser.puuid !== profile.puuid) {
       return json({ ok: false, error: "riot_account_change_requires_admin" }, 409);
     }
 
+    const profile = withPeakRank(rawProfile, linkedByUser?.peak_tier, linkedByUser?.peak_season);
     const linkedByPuuidUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
     linkedByPuuidUrl.searchParams.set("puuid", `eq.${profile.puuid}`);
     linkedByPuuidUrl.searchParams.set("select", "user_id,riot_id");
