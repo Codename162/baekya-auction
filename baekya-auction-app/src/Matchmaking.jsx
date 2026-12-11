@@ -200,7 +200,8 @@ export default function Matchmaking({ supabase, session, profile }) {
     const riot=matchProfileById[member.user_id];
     const selectedGame=(account?.game_profiles || []).find(item=>item.game===room.game);
     const tier=riot?.tier || selectedGame?.rank || selectedGame?.tier || '';
-    const initialTier=selectedGame?.rank || selectedGame?.tier || '';\n    const grade=visibleMatchGrade(riot) || (initialTier ? {grade:gradeFromScore(estimateRankScore(initialTier+' '+(selectedGame?.division || ''))),source:'tier'} : null);
+    const initialTier=selectedGame?.rank || selectedGame?.tier || '';
+    const grade=visibleMatchGrade(riot) || (initialTier ? {grade:gradeFromScore(estimateRankScore(initialTier+' '+(selectedGame?.division || ''))),source:'tier'} : null);
     const position=member.assigned_position || member.primary_position || member.secondary_position || selectedGame?.position || '';
     return <div className="match-member" key={member.id}>
       <div className="match-member-avatar">{account?.avatar_url ? <img src={account.avatar_url} alt="" onError={event=>{event.currentTarget.style.display='none';}}/> : displayName(member.user_id).slice(0,1)}</div>
@@ -214,7 +215,9 @@ export default function Matchmaking({ supabase, session, profile }) {
     </div>;
   };
 
-  const myGameProfile=(profileById[myId]?.game_profiles || []).find(item=>item.game==='리그 오브 레전드');\n  const myInitialTier=myGameProfile?.rank || myGameProfile?.tier || '';\n  const myGrade=visibleMatchGrade(myRiotProfile) || (myInitialTier ? {grade:gradeFromScore(estimateRankScore(myInitialTier+' '+(myGameProfile?.division || ''))),source:'tier'} : null);
+  const myGameProfile=(profileById[myId]?.game_profiles || []).find(item=>item.game==='리그 오브 레전드');
+  const myInitialTier=myGameProfile?.rank || myGameProfile?.tier || '';
+  const myGrade=visibleMatchGrade(myRiotProfile) || (myInitialTier ? {grade:gradeFromScore(estimateRankScore(myInitialTier+' '+(myGameProfile?.division || ''))),source:'tier'} : null);
 
   return <section className="matchmaking-page">
     <section className="panel match-riot-card">
