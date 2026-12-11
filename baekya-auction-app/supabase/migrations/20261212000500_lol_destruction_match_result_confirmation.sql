@@ -63,6 +63,9 @@ begin
   from public.lol_destruction_team_members tm
   join public.lol_destruction_registrations r on r.id = tm.registration_id
   where r.user_id = auth.uid()
+    and r.event_id = v_match.event_id
+    and r.verification_status = 'approved'
+    and coalesce(r.attendance_status, 'registered') in ('registered', 'checked_in')
     and tm.membership_status = 'approved'
     and tm.team_id in (v_match.team_a_id, v_match.team_b_id)
   limit 1;
@@ -133,6 +136,9 @@ begin
   from public.lol_destruction_team_members tm
   join public.lol_destruction_registrations r on r.id = tm.registration_id
   where r.user_id = auth.uid()
+    and r.event_id = v_match.event_id
+    and r.verification_status = 'approved'
+    and coalesce(r.attendance_status, 'registered') in ('registered', 'checked_in')
     and tm.membership_status = 'approved'
     and tm.team_id in (v_match.team_a_id, v_match.team_b_id)
   limit 1;
