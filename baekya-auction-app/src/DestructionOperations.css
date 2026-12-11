@@ -74,3 +74,7 @@
 .destruction-bracket-round h4 { margin:0 0 9px; font-size:13px; color:var(--muted,#a0a6b2); }
 .destruction-bracket-round .destruction-match-list { display:grid; gap:10px; }
 .destruction-bracket-round .destruction-match-card { min-width:0; }
+
+.destruction-checkin-settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); align-items:end; gap:10px; }
+.destruction-checkin-settings input[type="datetime-local"] { width:100%; min-width:0; }
+@media (max-width:680px) { .destruction-checkin-settings { grid-template-columns:1fr; } }
