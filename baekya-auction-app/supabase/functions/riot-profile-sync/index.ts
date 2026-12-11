@@ -117,6 +117,30 @@ async function restRows(url: URL, headers: Record<string, string>, stage = "data
   return await response.json();
 }
 
+function matchmakingRankScore(tier: string, leaguePoints = 0) {
+  const normalized = String(tier || "").toUpperCase();
+  const tiers = [
+    ["IRON", 100], ["아이언", 100], ["BRONZE", 200], ["브론즈", 200],
+    ["SILVER", 300], ["실버", 300], ["GOLD", 400], ["골드", 400],
+    ["PLATINUM", 500], ["플래티넘", 500], ["EMERALD", 600], ["에메랄드", 600],
+    ["DIAMOND", 700], ["다이아몬드", 700], ["MASTER", 800], ["마스터", 800],
+    ["GRANDMASTER", 900], ["그랜드마스터", 900], ["CHALLENGER", 1000], ["챌린저", 1000],
+  ] as const;
+  const base = tiers.find(([key]) => normalized.includes(key))?.[1] ?? 100;
+  const division = normalized.match(/\\b(IV|III|II|I)\\b/)?.[1];
+  const divisionBonus = division ? ({ IV: 0, III: 5, II: 10, I: 15 }[division] ?? 0) : Math.min(9, Math.floor(Number(leaguePoints || 0) / 10));
+  return base + divisionBonus;
+}
+
+function matchmakingGrade(score: number) {
+  if (score >= 850) return "GOD";
+  if (score >= 700) return "S";
+  if (score >= 550) return "A";
+  if (score >= 400) return "B";
+  if (score >= 250) return "C";
+  return "D";
+}
+
 function accountPayload(profile: Record<string, any>) {
   return {
     puuid: profile.puuid,
@@ -299,6 +323,81 @@ Deno.serve(async (req: Request) => {
         }),
       });
       return json({ ok: true, profile, accountChanged: Boolean(old) });
+    }
+
+    if (action === "matchmaking_sync") {
+      const riotId = String(body?.riotId ?? "").trim();
+      if (!riotId) return json({ ok: false, error: "riot_id_required" }, 400);
+      const profile = await getRiotProfileById(riotId, riotKey);
+      const existingUrl = new URL(`${supabaseUrl}/rest/v1/community_match_player_profiles`);
+      existingUrl.searchParams.set("user_id", `eq.${userId}`);
+      existingUrl.searchParams.set("select", "user_id,puuid,inhouse_games,rank_score");
+      existingUrl.searchParams.set("limit", "1");
+      const existing = (await restRows(existingUrl, dbHeaders))?.[0];
+      if (existing && existing.puuid !== profile.puuid) {
+        return json({ ok: false, error: "matchmaking_riot_account_change_requires_admin" }, 409);
+      }
+
+      const ownerUrl = new URL(`${supabaseUrl}/rest/v1/community_match_player_profiles`);
+      ownerUrl.searchParams.set("puuid", `eq.${profile.puuid}`);
+      ownerUrl.searchParams.set("select", "user_id");
+      ownerUrl.searchParams.set("limit", "1");
+      const owner = (await restRows(ownerUrl, dbHeaders))?.[0];
+      if (owner && owner.user_id !== userId) {
+        return json({ ok: false, error: "riot_account_linked_to_other_user" }, 409);
+      }
+
+      const rankScore = matchmakingRankScore(profile.tier, profile.league_points);
+      const grade = matchmakingGrade(rankScore);
+      const payload = {
+        user_id: userId,
+        riot_id: profile.riot_id,
+        puuid: profile.puuid,
+        tier: profile.tier,
+        rank_score: rankScore,
+        current_season_solo_games: profile.current_season_solo_games,
+        ranked_wins: profile.wins,
+        ranked_losses: profile.losses,
+        league_points: profile.league_points,
+        last_synced_at: profile.last_synced_at,
+        updated_at: new Date().toISOString(),
+      };
+      let writeResponse: Response;
+      if (existing) {
+        writeResponse = await fetch(`${supabaseUrl}/rest/v1/community_match_player_profiles?user_id=eq.${userId}`, {
+          method: "PATCH",
+          headers: { ...dbHeaders, Prefer: "return=minimal" },
+          body: JSON.stringify({
+            ...payload,
+            ...(Number(existing.inhouse_games ?? 0) < 5 ? { grade, grade_source: "tier" } : {}),
+          }),
+        });
+      } else {
+        writeResponse = await fetch(`${supabaseUrl}/rest/v1/community_match_player_profiles`, {
+          method: "POST",
+          headers: { ...dbHeaders, Prefer: "return=minimal" },
+          body: JSON.stringify({ ...payload, inhouse_rating: rankScore, grade, grade_source: "tier" }),
+        });
+      }
+      if (!writeResponse.ok) {
+        if (writeResponse.status === 409) return json({ ok: false, error: "riot_account_linked_to_other_user" }, 409);
+        throw new AppError("database_unavailable", 500, "matchmaking_profile_save", writeResponse.status);
+      }
+      return json({
+        ok: true,
+        profile: {
+          riotId: profile.riot_id,
+          tier: profile.tier,
+          rankScore,
+          grade: Number(existing?.inhouse_games ?? 0) >= 5 ? undefined : grade,
+          soloGames: profile.current_season_solo_games,
+          wins: profile.wins,
+          losses: profile.losses,
+          leaguePoints: profile.league_points,
+          season: profile.season,
+          checkedAt: profile.last_synced_at,
+        },
+      });
     }
 
     if (action !== "register") return json({ ok: false, error: "unsupported_action" }, 400);
