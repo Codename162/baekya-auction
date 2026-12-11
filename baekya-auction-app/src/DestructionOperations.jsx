@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
 import { calculatePlayerScore, calculateTeamScore, SCORING_RULES } from './destructionScoring.js';
-import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw } from 'lucide-react';
+import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
+import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
 
 const ACTION_LABELS = {
   no_show: '노쇼', withdrawal: '중도 포기', warning: '경고', cancellation: '참가 취소', check_in: '출석 확인',
@@ -29,6 +30,7 @@ export default function DestructionOperations({ supabase, session, profile, even
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [scores, setScores] = useState({});
+  const [scheduleInputs, setScheduleInputs] = useState({});
 
   const load = useCallback(async () => {
     if (!event?.id || !session?.user?.id) { setParties([]); setMatches([]); return; }
@@ -159,70 +161,99 @@ export default function DestructionOperations({ supabase, session, profile, even
   const generateBracket = async () => {
     if (matches.length) { setError('이미 대진표가 있습니다. 기존 대진표를 먼저 확인해 주세요.'); return; }
     if (readyParties.length < 2) { setError('승인된 파티원이 5명인 파티가 최소 2개 필요합니다.'); return; }
-    if (!window.confirm(`${readyParties.length}개 파티로 단판 토너먼트 대진표를 생성할까요?`)) return;
+    if (!window.confirm(`${readyParties.length}개 파티로 단판 토너먼트 대진표를 생성할까요? 상위 점수 팀은 부전승 우선권을 받습니다.`)) return;
     setBusy(true); setError(''); setNotice('');
-    const ordered = [...readyParties].sort((a,b) => a.createdAt.localeCompare(b.createdAt));
-    const size = 2 ** Math.ceil(Math.log2(ordered.length));
-    const roundCount = Math.log2(size);
-    const rounds = [];
-    for (let round = 1; round <= roundCount; round++) {
-      const count = size / (2 ** round);
-      rounds.push(Array.from({ length: count }, (_, index) => ({
-        id: crypto.randomUUID(), event_id: event.id, round_number: round,
-        match_number: index + 1, team_a_id: null, team_b_id: null,
-        score_a: 0, score_b: 0, status: 'scheduled', winner_team_id: null,
-      })));
-    }
-    const byeCount = size - ordered.length;
-    ordered.forEach((party, index) => {
-      const slot = index < byeCount ? index * 2 : byeCount * 2 + (index - byeCount);
-      const match = rounds[0][Math.floor(slot / 2)];
-      if (slot % 2 === 0) match.team_a_id = party.id;
-      else match.team_b_id = party.id;
-    });
-    for (let round = 0; round < rounds.length - 1; round++) {
-      rounds[round].forEach(match => {
-        if (Boolean(match.team_a_id) !== Boolean(match.team_b_id)) {
-          match.winner_team_id = match.team_a_id || match.team_b_id;
-          match.status = 'finished';
-          const next = rounds[round + 1][Math.ceil(match.match_number / 2) - 1];
-          if (match.match_number % 2 === 1) next.team_a_id = match.winner_team_id;
-          else next.team_b_id = match.winner_team_id;
-        }
+    try {
+      const bracket = buildSingleEliminationBracket({
+        eventId: event.id,
+        teams: readyParties.map(party => ({
+          id: party.id, name: party.name, totalScore: party.evaluation.totalScore,
+        })),
       });
+      const { error: insertError } = await supabase.from('lol_destruction_matches').insert(bracket.matches);
+      if (insertError) setError(insertError.message);
+      else {
+        setNotice(`단판 토너먼트 대진표 생성 완료 · ${bracket.teamCount}팀 · ${bracket.roundCount}라운드 · 부전승 ${bracket.byeCount}팀`);
+        await load();
+      }
+    } catch (bracketError) {
+      setError(bracketError.message || '대진표를 생성하지 못했습니다.');
     }
-    const { error: insertError } = await supabase.from('lol_destruction_matches').insert(rounds.flat());
-    if (insertError) setError(insertError.message);
-    else { setNotice('단판 토너먼트 대진표를 생성했습니다. 부전승은 자동 반영했습니다.'); await load(); }
     setBusy(false);
   };
 
   const saveMatch = async match => {
-    const input = scores[match.id] || {};
-    const scoreA = Number(input.a ?? match.score_a);
-    const scoreB = Number(input.b ?? match.score_b);
-    if (!Number.isInteger(scoreA) || !Number.isInteger(scoreB) || scoreA < 0 || scoreB < 0 || scoreA === scoreB) {
-      setError('승패를 결정하려면 동점이 아닌 0 이상의 정수 점수를 입력해 주세요.');
+    if (match.status === 'finished') {
+      setError('이미 확정된 경기입니다. 결과를 중복 변경하지 않도록 잠금 처리했습니다.');
       return;
     }
-    if (!match.team_a_id || !match.team_b_id) { setError('양 팀이 모두 배정된 경기만 결과를 입력할 수 있습니다.'); return; }
-    const winner = scoreA > scoreB ? match.team_a_id : match.team_b_id;
+    const input = scores[match.id] || {};
+    const result = validateMatchScore(input.a ?? match.score_a, input.b ?? match.score_b, match);
+    if (!result.valid) { setError(result.reason); return; }
+    const next = matches.find(item => item.round_number === match.round_number + 1 && item.match_number === Math.ceil(match.match_number / 2));
+    if (next && next.status !== 'scheduled') {
+      setError('다음 라운드 경기가 이미 시작되었거나 종료되어 이전 경기 결과를 변경할 수 없습니다.');
+      return;
+    }
     setBusy(true); setError(''); setNotice('');
     const { error: updateError } = await supabase.from('lol_destruction_matches')
-      .update({ score_a: scoreA, score_b: scoreB, winner_team_id: winner, status: 'finished', updated_at: new Date().toISOString() })
-      .eq('id', match.id);
+      .update({
+        score_a: result.scoreA, score_b: result.scoreB,
+        winner_team_id: result.winnerTeamId, status: 'finished',
+        updated_at: new Date().toISOString(),
+      }).eq('id', match.id);
     if (updateError) setError(updateError.message);
     else {
-      const next = matches.find(m => m.round_number === match.round_number + 1 && m.match_number === Math.ceil(match.match_number / 2));
       let advanceFailed = false;
       if (next) {
         const field = match.match_number % 2 === 1 ? 'team_a_id' : 'team_b_id';
-        const { error: advanceError } = await supabase.from('lol_destruction_matches').update({ [field]: winner, updated_at: new Date().toISOString() }).eq('id', next.id);
-        if (advanceError) { setError('경기 결과는 저장했지만 다음 라운드 진출팀 반영에 실패했습니다: ' + advanceError.message); advanceFailed = true; }
+        const { error: advanceError } = await supabase.from('lol_destruction_matches')
+          .update({ [field]: result.winnerTeamId, updated_at: new Date().toISOString() }).eq('id', next.id);
+        if (advanceError) {
+          setError('경기 결과는 저장했지만 다음 라운드 진출팀 반영에 실패했습니다: ' + advanceError.message);
+          advanceFailed = true;
+        }
+      } else {
+        await supabase.from('lol_destruction_events').update({
+          status: 'finished', updated_at: new Date().toISOString(),
+        }).eq('id', event.id);
       }
-      if (!advanceFailed) setNotice('경기 결과를 저장하고 승리팀을 다음 라운드에 반영했습니다.');
-      await load();
+      if (!advanceFailed) setNotice('경기 결과 확정 · 승리팀이 다음 라운드에 자동 진출했습니다.');
+      await load(); onRefresh?.();
     }
+    setBusy(false);
+  };
+
+  const startMatch = async match => {
+    if (!match.team_a_id || !match.team_b_id || match.status !== 'scheduled') return;
+    setBusy(true); setError(''); setNotice('');
+    const { error: matchError } = await supabase.from('lol_destruction_matches')
+      .update({ status: 'live', updated_at: new Date().toISOString() }).eq('id', match.id);
+    if (matchError) setError(matchError.message);
+    else {
+      if (event.status === 'closed') {
+        await supabase.from('lol_destruction_events').update({
+          status: 'ongoing', updated_at: new Date().toISOString(),
+        }).eq('id', event.id);
+      }
+      setNotice(`${match.round_number}라운드 ${match.match_number}경기를 시작했습니다.`);
+      await load(); onRefresh?.();
+    }
+    setBusy(false);
+  };
+
+  const saveSchedule = async match => {
+    const value = scheduleInputs[match.id] ?? (match.scheduled_at ? new Date(match.scheduled_at).toISOString().slice(0,16) : '');
+    const scheduledAt = value ? new Date(value).toISOString() : null;
+    if (value && !Number.isFinite(Date.parse(value))) {
+      setError('경기 일정을 올바르게 입력해 주세요.');
+      return;
+    }
+    setBusy(true); setError(''); setNotice('');
+    const { error: scheduleError } = await supabase.from('lol_destruction_matches')
+      .update({ scheduled_at: scheduledAt, updated_at: new Date().toISOString() }).eq('id', match.id);
+    if (scheduleError) setError(scheduleError.message);
+    else { setNotice('경기 일정을 저장했습니다.'); await load(); }
     setBusy(false);
   };
 
@@ -248,6 +279,7 @@ export default function DestructionOperations({ supabase, session, profile, even
 
   const teamName = id => partyGroups.find(p => p.id === id)?.name || '미정';
   const matchRows = matches.map(match => ({ ...match, teamAName: teamName(match.team_a_id), teamBName: teamName(match.team_b_id) }));
+  const bracketProgress = getBracketProgress(matches);
   const canManage = isAdmin;
 
   if (!event) return null;
@@ -300,18 +332,36 @@ export default function DestructionOperations({ supabase, session, profile, even
         </div>}
       </div>
       {isAdmin && !matches.length && <button className="btn primary" type="button" disabled={busy || !['closed','ongoing'].includes(event.status)} onClick={generateBracket}><Swords size={15}/> 대진표 자동 생성 ({readyParties.length}개 확정 파티)</button>}
+      {matches.length > 0 && <div className="destruction-bracket-progress">
+        <div><strong>{bracketProgress.finishedMatches}/{bracketProgress.totalMatches}</strong><small>경기 완료</small></div>
+        <div><strong>{bracketProgress.liveMatches}</strong><small>진행 중</small></div>
+        <div><strong>{bracketProgress.remainingMatches}</strong><small>남은 경기</small></div>
+        {bracketProgress.complete && <div className="destruction-champion"><Trophy size={16}/> 우승 · {teamName(bracketProgress.championTeamId)}</div>}
+      </div>}
       {matches.length === 0 ? <div className="empty">대진표가 아직 생성되지 않았습니다. 모집을 마감한 뒤 관리자가 생성할 수 있습니다.</div> : <div className="destruction-match-list">
-        {matchRows.map(match => <article className="destruction-match-card" key={match.id}>
-          <div className="destruction-match-title"><strong>{match.round_number}라운드 · {match.match_number}경기</strong><span className="pill">{match.status === 'finished' ? '경기 종료' : match.status === 'live' ? '진행 중' : '예정'}</span></div>
-          <div className="destruction-match-teams"><strong>{match.teamAName}</strong><span>{match.score_a} : {match.score_b}</span><strong>{match.teamBName}</strong></div>
-          {match.winner_team_id && <p className="tiny">승리: {teamName(match.winner_team_id)}</p>}
-          {canManage && match.team_a_id && match.team_b_id && <div className="destruction-match-edit">
-            <input type="number" min="0" step="1" value={scores[match.id]?.a ?? match.score_a} onChange={e => setScores(prev => ({ ...prev, [match.id]: { ...(prev[match.id] || {}), a: e.target.value } }))}/>
-            <span>:</span>
-            <input type="number" min="0" step="1" value={scores[match.id]?.b ?? match.score_b} onChange={e => setScores(prev => ({ ...prev, [match.id]: { ...(prev[match.id] || {}), b: e.target.value } }))}/>
-            <button className="btn ghost" type="button" disabled={busy} onClick={() => saveMatch(match)}>결과 저장</button>
-          </div>}
-        </article>)}
+        {matchRows.map(match => {
+          const bye = match.status === 'finished' && (!match.team_a_id || !match.team_b_id);
+          const scheduleValue = scheduleInputs[match.id] ?? (match.scheduled_at ? new Date(match.scheduled_at).toISOString().slice(0,16) : '');
+          return <article className="destruction-match-card" key={match.id}>
+            <div className="destruction-match-title"><strong>{match.round_number}라운드 · {match.match_number}경기</strong><span className="pill">{bye ? '부전승' : match.status === 'finished' ? '경기 종료' : match.status === 'live' ? '진행 중' : '예정'}</span></div>
+            <div className="destruction-match-teams"><strong>{match.teamAName}</strong><span>{match.score_a} : {match.score_b}</span><strong>{match.teamBName}</strong></div>
+            {match.scheduled_at && <p className="tiny"><Clock size={13}/> {new Date(match.scheduled_at).toLocaleString('ko-KR')}</p>}
+            {match.winner_team_id && !bye && <p className="tiny">승리: {teamName(match.winner_team_id)}</p>}
+            {canManage && !bye && match.team_a_id && match.team_b_id && <>
+              {match.status === 'scheduled' && <div className="destruction-match-edit">
+                <input aria-label="경기 시작 일정" type="datetime-local" value={scheduleValue} onChange={e => setScheduleInputs(prev => ({ ...prev, [match.id]: e.target.value }))}/>
+                <button className="btn ghost" type="button" disabled={busy} onClick={() => saveSchedule(match)}>일정 저장</button>
+                <button className="btn primary" type="button" disabled={busy} onClick={() => startMatch(match)}><Play size={14}/> 경기 시작</button>
+              </div>}
+              {match.status !== 'finished' && <div className="destruction-match-edit">
+                <input aria-label="왼쪽 팀 점수" type="number" min="0" step="1" value={scores[match.id]?.a ?? match.score_a} onChange={e => setScores(prev => ({ ...prev, [match.id]: { ...(prev[match.id] || {}), a: e.target.value } }))}/>
+                <span>:</span>
+                <input aria-label="오른쪽 팀 점수" type="number" min="0" step="1" value={scores[match.id]?.b ?? match.score_b} onChange={e => setScores(prev => ({ ...prev, [match.id]: { ...(prev[match.id] || {}), b: e.target.value } }))}/>
+                <button className="btn ghost" type="button" disabled={busy} onClick={() => saveMatch(match)}>결과 확정</button>
+              </div>}
+            </>}
+          </article>;
+        })}
       </div>}
     </section>
 
