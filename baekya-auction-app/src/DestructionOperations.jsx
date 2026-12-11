@@ -34,6 +34,12 @@ const messageFor = error => ({
   matches_already_created: '대진표가 생성된 뒤에는 AI 팀 편성을 변경할 수 없습니다.',
   team_score_exceeds_limit: '100점을 초과하는 팀이 포함되어 있어 편성을 확정할 수 없습니다.',
   unverified_player_score: '티어 또는 이번 시즌 솔로 랭크 판수를 확인할 수 없는 참가자가 있습니다.',
+  checkin_not_available: '현재 체크인을 진행할 수 없는 대회 상태입니다.',
+  checkin_window_not_configured: '운영진이 체크인 시간을 아직 설정하지 않았습니다.',
+  checkin_not_open: '체크인 시작 시간이 되지 않았습니다.',
+  checkin_window_closed: '체크인 마감 시간이 지났습니다.',
+  registration_not_checkin_eligible: '현재 출석 확인이 가능한 참가 상태가 아닙니다.',
+  checkin_approved_registration_required: '참가 승인된 회원만 체크인할 수 있습니다.',
   invalid_match_score: '경기 점수는 동점이 아닌 0 이상의 정수로 입력해 주세요.',
   match_not_found: '경기 정보를 찾을 수 없습니다.',
   match_not_live: '경기가 시작된 뒤에만 결과를 제출할 수 있습니다.',
@@ -62,6 +68,8 @@ export default function DestructionOperations({ supabase, session, profile, even
   const [scheduleInputs, setScheduleInputs] = useState({});
   const [balanceDraft, setBalanceDraft] = useState(null);
   const [reportScores, setReportScores] = useState({});
+  const [checkInOpen, setCheckInOpen] = useState('');
+  const [checkInClose, setCheckInClose] = useState('');
 
   const load = useCallback(async () => {
     if (!event?.id || !session?.user?.id) { setParties([]); setMatches([]); return; }
@@ -80,6 +88,11 @@ export default function DestructionOperations({ supabase, session, profile, even
     if (actionResult.error) setError(actionResult.error.message);
     else setActions(actionResult.data || []);
   }, [supabase, session?.user?.id, event?.id, event?.rules, isAdmin]);
+
+  useEffect(() => {
+    setCheckInOpen(toLocalDateTimeInput(event?.check_in_opens_at));
+    setCheckInClose(toLocalDateTimeInput(event?.check_in_closes_at));
+  }, [event?.id, event?.check_in_opens_at, event?.check_in_closes_at]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -409,6 +422,44 @@ export default function DestructionOperations({ supabase, session, profile, even
     setBusy(false);
   };
 
+  const saveCheckInWindow = async () => {
+    if (!checkInOpen || !checkInClose) {
+      setError('체크인 시작과 마감 시간을 모두 설정해 주세요.');
+      return;
+    }
+    const opensAt = new Date(checkInOpen);
+    const closesAt = new Date(checkInClose);
+    if (!Number.isFinite(opensAt.getTime()) || !Number.isFinite(closesAt.getTime()) || closesAt <= opensAt) {
+      setError('체크인 마감 시간은 시작 시간보다 늦어야 합니다.');
+      return;
+    }
+    setBusy(true); setError(''); setNotice('');
+    const { error: updateError } = await supabase.from('lol_destruction_events').update({
+      check_in_opens_at: opensAt.toISOString(),
+      check_in_closes_at: closesAt.toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq('id', event.id);
+    if (updateError) setError(updateError.message);
+    else {
+      setNotice('체크인 시간을 저장했습니다. 마감 후 미체크인 승인 참가자는 자동으로 노쇼 처리됩니다.');
+      await onRefresh?.();
+    }
+    setBusy(false);
+  };
+
+  const checkIn = async () => {
+    setBusy(true); setError(''); setNotice('');
+    const { data, error: checkInError } = await supabase.rpc('check_in_lol_destruction_event', {
+      p_event_id: event.id,
+    });
+    if (checkInError) setError(messageFor(checkInError));
+    else {
+      setNotice(data?.already_checked_in ? '이미 출석 확인이 완료되었습니다.' : '출석 체크인이 완료되었습니다.');
+      await load(); onRefresh?.();
+    }
+    setBusy(false);
+  };
+
   const setEventStatus = async status => {
     setBusy(true); setError(''); setNotice('');
     const { error: updateError } = await supabase.from('lol_destruction_events')
@@ -517,6 +568,20 @@ export default function DestructionOperations({ supabase, session, profile, even
         <p className="tiny">모집 마감 후 모든 팀이 100점 이하이고 참가 정보가 확인되면 확정할 수 있습니다. 기존 파티원은 함께 유지되며, 확정 시 파티 명단이 AI 팀으로 전환됩니다.</p>
       </>}
     </section>}
+
+    <section className="destruction-create destruction-checkin">
+      <div className="destruction-section-heading"><div><strong><CalendarCheck size={17}/> 출석 체크인</strong><p className="tiny">운영진이 체크인 시간을 설정하면 참가자는 직접 출석 확인을 할 수 있고, 마감 후 미체크인 승인 참가자는 1분 단위로 자동 노쇼 처리됩니다.</p></div>
+        <span className="pill">{registrations.filter(row => row.verification_status === 'approved' && row.attendance_status === 'checked_in').length}/{registrations.filter(row => row.verification_status === 'approved' && !['cancelled','withdrawn','no_show'].includes(row.attendance_status)).length}명 출석</span>
+      </div>
+      {isAdmin && <div className="destruction-checkin-settings">
+        <label className="field">체크인 시작<input type="datetime-local" value={checkInOpen} onChange={e => setCheckInOpen(e.target.value)}/></label>
+        <label className="field">체크인 마감<input type="datetime-local" value={checkInClose} onChange={e => setCheckInClose(e.target.value)}/></label>
+        <button className="btn primary" type="button" disabled={busy} onClick={saveCheckInWindow}>체크인 시간 저장</button>
+      </div>}
+      {!isAdmin && myRegistration?.verification_status === 'approved' && myRegistration.attendance_status === 'checked_in' && <p className="success">출석 체크인이 완료되었습니다.</p>}
+      {!isAdmin && myRegistration?.verification_status === 'approved' && myRegistration.attendance_status !== 'checked_in' && event.check_in_opens_at && event.check_in_closes_at && Date.now() >= new Date(event.check_in_opens_at).getTime() && Date.now() <= new Date(event.check_in_closes_at).getTime() && <button className="btn primary" type="button" disabled={busy} onClick={checkIn}><Check size={15}/> 출석 체크인</button>}
+      {event.check_in_opens_at && event.check_in_closes_at && <p className="tiny">체크인 시간: {new Date(event.check_in_opens_at).toLocaleString('ko-KR')} ~ {new Date(event.check_in_closes_at).toLocaleString('ko-KR')}</p>}
+    </section>
 
     <section className="destruction-create destruction-bracket">
       <div className="destruction-section-heading"><div><strong><Trophy size={17}/> 대진표 및 경기 결과</strong><p className="tiny">AI 편성 팀으로 단판 토너먼트를 생성합니다. 참가자는 결과를 제출하고 상대 팀이 확인하면 승리팀이 자동 진출합니다.</p></div>
