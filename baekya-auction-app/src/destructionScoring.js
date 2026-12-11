@@ -22,7 +22,7 @@ export function parseRank(tier) {
   const korean = { '그랜드마스터':'GRANDMASTER','챌린저':'CHALLENGER','마스터':'MASTER','다이아몬드':'DIAMOND','다이아':'DIAMOND','에메랄드':'EMERALD','플래티넘':'PLATINUM','골드':'GOLD','실버':'SILVER','브론즈':'BRONZE','아이언':'IRON' };
   const key = keys.find(item => value.includes(item)) || Object.entries(korean).find(([label]) => value.includes(label))?.[1] || null;
   if (!key) return null;
-  const divisionMatch = value.match(/(?:^|\\s)(IV|III|II|I|[1-4])(?:\\s|$)/);
+  const divisionMatch = value.match(/(?:^|\s)(IV|III|II|I|[1-4])(?:\s|$)/);
   let division = divisionMatch?.[1] || '';
   if (/^[1-4]$/.test(division)) division = ({ 4:'IV', 3:'III', 2:'II', 1:'I' })[division];
   return { key, division: ['IRON','BRONZE','SILVER','GOLD','PLATINUM','EMERALD','DIAMOND'].includes(key) ? division : '' };
