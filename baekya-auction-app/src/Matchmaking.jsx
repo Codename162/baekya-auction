@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Clock3, Gamepad2, Plus, RefreshCw, Shuffle, Users, X } from 'lucide-react';
+import { CalendarDays, Check, Gamepad2, Plus, RefreshCw, Shuffle, Users, X } from 'lucide-react';
 import './Matchmaking.css';
 
 const GAMES = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
@@ -75,7 +75,6 @@ export default function Matchmaking({ supabase, session, profile }) {
   const membersFor = roomId => members.filter(member=>member.match_room_id===roomId);
   const myMembership = roomId => members.find(member=>member.match_room_id===roomId && member.user_id===myId && ['pending','approved'].includes(member.status));
   const displayName = userId => profileById[userId]?.discord_username || (userId===myId ? profile?.discord_username : '') || '백야 멤버';
-  const gameProfile = userId => profileById[userId]?.game_profiles?.find(item=>item.game===rooms.find(room=>members.some(member=>member.match_room_id===room.id && member.user_id===userId))?.game);
 
   async function runAction(task,successText) {
     setBusy(true); setError(''); setNotice('');
