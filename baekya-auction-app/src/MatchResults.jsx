@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Award, Save, Trophy } from 'lucide-react';
 import './MatchResults.css';
 
