@@ -439,6 +439,12 @@ export default function DestructionOperations({ supabase, session, profile, even
     teamBName: teamName(match.team_b_id),
     mySide: myTeamId && match.team_a_id === myTeamId ? 'a' : myTeamId && match.team_b_id === myTeamId ? 'b' : null,
   }));
+  const bracketRounds = [...new Set(matchRows.map(match => match.round_number))]
+    .sort((a, b) => a - b)
+    .map(roundNumber => ({
+      roundNumber,
+      matches: matchRows.filter(match => match.round_number === roundNumber),
+    }));
   const bracketProgress = getBracketProgress(matches);
   const canManage = isAdmin;
 
@@ -480,6 +486,8 @@ export default function DestructionOperations({ supabase, session, profile, even
             {isCaptain && event.status === 'recruiting' && <button className="btn danger" type="button" disabled={busy} onClick={() => disbandParty(party.id)}><Trash2 size={14}/> 파티 해산</button>}
           </article>;
         })}
+          </div>
+        </section>)}
       </div>}
     </section>
 
@@ -527,8 +535,11 @@ export default function DestructionOperations({ supabase, session, profile, even
         <div><strong>{bracketProgress.remainingMatches}</strong><small>남은 경기</small></div>
         {bracketProgress.complete && <div className="destruction-champion"><Trophy size={16}/> 우승 · {teamName(bracketProgress.championTeamId)}</div>}
       </div>}
-      {matches.length === 0 ? <div className="empty">대진표가 아직 생성되지 않았습니다. 모집을 마감한 뒤 관리자가 생성할 수 있습니다.</div> : <div className="destruction-match-list">
-        {matchRows.map(match => {
+      {matches.length === 0 ? <div className="empty">대진표가 아직 생성되지 않았습니다. 모집을 마감한 뒤 관리자가 생성할 수 있습니다.</div> : <div className="destruction-bracket-grid">
+        {bracketRounds.map(round => <section className="destruction-bracket-round" key={round.roundNumber}>
+          <h4>{round.roundNumber}라운드</h4>
+          <div className="destruction-match-list">
+        {round.matches.map(match => {
           const bye = match.status === 'finished' && (!match.team_a_id || !match.team_b_id);
           const scheduleValue = scheduleInputs[match.id] ?? (match.scheduled_at ? toLocalDateTimeInput(match.scheduled_at) : '');
           return <article className="destruction-match-card" key={match.id}>
