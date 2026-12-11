@@ -39,3 +39,16 @@
 .destruction-party-scoreline .score-approved { color:#65c98d; }
 .destruction-party-scoreline .score-ineligible { color:#e8aa53; }
 .destruction-party-member .grow small + small { display:block; margin-top:3px; color:var(--text, inherit); font-weight:600; }
+
+.destruction-bracket-progress { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:10px 0 14px; padding:12px; border:1px solid var(--border,#343945); border-radius:12px; background:var(--surface-2,rgba(128,128,128,.05)); }
+.destruction-bracket-progress > div { display:grid; gap:2px; min-width:72px; }
+.destruction-bracket-progress strong { font-size:18px; font-variant-numeric:tabular-nums; }
+.destruction-bracket-progress small { color:var(--muted,#a0a6b2); font-size:11px; }
+.destruction-bracket-progress .destruction-champion { display:flex; align-items:center; gap:6px; margin-left:auto; color:#e5c46b; font-weight:700; }
+.destruction-match-card .tiny { display:flex; align-items:center; gap:5px; }
+.destruction-match-edit input[type="datetime-local"] { min-width:190px; }
+@media (max-width:680px) {
+  .destruction-bracket-progress { gap:8px; }
+  .destruction-bracket-progress .destruction-champion { flex-basis:100%; margin-left:0; }
+  .destruction-match-edit input[type="datetime-local"] { width:100%; min-width:0; }
+}
