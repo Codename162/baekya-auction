@@ -6,6 +6,7 @@ import {
 import './DestructionMode.css';
 import DestructionOperations from './DestructionOperations.jsx';
 import DestructionExtras from './DestructionExtras.jsx';
+import { calculatePlayerScore } from './destructionScoring.js';
 
 const STATUS_LABELS = { pending: '확인 대기', approved: '승인', rejected: '반려' };
 const STATUS_FILTERS = [
@@ -54,7 +55,6 @@ export default function DestructionMode({ supabase, session, profile }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [expanded, setExpanded] = useState({});
   const [relinkInputs, setRelinkInputs] = useState({});
-  const [penaltyInputs, setPenaltyInputs] = useState({});
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
@@ -127,6 +127,7 @@ export default function DestructionMode({ supabase, session, profile }) {
 
   const current = events.find(event => event.id === selected);
   const mine = registrations.find(row => row.user_id === session?.user?.id);
+  const mineScore = mine ? calculatePlayerScore({ tier: mine.tier, peakTier: mine.peak_tier, games: mine.current_season_solo_games }) : null;
   const approved = registrations.filter(row => row.verification_status === 'approved').length;
   const filteredRows = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
@@ -218,28 +219,18 @@ export default function DestructionMode({ supabase, session, profile }) {
 
   const review = async (row, status) => {
     setBusyId(row.id); setError(''); setNotice('');
-    const penalty = Number(penaltyInputs[row.id] ?? row.penalty_points ?? 0);
     const { error: updateError } = await supabase.from('lol_destruction_registrations')
       .update({
-        verification_status: status, penalty_points: penalty,
+        verification_status: status,
         verified_by: session.user.id, verified_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       }).eq('id', row.id);
     if (updateError) setError(updateError.message);
     else {
-      setNotice(status === 'approved' ? '참가자를 승인했습니다.' : '참가 신청을 반려했습니다.');
+      setNotice(status === 'approved' ? '참가 신청을 승인했습니다.' : '참가 신청을 반려했습니다.');
       await load(selected);
     }
     setBusyId('');
-  };
-
-  const updatePenalty = async row => {
-    const value = Number(penaltyInputs[row.id] ?? row.penalty_points ?? 0);
-    if (!Number.isFinite(value) || value < 0) { setError('패널티 점수는 0 이상이어야 합니다.'); return; }
-    const { error: updateError } = await supabase.from('lol_destruction_registrations')
-      .update({ penalty_points: value, updated_at: new Date().toISOString() }).eq('id', row.id);
-    if (updateError) setError(updateError.message);
-    else { setNotice('패널티 점수를 저장했습니다.'); await load(selected); }
   };
 
   return <section className="panel destruction-panel">
@@ -289,13 +280,14 @@ export default function DestructionMode({ supabase, session, profile }) {
     {current && !mine && current.status === 'recruiting' && <form className="destruction-apply" onSubmit={apply}>
       <strong><UserPlus size={17}/> Riot 계정 연결 및 참가 신청</strong>
       <label className="field">라이엇 ID<input value={riotId} onChange={e => setRiotId(e.target.value)} placeholder="게임이름#태그" minLength={3} maxLength={80} required/></label>
-      <p className="tiny">신청하면 Riot API에서 티어·LP·시즌 3 솔로 랭크 판수와 2026년 랭크 누적 승패를 조회합니다. 판수 패널티에는 시즌 3 판수만 사용합니다. Riot 계정은 현재 로그인한 Discord 계정에 연결되며, 다른 참가자에게 연결된 계정은 등록할 수 없습니다.</p>
+      <p className="tiny">신청하면 Riot API에서 현재 티어·LP·이번 시즌 솔로 랭크 판수와 누적 승패를 조회합니다. 시즌 최고 티어는 연동 후 조회 때마다 기록해 누적하며, 판수는 솔로 랭크만 계산합니다. Riot 계정은 현재 로그인한 Discord 계정에 연결됩니다.</p>
       <button className="btn primary" disabled={busy || !riotId.trim()}>{busy ? 'Riot 정보 조회 중…' : '정보 조회 후 참가 신청'}</button>
     </form>}
 
     {mine && <div className="destruction-mine">
       <strong>내 참가 신청</strong>
-      <span>{mine.riot_id} · {mine.tier} · 이번 시즌 {mine.current_season_solo_games}판</span>
+      <span>{mine.riot_id} · 현재 {mine.tier} · 이번 시즌 최고 {mine.peak_tier || mine.tier} · {mine.current_season_solo_games}판</span>
+      {mineScore?.valid && <span>개인 점수: 티어 {mineScore.tierScore}점 + 판수 패널티 {mineScore.gamePenalty}점 = {mineScore.totalScore}점</span>}
       <span>2026 랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
       <span className={'event-status ' + mine.verification_status}>{STATUS_LABELS[mine.verification_status]}</span>
       {mine.verification_status === 'approved' && <span>패널티 {Number(mine.penalty_points).toFixed(1)}점</span>}
@@ -322,6 +314,7 @@ export default function DestructionMode({ supabase, session, profile }) {
         const isExpanded = Boolean(expanded[row.id]);
         const tierChanged = Boolean(row.tier_changed_at || (row.tier_at_registration && row.tier_at_registration !== row.tier));
         const totalGames = Number(row.wins || 0) + Number(row.losses || 0);
+        const score = calculatePlayerScore({ tier: row.tier, peakTier: row.peak_tier, games: row.current_season_solo_games });
         return <article className="destruction-row destruction-participant" key={row.id}>
           <div className="destruction-participant-main">
             {member?.avatar_url
@@ -330,8 +323,10 @@ export default function DestructionMode({ supabase, session, profile }) {
             <div className="grow">
               <strong>{member?.discord_username || 'Discord 참가자'} <span className="destruction-muted">· {row.riot_id}</span></strong>
               <div className="destruction-metrics">
-                <span className={tierChanged ? 'destruction-tier-changed' : ''}>{row.tier}</span>
+                <span className={tierChanged ? 'destruction-tier-changed' : ''}>시즌 최고 {row.peak_tier || row.tier}</span>
+                <span>현재 {row.tier}</span>
                 <span>시즌 3 {row.current_season_solo_games}판</span>
+                {score.valid && <span>개인 점수 {score.totalScore}점</span>}
                 <span>연간 {row.wins ?? 0}승 / {row.losses ?? 0}패</span>
                 <span>연간 승률 {winRate(row.wins, row.losses)}</span>
                 <span>LP {row.league_points ?? 0}</span>
@@ -354,17 +349,16 @@ export default function DestructionMode({ supabase, session, profile }) {
               <div><small>Discord 사용자 ID</small><code>{row.user_id}</code></div>
               <div><small>Riot PUUID</small><code>{row.puuid || account?.puuid || '기존 기록에는 없음'}</code></div>
               <div><small>2026 랭크 누적 전적</small><strong>{totalGames ? `${row.wins ?? 0}승 ${row.losses ?? 0}패 · ${winRate(row.wins, row.losses)}` : '기록 없음'}</strong></div>
+              <div><small>이번 시즌 최고 티어</small><strong>{row.peak_tier || row.tier}</strong></div>
+              <div><small>현재 티어</small><strong>{row.tier}</strong></div>
               <div><small>판수 기준</small><strong>2026 시즌 3 · {row.current_season_solo_games ?? 0}판</strong></div>
               <div><small>최초 등록 티어</small><strong>{row.tier_at_registration || row.tier}</strong></div>
+              {score.valid && <div><small>팀 승인 계산용 개인 점수</small><strong>티어 {score.tierScore} + 판수 패널티 {score.gamePenalty} = {score.totalScore}점</strong></div>}
             </div>
             {isAdmin && <div className="destruction-admin-actions">
               <button className="btn ghost" type="button" disabled={busyId === row.id} onClick={() => refreshParticipant(row)}>
                 <RefreshCw size={14}/> {busyId === row.id ? '조회 중…' : 'Riot 정보 다시 조회'}
               </button>
-              <label className="field destruction-penalty">패널티 점수
-                <input type="number" min="0" step="0.5" value={penaltyInputs[row.id] ?? row.penalty_points} onChange={e => setPenaltyInputs(prev => ({ ...prev, [row.id]: e.target.value }))}/>
-              </label>
-              <button className="btn ghost" type="button" onClick={() => updatePenalty(row)}>패널티 저장</button>
               <button className="btn primary" type="button" disabled={busyId === row.id} onClick={() => review(row, 'approved')}><Check size={14}/> 승인</button>
               <button className="btn danger" type="button" disabled={busyId === row.id} onClick={() => review(row, 'rejected')}><X size={14}/> 반려</button>
             </div>}
