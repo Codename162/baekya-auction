@@ -40,6 +40,7 @@ export default function MatchReplays({ supabase, session, room, canManage, canUp
   const [notice,setNotice] = useState('');
   const [mediaUrls,setMediaUrls] = useState({});
   const [matchIds,setMatchIds] = useState({});
+  const [videoOffsets,setVideoOffsets] = useState({});
   const [analysisBusy,setAnalysisBusy] = useState({});
   const [clipBusy,setClipBusy] = useState({});
   const videoRefs = useRef({});
@@ -119,6 +120,7 @@ export default function MatchReplays({ supabase, session, room, canManage, canUp
         const messages={
           riot_profile_required:'먼저 백야 내전 페이지에서 Riot 계정을 연동해 주세요.',
           riot_match_account_mismatch:'연동된 Riot 계정이 해당 경기 참가자로 확인되지 않습니다.',
+          riot_recent_match_not_found:'연동된 계정의 최근 경기 기록을 찾지 못했습니다. Riot 경기 ID를 직접 입력해 주세요.',
           league_of_legends_room_required:'롤 내전 리플레이에서만 분석할 수 있습니다.',
           riot_forbidden:'Riot API 키의 경기 데이터 접근 권한을 확인해 주세요.',
           riot_rate_limited:'Riot API 요청이 많습니다. 잠시 후 다시 시도해 주세요.'
@@ -134,7 +136,7 @@ export default function MatchReplays({ supabase, session, room, canManage, canUp
   function jumpToHighlight(item,event) {
     const video=videoRefs.current[item.id];
     if(!video) return;
-    video.currentTime=Math.max(0,Number(event.start_seconds ?? event.timestamp_seconds)-5);
+    video.currentTime=Math.max(0,Number(event.start_seconds ?? event.timestamp_seconds)-5+Number(videoOffsets[item.id] || 0));
     video.play().catch(()=>{});
   }
 
@@ -150,8 +152,9 @@ export default function MatchReplays({ supabase, session, room, canManage, canUp
     setError('');setNotice('');
     let stream;
     try {
-      const start=Math.max(0,Number(event.start_seconds ?? event.timestamp_seconds)-5);
-      const end=Math.min(Number(video.duration)||Number(event.end_seconds),Number(event.end_seconds)+5);
+      const offset=Number(videoOffsets[item.id] || 0);
+      const start=Math.max(0,Number(event.start_seconds ?? event.timestamp_seconds)-5+offset);
+      const end=Math.min(Number(video.duration)||Number(event.end_seconds)+offset,Number(event.end_seconds)+5+offset);
       if(!Number.isFinite(end) || end<=start) throw new Error('클립 구간을 확인할 수 없습니다.');
       video.pause();
       if(Math.abs(video.currentTime-start)>0.25) {
