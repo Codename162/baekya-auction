@@ -10,6 +10,5 @@ alter table public.lol_destruction_registrations
     and preferred_positions <@ array['TOP','JUNGLE','MID','ADC','SUPPORT']::text[]
   );
 
-create index if not exists lol_destruction_registrations_event_positions_idx
-  on public.lol_destruction_registrations(event_id)
-  using gin (preferred_positions);
+create index if not exists lol_destruction_registrations_preferred_positions_idx
+  on public.lol_destruction_registrations using gin (preferred_positions);
