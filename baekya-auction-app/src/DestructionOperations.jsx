@@ -308,6 +308,7 @@ export default function DestructionOperations({ supabase, session, profile, even
         score_a: result.scoreA, score_b: result.scoreB,
         winner_team_id: result.winnerTeamId, status: 'finished',
         reported_score_a: result.scoreA, reported_score_b: result.scoreB,
+        result_reported_by: null, result_reported_team_id: null, result_reported_at: null,
         result_status: 'confirmed', result_confirmed_by: session.user.id,
         result_confirmed_at: new Date().toISOString(), result_note: null,
         updated_at: new Date().toISOString(),
