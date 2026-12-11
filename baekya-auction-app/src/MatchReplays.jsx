@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download, ExternalLink, Film, Trash2, Upload } from 'lucide-react';
 import './MatchReplays.css';
 
