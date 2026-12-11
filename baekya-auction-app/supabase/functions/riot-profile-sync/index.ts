@@ -329,6 +329,25 @@ Deno.serve(async (req: Request) => {
       const riotId = String(body?.riotId ?? "").trim();
       if (!riotId) return json({ ok: false, error: "riot_id_required" }, 400);
       const profile = await getRiotProfileById(riotId, riotKey);
+      // Respect the Riot account ownership mapping already used by the League of Legends destruction module.
+      const destructionByUserUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+      destructionByUserUrl.searchParams.set("user_id", `eq.${userId}`);
+      destructionByUserUrl.searchParams.set("select", "user_id,puuid");
+      destructionByUserUrl.searchParams.set("limit", "1");
+      const destructionByUser = (await restRows(destructionByUserUrl, dbHeaders))?.[0];
+      if (destructionByUser?.puuid && destructionByUser.puuid !== profile.puuid) {
+        return json({ ok: false, error: "riot_account_change_requires_admin" }, 409);
+      }
+
+      const destructionOwnerUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
+      destructionOwnerUrl.searchParams.set("puuid", `eq.${profile.puuid}`);
+      destructionOwnerUrl.searchParams.set("select", "user_id");
+      destructionOwnerUrl.searchParams.set("limit", "1");
+      const destructionOwner = (await restRows(destructionOwnerUrl, dbHeaders))?.[0];
+      if (destructionOwner && destructionOwner.user_id !== userId) {
+        return json({ ok: false, error: "riot_account_linked_to_other_user" }, 409);
+      }
+
       const existingUrl = new URL(`${supabaseUrl}/rest/v1/community_match_player_profiles`);
       existingUrl.searchParams.set("user_id", `eq.${userId}`);
       existingUrl.searchParams.set("select", "user_id,puuid,inhouse_games,rank_score");
