@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, ExternalLink, Film, Link2, Play, Trash2, Upload } from 'lucide-react';
+import { Download, ExternalLink, Film, Trash2, Upload } from 'lucide-react';
 import './MatchReplays.css';
 
 const BUCKET = 'community-match-replays';
@@ -35,6 +35,7 @@ export default function MatchReplays({ supabase, session, room, canManage }) {
     const {data,error:loadError}=await supabase.from('community_match_replays').select('*').eq('match_room_id',room.id).order('created_at',{ascending:false});
     if(loadError) setError('리플레이를 불러오지 못했습니다: '+loadError.message);
     else {
+      setError('');
       setItems(data || []);
       const fileItems=(data || []).filter(item=>item.storage_path);
       const signed=await Promise.all(fileItems.map(async item=>{
