@@ -19,6 +19,15 @@ declare
   v_new_team_ids uuid[] := array[]::uuid[];
   v_suffix text;
   v_result jsonb;
+  v_registration record;
+  v_rank text;
+  v_tier_key text;
+  v_tier_points integer;
+  v_division_points integer;
+  v_games integer;
+  v_game_bracket integer;
+  v_game_penalty integer;
+  v_team_score integer;
 begin
   if auth.uid() is null or not exists (
     select 1 from public.profiles p
@@ -27,7 +36,7 @@ begin
     raise exception 'forbidden';
   end if;
 
-  if jsonb_typeof(p_teams) <> 'array' then
+  if p_teams is null or jsonb_typeof(p_teams) is distinct from 'array' then
     raise exception 'invalid_team_payload';
   end if;
 
@@ -61,8 +70,11 @@ begin
   if exists (
     select 1
     from jsonb_array_elements(p_teams) with ordinality as team(value, team_number)
-    where jsonb_typeof(team.value->'registration_ids') <> 'array'
-       or jsonb_array_length(team.value->'registration_ids') <> 5
+    where case
+      when jsonb_typeof(team.value->'registration_ids') = 'array'
+        then jsonb_array_length(team.value->'registration_ids')
+      else -1
+    end <> 5
   ) then
     raise exception 'each_team_must_have_five_members';
   end if;
@@ -150,6 +162,91 @@ begin
   ) then
     raise exception 'party_would_be_split';
   end if;
+
+  -- Enforce the same individual tier + solo-game score rules on the database side.
+  for v_team, v_team_number in
+    select value, ordinality::integer
+    from jsonb_array_elements(p_teams) with ordinality
+  loop
+    v_team_score := 0;
+    for v_registration in
+      select r.*
+      from jsonb_array_elements_text(v_team->'registration_ids') as member(registration_id)
+      join public.lol_destruction_registrations r on r.id = member.registration_id::uuid
+    loop
+      v_rank := upper(coalesce(nullif(v_registration.peak_tier, ''), v_registration.tier, ''));
+      v_tier_key := case
+        when v_rank like '%GRANDMASTER%' or v_rank like '%그랜드마스터%' then 'GRANDMASTER'
+        when v_rank like '%CHALLENGER%' or v_rank like '%챌린저%' then 'CHALLENGER'
+        when v_rank like '%MASTER%' or v_rank like '%마스터%' then 'MASTER'
+        when v_rank like '%DIAMOND%' or v_rank like '%다이아몬드%' or v_rank like '%다이아%' then 'DIAMOND'
+        when v_rank like '%EMERALD%' or v_rank like '%에메랄드%' then 'EMERALD'
+        when v_rank like '%PLATINUM%' or v_rank like '%플래티넘%' then 'PLATINUM'
+        when v_rank like '%GOLD%' or v_rank like '%골드%' then 'GOLD'
+        when v_rank like '%SILVER%' or v_rank like '%실버%' then 'SILVER'
+        when v_rank like '%BRONZE%' or v_rank like '%브론즈%' then 'BRONZE'
+        when v_rank like '%IRON%' or v_rank like '%아이언%' then 'IRON'
+        else null
+      end;
+
+      if v_tier_key is null then
+        raise exception 'unverified_player_score';
+      end if;
+
+      if v_tier_key = 'MASTER' then
+        v_tier_points := 32;
+      elsif v_tier_key = 'GRANDMASTER' then
+        v_tier_points := 36;
+      elsif v_tier_key = 'CHALLENGER' then
+        v_tier_points := 40;
+      else
+        v_division_points := case
+          when v_rank ~ '(^|[^A-Z])IV([^A-Z]|$)' or v_rank ~ '(^|[^0-9])4([^0-9]|$)' then 0
+          when v_rank ~ '(^|[^A-Z])III([^A-Z]|$)' or v_rank ~ '(^|[^0-9])3([^0-9]|$)' then 1
+          when v_rank ~ '(^|[^A-Z])II([^A-Z]|$)' or v_rank ~ '(^|[^0-9])2([^0-9]|$)' then 2
+          when v_rank ~ '(^|[^A-Z])I([^A-Z]|$)' or v_rank ~ '(^|[^0-9])1([^0-9]|$)' then 3
+          else null
+        end;
+        if v_division_points is null then
+          raise exception 'unverified_player_score';
+        end if;
+        v_tier_points := case v_tier_key
+          when 'IRON' then 1
+          when 'BRONZE' then 5
+          when 'SILVER' then 9
+          when 'GOLD' then 13
+          when 'PLATINUM' then 17
+          when 'EMERALD' then 21
+          when 'DIAMOND' then 25
+        end + v_division_points;
+      end if;
+
+      v_games := v_registration.current_season_solo_games;
+      if v_games is null or v_games < 0 then
+        raise exception 'unverified_player_score';
+      end if;
+      v_game_bracket := case
+        when v_games <= 9 then 0
+        when v_games <= 24 then 1
+        when v_games <= 49 then 2
+        when v_games <= 99 then 3
+        else 4
+      end;
+      v_game_penalty := case
+        when v_tier_key in ('IRON', 'BRONZE') then (array[4,3,2,1,0])[v_game_bracket + 1]
+        when v_tier_key in ('SILVER', 'GOLD') then (array[6,4,3,1,0])[v_game_bracket + 1]
+        when v_tier_key in ('PLATINUM', 'EMERALD') then (array[10,7,4,2,0])[v_game_bracket + 1]
+        when v_tier_key = 'DIAMOND' then (array[14,10,6,3,0])[v_game_bracket + 1]
+        when v_tier_key = 'MASTER' then (array[18,13,8,4,0])[v_game_bracket + 1]
+        else (array[20,15,10,5,0])[v_game_bracket + 1]
+      end;
+      v_team_score := v_team_score + v_tier_points + v_game_penalty;
+    end loop;
+
+    if v_team_score > 100 then
+      raise exception 'team_score_exceeds_limit';
+    end if;
+  end loop;
 
   for v_team, v_team_number in
     select value, ordinality::integer
