@@ -33,3 +33,9 @@
   .destruction-discipline-form { grid-template-columns:1fr; }
   .destruction-section-heading { flex-direction:column; }
 }
+
+.destruction-party-scoreline { margin:5px 0 0; font-size:12px; color:var(--muted, #a0a6b2); }
+.destruction-party-scoreline strong { font-weight:700; }
+.destruction-party-scoreline .score-approved { color:#65c98d; }
+.destruction-party-scoreline .score-ineligible { color:#e8aa53; }
+.destruction-party-member .grow small + small { display:block; margin-top:3px; color:var(--text, inherit); font-weight:600; }
