@@ -51,6 +51,7 @@ export default function DestructionMode({ supabase, session, profile }) {
   const [title, setTitle] = useState('백야 롤 멸망전');
   const [season, setSeason] = useState('현재 시즌');
   const [riotId, setRiotId] = useState('');
+  const [preferredPositions, setPreferredPositions] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [expanded, setExpanded] = useState({});
@@ -164,10 +165,10 @@ export default function DestructionMode({ supabase, session, profile }) {
 
   const apply = async event => {
     event.preventDefault();
-    if (!selected || !riotId.trim()) return;
+    if (!selected || !riotId.trim() || preferredPositions.length === 0) return;
     setBusy(true); setError(''); setNotice('');
     const { data, error: invokeError } = await supabase.functions.invoke('riot-profile-sync', {
-      body: { action: 'register', eventId: selected, riotId: riotId.trim() },
+      body: { action: 'register', eventId: selected, riotId: riotId.trim(), preferredPositions },
     });
     if (invokeError || !data?.ok) {
       let payload = data;
@@ -181,6 +182,7 @@ export default function DestructionMode({ supabase, session, profile }) {
       const p = data.profile;
       setNotice(`참가 신청 완료 · ${p.tier} · 시즌 판수 ${p.soloGames}판 · 연간 랭크 승률 ${winRate(p.wins, p.losses)}`);
       setRiotId('');
+      setPreferredPositions([]);
       await load(selected);
     }
     setBusy(false);
@@ -280,13 +282,26 @@ export default function DestructionMode({ supabase, session, profile }) {
     {current && !mine && current.status === 'recruiting' && <form className="destruction-apply" onSubmit={apply}>
       <strong><UserPlus size={17}/> Riot 계정 연결 및 참가 신청</strong>
       <label className="field">라이엇 ID<input value={riotId} onChange={e => setRiotId(e.target.value)} placeholder="게임이름#태그" minLength={3} maxLength={80} required/></label>
+      <div className="field">
+        <span>희망 포지션 (최대 2개)</span>
+        <div className="destruction-position-options">
+          {['TOP','JUNGLE','MID','ADC','SUPPORT'].map(position => (
+            <button key={position} type="button" className={preferredPositions.includes(position) ? 'selected' : ''} onClick={() => setPreferredPositions(prev => prev.includes(position) ? prev.filter(item => item !== position) : prev.length < 2 ? [...prev, position] : prev)}>
+              {({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position]}
+              {preferredPositions.includes(position) && <Check size={13}/>}
+            </button>
+          ))}
+        </div>
+        <small className="tiny">선택한 순서대로 1지망·2지망으로 반영합니다. AI 팀 편성 시 파티는 유지하면서 포지션과 팀 점수를 균형 있게 배정합니다.</small>
+      </div>
       <p className="tiny">신청하면 Riot API에서 현재 티어·LP·이번 시즌 솔로 랭크 판수와 누적 승패를 조회합니다. 시즌 최고 티어는 연동 후 조회 때마다 기록해 누적하며, 판수는 솔로 랭크만 계산합니다. Riot 계정은 현재 로그인한 Discord 계정에 연결됩니다.</p>
-      <button className="btn primary" disabled={busy || !riotId.trim()}>{busy ? 'Riot 정보 조회 중…' : '정보 조회 후 참가 신청'}</button>
+      <button className="btn primary" disabled={busy || !riotId.trim() || preferredPositions.length === 0}>{busy ? 'Riot 정보 조회 중…' : '정보 조회 후 참가 신청'}</button>
     </form>}
 
     {mine && <div className="destruction-mine">
       <strong>내 참가 신청</strong>
       <span>{mine.riot_id} · 현재 {mine.tier} · 이번 시즌 최고 {mine.peak_tier || mine.tier} · {mine.current_season_solo_games}판</span>
+      <span>희망 포지션: {(mine.preferred_positions || []).map(position => ({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position] || position).join(' · ') || '자유 포지션'}</span>
       {mineScore?.valid && <span>개인 점수: 티어 {mineScore.tierScore}점 + 판수 패널티 {mineScore.gamePenalty}점 = {mineScore.totalScore}점</span>}
       <span>2026 랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
       <span className={'event-status ' + mine.verification_status}>{STATUS_LABELS[mine.verification_status]}</span>
