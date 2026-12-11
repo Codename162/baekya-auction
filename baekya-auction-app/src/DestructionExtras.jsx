@@ -29,6 +29,7 @@ export default function DestructionExtras({ supabase, session, profile, event, r
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [clock, setClock] = useState(Date.now());
 
   const load = useCallback(async () => {
     if (!event?.id || !session?.user?.id) return;
@@ -51,6 +52,7 @@ export default function DestructionExtras({ supabase, session, profile, event, r
   }, [supabase,event?.id,session?.user?.id,isAdmin]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
   useEffect(() => {
     const handler = e => { if (String(e.detail?.table || '').startsWith('lol_destruction_')) load(); };
     window.addEventListener('baekya:data-changed',handler);
@@ -68,8 +70,8 @@ export default function DestructionExtras({ supabase, session, profile, event, r
   const teamMap = useMemo(() => new Map(groups.map(g => [g.id,g])),[groups]);
   const matchRows = matches.map(m => ({...m,a:teamMap.get(m.team_a_id),b:teamMap.get(m.team_b_id)}));
   const scheduled = matchRows.filter(m => m.scheduled_at).sort((a,b) => new Date(a.scheduled_at)-new Date(b.scheduled_at));
-  const upcoming = scheduled.filter(m => new Date(m.scheduled_at) >= new Date());
-  const soon = upcoming.filter(m => new Date(m.scheduled_at).getTime()-Date.now() <= 30*60*1000);
+  const upcoming = scheduled.filter(m => new Date(m.scheduled_at).getTime() >= clock);
+  const soon = upcoming.filter(m => new Date(m.scheduled_at).getTime()-clock <= 30*60*1000);
   const stats = useMemo(() => {
     const rows = new Map();
     const ensure = member => {
@@ -78,8 +80,8 @@ export default function DestructionExtras({ supabase, session, profile, event, r
     };
     matchRows.filter(m=>m.status==='finished' && m.a && m.b).forEach(m => {
       const aWon = m.winner_team_id === m.team_a_id;
-      [...m.a.members].forEach(member => { const r=ensure(member); r.games++; if(aWon) r.wins++; else r.losses++; });
-      [...m.b.members].forEach(member => { const r=ensure(member); r.games++; if(!aWon) r.wins++; else r.losses++; });
+      m.a.members.filter(member => ['registered','checked_in'].includes(member.attendance_status || 'registered')).forEach(member => { const r=ensure(member); r.games++; if(aWon) r.wins++; else r.losses++; });
+      m.b.members.filter(member => ['registered','checked_in'].includes(member.attendance_status || 'registered')).forEach(member => { const r=ensure(member); r.games++; if(!aWon) r.wins++; else r.losses++; });
     });
     return [...rows.values()].sort((a,b)=>b.wins-a.wins || (b.wins/(b.games||1))-(a.wins/(a.games||1)));
   },[matchRows]);
