@@ -369,7 +369,7 @@ Deno.serve(async (req: Request) => {
           headers: { ...dbHeaders, Prefer: "return=minimal" },
           body: JSON.stringify({
             ...payload,
-            ...(Number(existing.inhouse_games ?? 0) < 5 ? { grade, grade_source: "tier" } : {}),
+            ...(Number(existing.inhouse_games ?? 0) < 5 ? { inhouse_rating: rankScore, grade, grade_source: "tier" } : {}),
           }),
         });
       } else {
