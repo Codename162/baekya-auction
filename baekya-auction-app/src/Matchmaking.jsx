@@ -182,7 +182,7 @@ export default function Matchmaking({ supabase, session, profile }) {
               {!isHost && !mine && room.status==='recruiting' && <button className="btn primary" type="button" disabled={busy || full} onClick={()=>apply(room.id)}>{full?'인원 마감':'참가 신청'}</button>}
               {!isHost && mine && room.status==='recruiting' && <><span className="match-my-status">{memberStatusText(mine.status)}</span><button className="btn ghost" type="button" disabled={busy} onClick={()=>leave(room.id)}>나가기</button></>}
               {canManage && room.status==='recruiting' && <><button className="btn ghost" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'closed')}>모집 마감</button><button className="btn danger" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'cancelled')}>방 취소</button></>}
-              {canManage && ['recruiting','closed'].includes(room.status) && approved.length>=2 && <button className="btn primary" type="button" disabled={busy} onClick={()=>assignTeams(room.id)}><Shuffle size={15}/> 무작위 팀 배정</button>}
+              {canManage && ['recruiting','closed'].includes(room.status) && approved.length>=2 && pending.length===0 && <button className="btn primary" type="button" disabled={busy} onClick={()=>assignTeams(room.id)}><Shuffle size={15}/> 무작위 팀 배정</button>}{canManage && ['recruiting','closed'].includes(room.status) && pending.length>0 && <small className="tiny">팀 배정 전 승인 대기 신청 {pending.length}건을 먼저 처리해 주세요.</small>}
             </div>
           </div>
         </article>;
