@@ -237,7 +237,7 @@ export default function Matchmaking({ supabase, session, profile }) {
         <div><small>이번 시즌 솔랭</small><strong>{Number(myRiotProfile.current_season_solo_games).toLocaleString('ko-KR')}판</strong></div>
         <div><small>랭크 승률</small><strong>{myRiotProfile.ranked_wins+myRiotProfile.ranked_losses ? Math.round(myRiotProfile.ranked_wins/(myRiotProfile.ranked_wins+myRiotProfile.ranked_losses)*100)+'%' : '기록 없음'}</strong></div>
         <div><small>백야 내전 등급</small><strong>{gradeLabel(myGrade?.grade)}</strong><small>{myRiotProfile.inhouse_games>=5?'내전 성적 반영':'초기 티어 기준 · 내전 '+myRiotProfile.inhouse_games+'경기'}</small></div>
-      </div> : <p className="tiny match-riot-footnote">Riot ID를 연결하면 티어를 확인해 초기 등급을 부여합니다. 내전 기록이 5경기 이상 쌓이면 자체 등급이 실적을 반영해 조정됩니다.</p>}
+      </div> : <p className="tiny match-riot-footnote">Riot ID 공개 API 조회로 초기 티어를 확인합니다. Riot Sign On 본인 인증은 포함되지 않으며, 내전 5경기 이상부터 자체 등급이 실적을 반영합니다.</p>}
     </section>
 
     <div className="matchmaking-intro panel">
