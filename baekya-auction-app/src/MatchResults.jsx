@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Award, Save, Trophy } from 'lucide-react';
 import './MatchResults.css';
 
@@ -70,7 +70,6 @@ export default function MatchResults({ supabase, room, members, displayName, can
       <p className="tiny">{new Date(result.created_at).toLocaleString('ko-KR')} · 내전 등급 자동 반영 완료</p>
       <div className="match-result-performances">
         {performances.map(row=>{
-          const member=members.find(item=>item.user_id===row.user_id);
           return <div className="match-result-row" key={row.user_id}>
             <strong>{displayName(row.user_id)} <small>{row.team_number}팀</small></strong>
             <span>{row.kills}/{row.deaths}/{row.assists}</span>
