@@ -26,6 +26,7 @@ const errorMessage = (code) => ({
   event_not_open: '현재 참가 신청을 받지 않는 대회입니다.',
   riot_api_unavailable: 'Riot API에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
   registration_save_failed: '조회는 완료했지만 참가 신청 저장에 실패했습니다.',
+  preferred_positions_required: '희망 포지션을 최소 1개 선택해 주세요.',
   riot_account_linked_to_other_user: '이 Riot 계정은 이미 다른 Discord 계정에 연결되어 있습니다.',
   riot_account_change_requires_admin: '연결된 Riot 계정이 있습니다. 계정 변경은 운영진에게 요청해 주세요.',
   riot_account_already_registered: '같은 Riot 계정이 이미 이 대회에 등록되어 있습니다.',
@@ -365,6 +366,7 @@ export default function DestructionMode({ supabase, session, profile }) {
               <div><small>Riot PUUID</small><code>{row.puuid || account?.puuid || '기존 기록에는 없음'}</code></div>
               <div><small>2026 랭크 누적 전적</small><strong>{totalGames ? `${row.wins ?? 0}승 ${row.losses ?? 0}패 · ${winRate(row.wins, row.losses)}` : '기록 없음'}</strong></div>
               <div><small>이번 시즌 최고 티어</small><strong>{row.peak_tier || row.tier}</strong></div>
+              <div><small>희망 포지션</small><strong>{(row.preferred_positions || []).map(position => ({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position] || position).join(' · ') || '자유 포지션'}</strong></div>
               <div><small>현재 티어</small><strong>{row.tier}</strong></div>
               <div><small>판수 기준</small><strong>2026 시즌 3 · {row.current_season_solo_games ?? 0}판</strong></div>
               <div><small>최초 등록 티어</small><strong>{row.tier_at_registration || row.tier}</strong></div>
