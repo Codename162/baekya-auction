@@ -109,7 +109,6 @@ export default function MatchReplays({ supabase, session, room, canManage, canUp
 
   async function analyzeHighlights(item) {
     const matchId=String(matchIds[item.id] || item.riot_match_id || '').trim().toUpperCase();
-    if(!matchId) {setError('Riot 경기 ID를 입력해 주세요. 예: KR_1234567890');return;}
     setAnalysisBusy(current=>({...current,[item.id]:true}));setError('');setNotice('');
     try {
       const {data,error:invokeError}=await supabase.functions.invoke('riot-profile-sync',{
