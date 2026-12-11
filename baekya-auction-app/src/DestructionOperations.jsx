@@ -349,7 +349,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       {matches.length === 0 ? <div className="empty">대진표가 아직 생성되지 않았습니다. 모집을 마감한 뒤 관리자가 생성할 수 있습니다.</div> : <div className="destruction-match-list">
         {matchRows.map(match => {
           const bye = match.status === 'finished' && (!match.team_a_id || !match.team_b_id);
-          const scheduleValue = scheduleInputs[match.id] ?? (match.scheduled_at ? new Date(match.scheduled_at).toISOString().slice(0,16) : '');
+          const scheduleValue = scheduleInputs[match.id] ?? (match.scheduled_at ? toLocalDateTimeInput(match.scheduled_at) : '');
           return <article className="destruction-match-card" key={match.id}>
             <div className="destruction-match-title"><strong>{match.round_number}라운드 · {match.match_number}경기</strong><span className="pill">{bye ? '부전승' : match.status === 'finished' ? '경기 종료' : match.status === 'live' ? '진행 중' : '예정'}</span></div>
             <div className="destruction-match-teams"><strong>{match.teamAName}</strong><span>{match.score_a} : {match.score_b}</span><strong>{match.teamBName}</strong></div>
