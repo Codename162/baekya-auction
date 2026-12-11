@@ -40,6 +40,7 @@ export function tierScore(tier) {
 
 export function gameCountPenalty(tier, games) {
   const parsed = parseRank(tier);
+  if (games === null || games === undefined || games === '') return null;
   const count = Number(games);
   if (!parsed || !Number.isFinite(count) || count < 0) return null;
   const bracket = GAME_BRACKETS.find(item => count >= item.min && count <= item.max);
