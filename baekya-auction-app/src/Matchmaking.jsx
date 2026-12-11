@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Award, CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Shuffle, Users, X } from 'lucide-react';
+import { CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Shuffle, Users, X } from 'lucide-react';
 import './Matchmaking.css';
 import MatchReplays from './MatchReplays.jsx';
 import MatchResults from './MatchResults.jsx';
