@@ -472,7 +472,7 @@ export default function DestructionOperations({ supabase, session, profile, even
                   <button className="btn ghost" type="button" disabled={busy} onClick={() => reviewJoin(member.membership_id,true)} title="승인"><Check size={14}/></button>
                   <button className="btn danger" type="button" disabled={busy} onClick={() => reviewJoin(member.membership_id,false)} title="거절"><X size={14}/></button>
                 </span>}
-                {mine?.membership_id === member.membership_id && member.member_user_id !== party.captainId && <button className="btn ghost" type="button" disabled={busy} onClick={() => leaveParty(member.membership_id)}><LogOut size={14}/> 나가기</button>}
+                {event.status === 'recruiting' && mine?.membership_id === member.membership_id && member.member_user_id !== party.captainId && <button className="btn ghost" type="button" disabled={busy} onClick={() => leaveParty(member.membership_id)}><LogOut size={14}/> 나가기</button>}
               </div>)}
             </div>
             {canJoin && <button className="btn ghost" type="button" disabled={busy} onClick={() => joinParty(party.id)}><UserPlus size={14}/> 가입 신청</button>}
