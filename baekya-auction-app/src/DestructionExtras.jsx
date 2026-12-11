@@ -3,10 +3,10 @@ import { CalendarClock, Trophy, Users, Activity, History, Bell, Medal, Swords, S
 import './DestructionExtras.css';
 
 const TIER_SCORE = { IRON:1, BRONZE:2, SILVER:3, GOLD:4, PLATINUM:5, EMERALD:6, DIAMOND:7, MASTER:8, GRANDMASTER:9, CHALLENGER:10 };
+const KOREAN_TIERS = { 아이언:'IRON', 브론즈:'BRONZE', 실버:'SILVER', 골드:'GOLD', 플래티넘:'PLATINUM', 에메랄드:'EMERALD', 다이아몬드:'DIAMOND', 마스터:'MASTER', 그랜드마스터:'GRANDMASTER', 챌린저:'CHALLENGER' };
 const tierValue = value => {
   const text = String(value || '').toUpperCase();
-  const key = Object.keys(TIER_SCORE).find(item => text.includes(item)) ||
-    ({ 아이언:'IRON', 브론즈:'BRONZE', 실버:'SILVER', 골드:'GOLD', 플래티넘:'PLATINUM', 에메랄드:'EMERALD', 다이아몬드:'DIAMOND', 마스터:'MASTER', 그랜드마스터:'GRANDMASTER', 챌린저:'CHALLENGER' })[Object.keys({ 아이언:1, 브론즈:1, 실버:1, 골드:1, 플래티넘:1, 에메랄드:1, 다이아몬드:1, 마스터:1, 그랜드마스터:1, 챌린저:1 }).find(k => text.includes(k))];
+  const key = Object.keys(TIER_SCORE).find(item => text.includes(item)) || Object.entries(KOREAN_TIERS).find(([label]) => text.includes(label))?.[1];
   return TIER_SCORE[key] || 0;
 };
 const localDateTime = value => {
@@ -22,6 +22,7 @@ export default function DestructionExtras({ supabase, session, profile, event, r
   const [matches, setMatches] = useState([]);
   const [allEvents, setAllEvents] = useState([]);
   const [allMatches, setAllMatches] = useState([]);
+  const [allTeams, setAllTeams] = useState([]);
   const [actions, setActions] = useState([]);
   const [history, setHistory] = useState([]);
   const [scheduleInputs, setScheduleInputs] = useState({});
@@ -31,11 +32,12 @@ export default function DestructionExtras({ supabase, session, profile, event, r
 
   const load = useCallback(async () => {
     if (!event?.id || !session?.user?.id) return;
-    const [partyRes, matchRes, eventRes, allMatchRes, actionRes, historyRes] = await Promise.all([
+    const [partyRes, matchRes, eventRes, allMatchRes, teamRes, actionRes, historyRes] = await Promise.all([
       supabase.rpc('get_lol_destruction_parties', { p_event_id:event.id }),
       supabase.from('lol_destruction_matches').select('*').eq('event_id',event.id).order('round_number').order('match_number'),
       supabase.from('lol_destruction_events').select('id,title,season_label,status,created_at').order('created_at',{ascending:false}),
       supabase.from('lol_destruction_matches').select('*').order('round_number'),
+      supabase.from('lol_destruction_teams').select('id,event_id,name'),
       supabase.from('lol_destruction_disciplinary_actions').select('*').eq('event_id',event.id).order('created_at',{ascending:false}).limit(100),
       isAdmin ? supabase.from('lol_destruction_participant_history').select('*').order('created_at',{ascending:false}).limit(100) : Promise.resolve({data:[],error:null}),
     ]);
@@ -43,6 +45,7 @@ export default function DestructionExtras({ supabase, session, profile, event, r
     if (matchRes.error) setError(matchRes.error.message); else setMatches(matchRes.data || []);
     if (!eventRes.error) setAllEvents(eventRes.data || []);
     if (!allMatchRes.error) setAllMatches(allMatchRes.data || []);
+    if (!teamRes.error) setAllTeams(teamRes.data || []);
     if (!actionRes.error) setActions(actionRes.data || []);
     if (!historyRes.error) setHistory(historyRes.data || []);
   }, [supabase,event?.id,session?.user?.id,isAdmin]);
@@ -81,7 +84,7 @@ export default function DestructionExtras({ supabase, session, profile, event, r
     return [...rows.values()].sort((a,b)=>b.wins-a.wins || (b.wins/(b.games||1))-(a.wins/(a.games||1)));
   },[matchRows]);
   const teamPower = groups.map(group => {
-    const members = group.members;
+    const members = group.members.filter(m => ['registered','checked_in'].includes(m.attendance_status || 'registered'));
     const tiers = members.map(m=>tierValue(m.tier)).filter(Boolean);
     const penalties = members.map(m=>Number(m.penalty_points)||0);
     return {...group,count:members.length,avgTier:tiers.length ? tiers.reduce((a,b)=>a+b,0)/tiers.length : 0,avgPenalty:penalties.length ? penalties.reduce((a,b)=>a+b,0)/penalties.length : 0,
@@ -99,6 +102,7 @@ export default function DestructionExtras({ supabase, session, profile, event, r
     });
     return [...byEvent.values()];
   },[allEvents,allMatches]);
+  const allTeamNames = useMemo(() => new Map(allTeams.map(team => [team.id,team.name])),[allTeams]);
   const saveSchedule = async match => {
     const value = scheduleInputs[match.id] ?? localDateTime(match.scheduled_at);
     if (!value) { setError('경기 예정 시간을 선택해 주세요.'); return; }
@@ -136,7 +140,7 @@ export default function DestructionExtras({ supabase, session, profile, event, r
     </section>
     <section className="destruction-create">
       <div className="destruction-section-heading"><div><strong><Trophy size={17}/> 백야 멸망전 명예의 전당</strong><p className="tiny">종료된 대회의 최종 라운드 승리팀을 우승팀으로 기록합니다.</p></div><span className="pill">{winners.length}개 대회</span></div>
-      {winners.length ? <div className="destruction-hall-list">{winners.map(item=><article className="destruction-hall-row" key={item.event.id}><Trophy size={20}/><div className="grow"><strong>{teamMap.get(item.teamId)?.name || '우승팀 기록'}</strong><small>{item.event.title} · {item.event.season_label || '시즌 미정'}</small></div><span>{new Date(item.match.updated_at || item.match.created_at).toLocaleDateString('ko-KR')}</span></article>)}</div> : <p className="empty">첫 대회 우승팀이 결정되면 이곳에 기록됩니다.</p>}
+      {winners.length ? <div className="destruction-hall-list">{winners.map(item=><article className="destruction-hall-row" key={item.event.id}><Trophy size={20}/><div className="grow"><strong>{allTeamNames.get(item.teamId) || '우승팀 기록'}</strong><small>{item.event.title} · {item.event.season_label || '시즌 미정'}</small></div><span>{new Date(item.match.updated_at || item.match.created_at).toLocaleDateString('ko-KR')}</span></article>)}</div> : <p className="empty">첫 대회 우승팀이 결정되면 이곳에 기록됩니다.</p>}
     </section>
     {isAdmin && <section className="destruction-create">
       <div className="destruction-section-heading"><div><strong><History size={17}/> 운영 변경 기록</strong><p className="tiny">참가자 징계 및 계정·티어 변경 기록을 모아 확인합니다.</p></div><span className="pill">{actions.length+history.length}건</span></div>
