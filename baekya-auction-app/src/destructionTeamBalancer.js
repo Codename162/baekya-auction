@@ -56,10 +56,12 @@ export function balanceDestructionTeams({
     id: String(player.id || ''),
     score: Number(player.score),
   }));
-  if (normalized.some(player => !player.id || seen.has(player.id) || !Number.isFinite(player.score) || player.score < 0)) {
-    return { ok: false, reason: '참가자 ID가 중복되었거나 점수 정보가 올바르지 않습니다.' };
+  for (const player of normalized) {
+    if (!player.id || seen.has(player.id) || !Number.isFinite(player.score) || player.score < 0) {
+      return { ok: false, reason: '참가자 ID가 중복되었거나 점수 정보가 올바르지 않습니다.' };
+    }
+    seen.add(player.id);
   }
-  normalized.forEach(player => seen.add(player.id));
 
   const grouped = new Map();
   normalized.forEach(player => {
