@@ -108,7 +108,7 @@ export default function MatchReplays({ supabase, session, room, canManage, canUp
   }
 
   async function analyzeHighlights(item) {
-    const matchId=String(matchIds[item.id] || item.riot_match_id || '').trim().toUpperCase();
+    const matchId=String(matchIds[item.id] ?? item.riot_match_id ?? '').trim().toUpperCase();
     setAnalysisBusy(current=>({...current,[item.id]:true}));setError('');setNotice('');
     try {
       const {data,error:invokeError}=await supabase.functions.invoke('riot-profile-sync',{
