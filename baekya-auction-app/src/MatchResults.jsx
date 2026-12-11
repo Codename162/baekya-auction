@@ -34,7 +34,7 @@ export default function MatchResults({ supabase, room, members, displayName, can
     }
     loadResult();
     return ()=>{active=false;};
-  },[supabase,room.id]);
+  },[supabase,room.id,room.status]);
 
   const updateStat=(userId,key,value)=>setStats(current=>({
     ...current,[userId]:{...emptyStats(),...(current[userId]||{}),[key]:Math.max(0,Math.min(key==='damage'?999999:999,Number(value)||0))}
