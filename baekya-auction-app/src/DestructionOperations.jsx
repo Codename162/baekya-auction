@@ -37,6 +37,7 @@ const messageFor = error => ({
   invalid_match_score: '경기 점수는 동점이 아닌 0 이상의 정수로 입력해 주세요.',
   match_not_found: '경기 정보를 찾을 수 없습니다.',
   match_not_live: '경기가 시작된 뒤에만 결과를 제출할 수 있습니다.',
+  match_not_ready: '양 팀이 모두 배정된 경기만 결과를 제출할 수 있습니다.',
   match_result_already_reported: '이미 결과가 제출되었거나 확정된 경기입니다.',
   opponent_confirmation_required: '결과를 제출한 팀이 아닌 상대 팀만 확인할 수 있습니다.',
   no_pending_match_result: '상대 팀이 제출한 확인 대기 결과가 없습니다.',
@@ -511,7 +512,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     </section>}
 
     <section className="destruction-create destruction-bracket">
-      <div className="destruction-section-heading"><div><strong><Trophy size={17}/> 대진표 및 경기 결과</strong><p className="tiny">5명으로 확정된 파티를 기준으로 단판 토너먼트를 자동 생성합니다. 부전승과 다음 라운드 진출을 반영합니다.</p></div>
+      <div className="destruction-section-heading"><div><strong><Trophy size={17}/> 대진표 및 경기 결과</strong><p className="tiny">AI 편성 팀으로 단판 토너먼트를 생성합니다. 참가자는 결과를 제출하고 상대 팀이 확인하면 승리팀이 자동 진출합니다.</p></div>
         {isAdmin && <div className="destruction-inline-actions">
           {event.status === 'recruiting' && <button className="btn ghost" type="button" disabled={busy} onClick={() => setEventStatus('closed')}>모집 마감</button>}
           {event.status === 'closed' && <button className="btn ghost" type="button" disabled={busy} onClick={() => setEventStatus('ongoing')}>대회 시작</button>}
