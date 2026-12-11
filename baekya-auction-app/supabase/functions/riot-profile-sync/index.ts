@@ -48,7 +48,7 @@ function tierScore(tier: string) {
   if (key === "MASTER") return 32;
   if (key === "GRANDMASTER") return 36;
   if (key === "CHALLENGER") return 40;
-  const division = value.match(/(?:^|\\s)(IV|III|II|I)(?:\\s|$)/)?.[1];
+  const division = value.match(/(?:^|\s)(IV|III|II|I)(?:\s|$)/)?.[1];
   if (!division) return 0;
   const base: Record<string, number> = { IRON: 1, BRONZE: 5, SILVER: 9, GOLD: 13, PLATINUM: 17, EMERALD: 21, DIAMOND: 25 };
   const offset: Record<string, number> = { IV: 0, III: 1, II: 2, I: 3 };
@@ -700,6 +700,7 @@ Deno.serve(async (req: Request) => {
     const registration = {
       event_id: eventId, user_id: userId, riot_id: profile.riot_id, puuid: profile.puuid,
       tier: profile.tier, tier_at_registration: profile.tier,
+      peak_tier: profile.peak_tier, peak_season: profile.peak_season,
       current_season_solo_games: profile.current_season_solo_games,
       wins: profile.wins, losses: profile.losses, league_points: profile.league_points,
       last_synced_at: profile.last_synced_at,
