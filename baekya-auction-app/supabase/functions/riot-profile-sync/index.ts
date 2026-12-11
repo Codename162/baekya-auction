@@ -325,6 +325,186 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, profile, accountChanged: Boolean(old) });
     }
 
+    if (action === "matchmaking_highlights") {
+      const replayId = String(body?.replayId ?? "").trim();
+      let matchId = String(body?.matchId ?? "").trim().toUpperCase();
+      if (!replayId || (matchId && !/^[A-Z0-9]+_\d+$/.test(matchId))) {
+        return json({ ok: false, error: "invalid_highlight_request" }, 400);
+      }
+
+      const replayUrl = new URL(`${supabaseUrl}/rest/v1/community_match_replays`);
+      replayUrl.searchParams.set("id", `eq.${replayId}`);
+      replayUrl.searchParams.set("select", "id,match_room_id,replay_type");
+      replayUrl.searchParams.set("limit", "1");
+      const replay = (await restRows(replayUrl, dbHeaders))?.[0];
+      if (!replay) return json({ ok: false, error: "replay_not_found" }, 404);
+
+      const roomUrl = new URL(`${supabaseUrl}/rest/v1/community_match_rooms`);
+      roomUrl.searchParams.set("id", `eq.${replay.match_room_id}`);
+      roomUrl.searchParams.set("select", "id,host_user_id,game");
+      roomUrl.searchParams.set("limit", "1");
+      const room = (await restRows(roomUrl, dbHeaders))?.[0];
+      if (!room || room.game !== "리그 오브 레전드") {
+        return json({ ok: false, error: "league_of_legends_room_required" }, 400);
+      }
+
+      const memberUrl = new URL(`${supabaseUrl}/rest/v1/community_match_members`);
+      memberUrl.searchParams.set("match_room_id", `eq.${room.id}`);
+      memberUrl.searchParams.set("user_id", `eq.${userId}`);
+      memberUrl.searchParams.set("status", "eq.approved");
+      memberUrl.searchParams.set("select", "id");
+      memberUrl.searchParams.set("limit", "1");
+      const membership = (await restRows(memberUrl, dbHeaders))?.[0];
+      if (room.host_user_id !== userId && !membership && !callerIsAdmin) {
+        return json({ ok: false, error: "forbidden" }, 403);
+      }
+
+      const profileUrl = new URL(`${supabaseUrl}/rest/v1/community_match_player_profiles`);
+      profileUrl.searchParams.set("user_id", `eq.${userId}`);
+      profileUrl.searchParams.set("select", "puuid");
+      profileUrl.searchParams.set("limit", "1");
+      const linkedProfile = (await restRows(profileUrl, dbHeaders))?.[0];
+      if (!linkedProfile?.puuid) return json({ ok: false, error: "riot_profile_required" }, 409);
+      if (!matchId) {
+        const recentUrl = new URL(`https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(linkedProfile.puuid)}/ids`);
+        recentUrl.searchParams.set("start", "0");
+        recentUrl.searchParams.set("count", "10");
+        const recentMatches = await riotJson(recentUrl.toString(), riotKey, "recent_match_lookup");
+        matchId = Array.isArray(recentMatches) ? String(recentMatches[0] ?? "") : "";
+        if (!matchId) return json({ ok: false, error: "riot_recent_match_not_found" }, 404);
+      }
+
+      const match = await riotJson(
+        `https://asia.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}`,
+        riotKey,
+        "match_details",
+      );
+      const info = match?.info;
+      const participants = Array.isArray(info?.participants) ? info.participants : [];
+      if (!participants.some((participant: any) => participant.puuid === linkedProfile.puuid)) {
+        return json({ ok: false, error: "riot_match_account_mismatch" }, 403);
+      }
+
+      const timeline = await riotJson(
+        `https://asia.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}/timeline`,
+        riotKey,
+        "match_timeline",
+      );
+      const rawEvents = (timeline?.info?.frames ?? []).flatMap((frame: any) => frame.events ?? []);
+      const kills = rawEvents
+        .filter((event: any) => event.type === "CHAMPION_KILL" && Number.isFinite(event.timestamp))
+        .sort((a: any, b: any) => a.timestamp - b.timestamp);
+      const objectives = rawEvents.filter((event: any) =>
+        ["ELITE_MONSTER_KILL", "BUILDING_KILL"].includes(event.type) && Number.isFinite(event.timestamp)
+      );
+
+      const clusters: any[] = [];
+      for (const kill of kills) {
+        let cluster = clusters[clusters.length - 1];
+        if (!cluster || kill.timestamp - cluster.lastTimestamp > 45000) {
+          cluster = { firstTimestamp: kill.timestamp, lastTimestamp: kill.timestamp, kills: [], objectives: [] };
+          clusters.push(cluster);
+        }
+        cluster.lastTimestamp = kill.timestamp;
+        cluster.kills.push(kill);
+      }
+      for (const objective of objectives) {
+        const nearest = clusters.find((cluster) =>
+          objective.timestamp >= cluster.firstTimestamp - 30000 &&
+          objective.timestamp <= cluster.lastTimestamp + 30000
+        );
+        if (nearest) nearest.objectives.push(objective);
+        else clusters.push({
+          firstTimestamp: objective.timestamp, lastTimestamp: objective.timestamp,
+          kills: [], objectives: [objective],
+        });
+      }
+
+      const killerCounts = (events: any[]) => {
+        const timesByKiller = new Map<number, number[]>();
+        for (const event of events) {
+          const killer = Number(event.killerId || 0);
+          if (killer) timesByKiller.set(killer, [...(timesByKiller.get(killer) || []), Number(event.timestamp)]);
+        }
+        let best = 0;
+        for (const times of timesByKiller.values()) {
+          let start = 0;
+          for (let end = 0; end < times.length; end++) {
+            while (times[end] - times[start] > 10000) start++;
+            best = Math.max(best, end - start + 1);
+          }
+        }
+        return best;
+      };
+      const labelObjective = (event: any) => {
+        if (event.type === "ELITE_MONSTER_KILL") {
+          const monster = String(event.monsterType || "");
+          if (monster.includes("BARON")) return "바론 처치";
+          if (monster.includes("DRAGON")) return "드래곤 처치";
+          if (monster.includes("RIFTHERALD")) return "전령 처치";
+          if (monster.includes("ATAKHAN")) return "아타칸 처치";
+          return "에픽 몬스터 처치";
+        }
+        return String(event.buildingType || "").includes("INHIBITOR") ? "억제기 파괴" : "포탑 파괴";
+      };
+
+      const candidates = clusters.map((cluster) => {
+        const killCount = cluster.kills.length;
+        const objectiveCount = cluster.objectives.length;
+        const maxStreak = killerCounts(cluster.kills);
+        const shutdownCount = cluster.kills.filter((event: any) => Number(event.shutdownBounty ?? 0) >= 300).length;
+        const score = killCount * 3 + objectiveCount * 5 + shutdownCount * 2 + (maxStreak >= 3 ? 4 : maxStreak === 2 ? 2 : 0);
+        const timestamp = cluster.kills.length
+          ? cluster.kills[Math.floor((cluster.kills.length - 1) / 2)].timestamp
+          : cluster.firstTimestamp;
+        const labels = [];
+        if (killCount >= 2) labels.push(`한타 ${killCount}킬`);
+        else if (killCount === 1) labels.push("킬 장면");
+        if (maxStreak >= 3) labels.push("연속 킬");
+        if (maxStreak === 2) labels.push("더블 킬 추정");
+        if (shutdownCount > 0) labels.push("현상금 제압");
+        for (const objective of cluster.objectives) labels.push(labelObjective(objective));
+        return {
+          timestamp_ms: timestamp,
+          timestamp_seconds: Math.round(timestamp / 1000),
+          start_seconds: Math.max(0, Math.floor((cluster.firstTimestamp / 1000) - 12)),
+          end_seconds: Math.ceil((cluster.lastTimestamp / 1000) + 18),
+          title: labels.join(" · ") || "주요 교전",
+          description: `${killCount}킬 · 주요 오브젝트 ${objectiveCount}개`,
+          kill_count: killCount,
+          objective_count: objectiveCount,
+          score,
+          event_type: objectiveCount ? "objective" : "teamfight",
+        };
+      }).filter((event: any) => event.score >= 5)
+        .sort((a: any, b: any) => b.score - a.score || a.timestamp_ms - b.timestamp_ms);
+
+      const selected: any[] = [];
+      for (const candidate of candidates) {
+        if (selected.every((item) => Math.abs(item.timestamp_seconds - candidate.timestamp_seconds) >= 60)) {
+          selected.push(candidate);
+        }
+        if (selected.length >= 10) break;
+      }
+      selected.sort((a, b) => a.timestamp_seconds - b.timestamp_seconds);
+      const patchUrl = new URL(`${supabaseUrl}/rest/v1/community_match_replays`);
+      patchUrl.searchParams.set("id", `eq.${replayId}`);
+      const patch = await fetch(patchUrl, {
+        method: "PATCH",
+        headers: { ...dbHeaders, Prefer: "return=minimal" },
+        body: JSON.stringify({ riot_match_id: matchId, highlight_events: selected }),
+      });
+      if (!patch.ok) throw new AppError("database_unavailable", 500, "highlight_save", patch.status);
+
+      return json({
+        ok: true,
+        matchId,
+        gameDuration: Number(info.gameDuration ?? 0),
+        highlights: selected,
+        analyzedEvents: rawEvents.length,
+      });
+    }
+
     if (action === "matchmaking_sync") {
       const riotId = String(body?.riotId ?? "").trim();
       if (!riotId) return json({ ok: false, error: "riot_id_required" }, 400);
