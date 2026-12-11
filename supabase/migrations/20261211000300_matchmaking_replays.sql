@@ -11,7 +11,7 @@ create table if not exists public.community_match_replays (
   file_size bigint check (file_size is null or file_size between 0 and 209715200),
   created_at timestamptz not null default now(),
   constraint community_match_replays_source_check check (
-    (replay_type='youtube' and external_url is not null and storage_path is null)
+    (replay_type='youtube' and external_url ~* '^https?://(www\\.)?(youtube\\.com|youtu\\.be)/' and storage_path is null)
     or (replay_type in ('rofl','video') and storage_path is not null and external_url is null)
   )
 );
@@ -30,7 +30,7 @@ using (
   exists (
     select 1 from public.community_match_rooms r
     left join public.community_match_members m on m.match_room_id=r.id and m.user_id=auth.uid()
-    where r.id=match_room_id
+    where r.id=community_match_replays.match_room_id
       and (r.host_user_id=auth.uid() or m.status='approved'
         or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='admin'))
   )
@@ -44,7 +44,7 @@ with check (
   and exists (
     select 1 from public.community_match_rooms r
     left join public.community_match_members m on m.match_room_id=r.id and m.user_id=auth.uid()
-    where r.id=match_room_id and r.status='started'
+    where r.id=community_match_replays.match_room_id and r.status='started'
       and (r.host_user_id=auth.uid() or m.status='approved'
         or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='admin'))
   )
@@ -57,7 +57,7 @@ using (
   uploaded_by=auth.uid()
   or exists (
     select 1 from public.community_match_rooms r
-    where r.id=match_room_id and (
+    where r.id=community_match_replays.match_room_id and (
       r.host_user_id=auth.uid()
       or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='admin')
     )
