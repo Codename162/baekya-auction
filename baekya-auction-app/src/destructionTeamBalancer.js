@@ -29,7 +29,8 @@ function assignPositions(players) {
     members: players.map((player, index) => ({
       ...player,
       assignedPosition: best.arrangement[index],
-      positionPreferenceMatched: playerPreferenceCost(player, best.arrangement[index]) < 4,
+      positionPreferenceMatched: Array.isArray(player.preferredPositions) && player.preferredPositions.length > 0
+        && playerPreferenceCost(player, best.arrangement[index]) < 4,
     })),
   };
 }
