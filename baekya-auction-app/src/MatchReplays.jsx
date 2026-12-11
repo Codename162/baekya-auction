@@ -229,14 +229,14 @@ export default function MatchReplays({ supabase, session, room, canManage, canUp
           {item.replay_type==='youtube' && <a className="btn ghost" href={item.external_url} target="_blank" rel="noreferrer"><ExternalLink size={14}/> YouTube 열기</a>}
           {canDelete && <button className="btn danger" type="button" disabled={busy} onClick={()=>removeReplay(item)}><Trash2 size={14}/> 삭제</button>}
         </div>
-        {video && mediaUrls[item.id] && <video ref={node=>{videoRefs.current[item.id]=node;}} className="match-replay-video" src={mediaUrls[item.id]} controls preload="metadata">브라우저에서 이 영상을 재생할 수 없습니다.</video>}
+        {video && mediaUrls[item.id] && <video crossOrigin="anonymous" ref={node=>{videoRefs.current[item.id]=node;}} className="match-replay-video" src={mediaUrls[item.id]} controls preload="metadata">브라우저에서 이 영상을 재생할 수 없습니다.</video>}
         {item.replay_type==='youtube' && id && <div className="match-replay-youtube"><iframe src={'https://www.youtube-nocookie.com/embed/'+id} title={item.title} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen/></div>}
         {canUpload && <div className="match-highlight-tools">
           <div className="match-highlight-form">
-            <label className="field">Riot 경기 ID<input value={matchIds[item.id] ?? item.riot_match_id ?? ''} onChange={e=>setMatchIds(current=>({...current,[item.id]:e.target.value}))} placeholder="예: KR_1234567890" maxLength={40}/></label>
+            <label className="field">Riot 경기 ID<input value={matchIds[item.id] ?? item.riot_match_id ?? ''} onChange={e=>setMatchIds(current=>({...current,[item.id]:e.target.value}))} placeholder="비우면 최근 경기 자동 탐색" maxLength={40}/></label>
             <button className="btn primary" type="button" disabled={analysisBusy[item.id]} onClick={()=>analyzeHighlights(item)}><Sparkles size={14}/>{analysisBusy[item.id]?'분석 중…':'명장면 자동 분석'}</button>
           </div>
-          <small className="match-highlight-hint">연동된 Riot 계정이 해당 경기 참가자여야 합니다. Riot 경기 ID는 클라이언트 경기 기록에서 확인할 수 있습니다.</small>
+          <small className="match-highlight-hint">Riot 계정의 최근 경기를 자동 탐색합니다. 특정 경기를 분석하려면 Riot 경기 ID를 입력하세요.</small>
         </div>}
         {highlights.length>0 && <div className="match-highlight-list">
           <div className="match-highlight-heading"><strong><Sparkles size={15}/> 자동 선정 명장면 TOP {highlights.length}</strong><small>킬 집중도와 주요 오브젝트 기준</small></div>
