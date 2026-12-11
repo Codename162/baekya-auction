@@ -42,4 +42,5 @@ test('a team is eligible only with five valid players and at most 100 points', (
 test('missing tier or game count blocks eligibility', () => {
   assert.equal(calculateTeamScore([{tier:'언랭크',games:10}, ...Array(4).fill({tier:'아이언 IV',games:100})]).eligible, false);
   assert.equal(calculateTeamScore([{tier:'아이언 IV'}, ...Array(4).fill({tier:'아이언 IV',games:100})]).eligible, false);
+  assert.equal(calculateTeamScore([{tier:'아이언 IV',games:null}, ...Array(4).fill({tier:'아이언 IV',games:100})]).eligible, false);
 });
