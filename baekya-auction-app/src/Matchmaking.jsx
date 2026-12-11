@@ -186,7 +186,7 @@ export default function Matchmaking({ supabase, session, profile }) {
               {canManage && ['recruiting','closed'].includes(room.status) && approved.length>=2 && pending.length===0 && <button className="btn primary" type="button" disabled={busy} onClick={()=>assignTeams(room.id)}><Shuffle size={15}/> 무작위 팀 배정</button>}{canManage && ['recruiting','closed'].includes(room.status) && pending.length>0 && <small className="tiny">팀 배정 전 승인 대기 신청 {pending.length}건을 먼저 처리해 주세요.</small>}
             </div>
           </div>
-          {room.status==='started' && <MatchReplays supabase={supabase} session={session} room={room} canManage={canManage} />}
+          {room.status==='started' && <MatchReplays supabase={supabase} session={session} room={room} canManage={canManage} canUpload={canManage || approved.some(member=>member.user_id===myId)} />}
         </article>;
       })}
     </div>}
