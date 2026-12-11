@@ -89,18 +89,19 @@ export function buildSingleEliminationBracket({ eventId, teams = [], idFactory =
 }
 
 export function getBracketProgress(matches = []) {
-  const playable = matches.filter(match => match.team_a_id && match.team_b_id);
-  const finished = matches.filter(match => match.status === 'finished');
-  const live = matches.filter(match => match.status === 'live');
-  const championMatch = matches.reduce((latest, match) => (
-    !latest || match.round_number > latest.round_number ? match : latest
-  ), null);
-  const championTeamId = championMatch?.status === 'finished' ? championMatch.winner_team_id : null;
+  const teamIds = new Set(matches.flatMap(match => [match.team_a_id, match.team_b_id]).filter(Boolean));
+  const totalMatches = Math.max(0, teamIds.size - 1);
+  const playedMatches = matches.filter(match => match.team_a_id && match.team_b_id);
+  const finishedMatches = playedMatches.filter(match => match.status === 'finished').length;
+  const liveMatches = playedMatches.filter(match => match.status === 'live').length;
+  const finalRound = matches.reduce((latest, match) => Math.max(latest, Number(match.round_number) || 0), 0);
+  const finalMatch = matches.find(match => match.round_number === finalRound);
+  const championTeamId = finalMatch?.status === 'finished' ? finalMatch.winner_team_id : null;
   return {
-    totalMatches: playable.length,
-    finishedMatches: finished.length,
-    liveMatches: live.length,
-    remainingMatches: Math.max(0, playable.length - finished.length),
+    totalMatches,
+    finishedMatches,
+    liveMatches,
+    remainingMatches: Math.max(0, totalMatches - finishedMatches),
     championTeamId,
     complete: Boolean(championTeamId),
   };
