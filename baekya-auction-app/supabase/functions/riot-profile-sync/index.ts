@@ -42,7 +42,8 @@ async function riotJson(url: string, apiKey: string, stage: string) {
 function tierScore(tier: string) {
   const value = String(tier || "").toUpperCase();
   const keys = ["GRANDMASTER", "CHALLENGER", "MASTER", "DIAMOND", "EMERALD", "PLATINUM", "GOLD", "SILVER", "BRONZE", "IRON"];
-  const key = keys.find((item) => value.includes(item)) ?? null;
+  const korean: Record<string, string> = { "그랜드마스터":"GRANDMASTER", "챌린저":"CHALLENGER", "마스터":"MASTER", "다이아몬드":"DIAMOND", "에메랄드":"EMERALD", "플래티넘":"PLATINUM", "골드":"GOLD", "실버":"SILVER", "브론즈":"BRONZE", "아이언":"IRON" };
+  const key = keys.find((item) => value.includes(item)) ?? Object.entries(korean).find(([label]) => value.includes(label))?.[1] ?? null;
   if (!key) return 0;
   if (key === "MASTER") return 32;
   if (key === "GRANDMASTER") return 36;
@@ -653,7 +654,7 @@ Deno.serve(async (req: Request) => {
     linkedByUserUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season");
     linkedByUserUrl.searchParams.set("limit", "1");
     const linkedByUser = (await restRows(linkedByUserUrl, dbHeaders))?.[0];
-    if (linkedByUser && linkedByUser.puuid !== profile.puuid) {
+    if (linkedByUser && linkedByUser.puuid !== rawProfile.puuid) {
       return json({ ok: false, error: "riot_account_change_requires_admin" }, 409);
     }
 
