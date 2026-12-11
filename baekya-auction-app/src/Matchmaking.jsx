@@ -3,7 +3,7 @@ import { CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Shuffle, Users, 
 import './Matchmaking.css';
 import MatchReplays from './MatchReplays.jsx';
 import MatchResults from './MatchResults.jsx';
-import { estimateRankScore, gradeFromScore, visibleMatchGrade } from './matchmakingRating.js';
+import { estimateGameRankScore, gradeFromScore, visibleMatchGrade } from './matchmakingRating.js';
 
 const GAMES = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
 const POSITION_OPTIONS = {
@@ -32,6 +32,7 @@ export default function Matchmaking({ supabase, session, profile }) {
   const [members,setMembers] = useState([]);
   const [profiles,setProfiles] = useState([]);
   const [matchProfiles,setMatchProfiles] = useState([]);
+  const [riotProfiles,setRiotProfiles] = useState([]);
   const [filter,setFilter] = useState('all');
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
@@ -64,28 +65,32 @@ export default function Matchmaking({ supabase, session, profile }) {
     const ids = [...new Set([...nextMembers.map(member=>member.user_id),session?.user?.id].filter(Boolean))];
     let nextProfiles = [];
     let nextMatchProfiles = [];
+    let nextRiotProfiles = [];
     if (ids.length) {
-      const [profileResult,matchProfileResult] = await Promise.all([
+      const [profileResult,riotProfileResult,matchProfileResult] = await Promise.all([
         supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id',ids),
-        supabase.from('community_match_player_profiles').select('*').in('user_id',ids)
+        supabase.from('community_match_player_profiles').select('*').in('user_id',ids),
+        supabase.from('community_match_game_player_profiles').select('*').in('user_id',ids)
       ]);
       if (profileResult.error) {
         setError('참가자 프로필을 불러오지 못했습니다: '+profileResult.error.message);
         setLoading(false);
         return;
       }
-      if (matchProfileResult.error) {
-        setError('라이엇 연동 프로필을 불러오지 못했습니다: '+matchProfileResult.error.message);
+      if (riotProfileResult.error || matchProfileResult.error) {
+        setError('게임별 매칭 프로필을 불러오지 못했습니다: '+(riotProfileResult.error || matchProfileResult.error).message);
         setLoading(false);
         return;
       }
       nextProfiles = profileResult.data || [];
+      nextRiotProfiles = riotProfileResult.data || [];
       nextMatchProfiles = matchProfileResult.data || [];
     }
     setRooms(nextRooms);
     setMembers(nextMembers);
     setProfiles(nextProfiles);
     setMatchProfiles(nextMatchProfiles);
+    setRiotProfiles(nextRiotProfiles);
     setLoading(false);
   },[supabase,session?.user?.id]);
 
@@ -96,15 +101,18 @@ export default function Matchmaking({ supabase, session, profile }) {
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_rooms'},load)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_members'},load)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_player_profiles'},load)
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_game_player_profiles'},load)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_results'},load)
       .subscribe();
     return ()=>{ supabase.removeChannel(channel); };
   },[supabase,load]);
 
   const profileById = useMemo(()=>Object.fromEntries(profiles.map(item=>[item.id,item])),[profiles]);
-  const matchProfileById = useMemo(()=>Object.fromEntries(matchProfiles.map(item=>[item.user_id,item])),[matchProfiles]);
+  const matchProfileById = useMemo(()=>Object.fromEntries(matchProfiles.map(item=>[`${item.user_id}:${item.game}`,item])),[matchProfiles]);
+  const riotProfileById = useMemo(()=>Object.fromEntries(riotProfiles.map(item=>[item.user_id,item])),[riotProfiles]);
   const myId = session?.user?.id;
-  const myRiotProfile = matchProfileById[myId];
+  const myRiotProfile = riotProfileById[myId];
+  const myGameRating = matchProfileById[`${myId}:리그 오브 레전드`] || myRiotProfile;
   const visibleRooms = useMemo(()=>rooms.filter(room=>filter==='all' || room.status===filter),[rooms,filter]);
   const membersFor = roomId => members.filter(member=>member.match_room_id===roomId);
   const myMembership = roomId => members.find(member=>member.match_room_id===roomId && member.user_id===myId && ['pending','approved'].includes(member.status));
@@ -198,11 +206,13 @@ export default function Matchmaking({ supabase, session, profile }) {
   const formatSchedule = value => new Date(value).toLocaleString('ko-KR',{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
   const renderMember = (member,room) => {
     const account=profileById[member.user_id];
-    const riot=matchProfileById[member.user_id];
+    const rating=matchProfileById[`${member.user_id}:${room.game}`];
+    const riot=room.game==='리그 오브 레전드' ? riotProfileById[member.user_id] : null;
     const selectedGame=(account?.game_profiles || []).find(item=>item.game===room.game);
-    const tier=riot?.tier || selectedGame?.rank || selectedGame?.tier || '';
+    const tier=(rating?.tier && rating.tier!=='언랭크' ? rating.tier : '') || riot?.tier || selectedGame?.rank || selectedGame?.tier || '';
     const initialTier=selectedGame?.rank || selectedGame?.tier || '';
-    const grade=visibleMatchGrade(riot) || (initialTier ? {grade:gradeFromScore(estimateRankScore(initialTier+' '+(selectedGame?.division || ''))),source:'tier'} : null);
+    const hasStoredRating=rating && (rating.tier!=='언랭크' || Number(rating.inhouse_games || 0)>=5);
+    const grade=(hasStoredRating ? visibleMatchGrade(rating) : null) || (initialTier ? {grade:gradeFromScore(estimateGameRankScore(room.game,initialTier,selectedGame?.division,selectedGame?.grade)),source:'tier'} : null);
     const position=member.assigned_position || member.primary_position || member.secondary_position || selectedGame?.position || '';
     return <div className="match-member" key={member.id}>
       <div className="match-member-avatar">{account?.avatar_url ? <img src={account.avatar_url} alt="" onError={event=>{event.currentTarget.style.display='none';}}/> : displayName(member.user_id).slice(0,1)}</div>
@@ -218,7 +228,8 @@ export default function Matchmaking({ supabase, session, profile }) {
 
   const myGameProfile=(profileById[myId]?.game_profiles || []).find(item=>item.game==='리그 오브 레전드');
   const myInitialTier=myGameProfile?.rank || myGameProfile?.tier || '';
-  const myGrade=visibleMatchGrade(myRiotProfile) || (myInitialTier ? {grade:gradeFromScore(estimateRankScore(myInitialTier+' '+(myGameProfile?.division || ''))),source:'tier'} : null);
+  const hasMyStoredRating=myGameRating && (myGameRating.tier!=='언랭크' || Number(myGameRating.inhouse_games || 0)>=5);
+  const myGrade=(hasMyStoredRating ? visibleMatchGrade(myGameRating) : null) || (myInitialTier ? {grade:gradeFromScore(estimateGameRankScore('리그 오브 레전드',myInitialTier,myGameProfile?.division,myGameProfile?.grade)),source:'tier'} : null);
 
   return <section className="matchmaking-page">
     <section className="panel match-riot-card">
@@ -236,7 +247,7 @@ export default function Matchmaking({ supabase, session, profile }) {
         <div><small>현재 솔로 랭크</small><strong>{myRiotProfile.tier}</strong></div>
         <div><small>이번 시즌 솔랭</small><strong>{Number(myRiotProfile.current_season_solo_games).toLocaleString('ko-KR')}판</strong></div>
         <div><small>랭크 승률</small><strong>{myRiotProfile.ranked_wins+myRiotProfile.ranked_losses ? Math.round(myRiotProfile.ranked_wins/(myRiotProfile.ranked_wins+myRiotProfile.ranked_losses)*100)+'%' : '기록 없음'}</strong></div>
-        <div><small>백야 내전 등급</small><strong>{gradeLabel(myGrade?.grade)}</strong><small>{myRiotProfile.inhouse_games>=5?'내전 성적 반영':'초기 티어 기준 · 내전 '+myRiotProfile.inhouse_games+'경기'}</small></div>
+        <div><small>백야 내전 등급</small><strong>{gradeLabel(myGrade?.grade)}</strong><small>{Number(myGameRating?.inhouse_games || 0)>=5?'내전 성적 반영':'초기 티어 기준 · 내전 '+Number(myGameRating?.inhouse_games || 0)+'경기'}</small></div>
       </div> : <p className="tiny match-riot-footnote">Riot ID 공개 API 조회로 초기 티어를 확인합니다. Riot Sign On 본인 인증은 포함되지 않으며, 내전 5경기 이상부터 자체 등급이 실적을 반영합니다.</p>}
     </section>
 
