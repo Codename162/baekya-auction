@@ -1,9 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Gamepad2, Plus, RefreshCw, Shuffle, Users, X } from 'lucide-react';
+import { Award, CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Shuffle, Users, X } from 'lucide-react';
 import './Matchmaking.css';
 import MatchReplays from './MatchReplays.jsx';
+import MatchResults from './MatchResults.jsx';
+import { visibleMatchGrade } from './matchmakingRating.js';
 
 const GAMES = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
+const POSITION_OPTIONS = {
+  '리그 오브 레전드': ['탑','정글','미드','원딜','서포터'],
+  '발로란트': ['타격대','척후대','감시자','전략가'],
+  '오버워치 2': ['돌격','공격','지원'],
+  '에이펙스 레전드': ['돌격','정찰','지원','컨트롤'],
+  '배틀그라운드': ['오더','엔트리','저격','서포트'],
+  '이터널 리턴': ['딜러','탱커','서포터','브루저'],
+};
 const localDateTime = date => {
   const pad = value => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -13,19 +23,27 @@ const defaultSchedule = () => {
   date.setHours(date.getHours()+1,0,0,0);
   return localDateTime(date);
 };
-const statusText = status => ({ recruiting:'모집 중', closed:'모집 마감', started:'팀 배정 완료', cancelled:'취소됨' }[status] || status);
+const statusText = status => ({ recruiting:'모집 중', closed:'모집 마감', started:'팀 배정 완료', finished:'경기 종료', cancelled:'취소됨' }[status] || status);
 const memberStatusText = status => ({ pending:'승인 대기', approved:'참가 확정', rejected:'반려', left:'참가 취소' }[status] || status);
+const gradeLabel = grade => grade==='GOD'?'GOD':grade ? grade+'등급' : '등급 산정 중';
 
 export default function Matchmaking({ supabase, session, profile }) {
   const [rooms,setRooms] = useState([]);
   const [members,setMembers] = useState([]);
   const [profiles,setProfiles] = useState([]);
+  const [matchProfiles,setMatchProfiles] = useState([]);
   const [filter,setFilter] = useState('all');
   const [loading,setLoading] = useState(true);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
   const [createOpen,setCreateOpen] = useState(false);
+  const [riotId,setRiotId] = useState('');
+  const [riotBusy,setRiotBusy] = useState(false);
+  const [riotMessage,setRiotMessage] = useState('');
+  const [riotError,setRiotError] = useState('');
+  const [applyRoomId,setApplyRoomId] = useState(null);
+  const [positionChoices,setPositionChoices] = useState({});
   const [form,setForm] = useState({ game:'리그 오브 레전드', title:'', scheduledAt:defaultSchedule(), teamSize:5, teamCount:2, description:'' });
 
   const load = useCallback(async () => {
@@ -43,22 +61,33 @@ export default function Matchmaking({ supabase, session, profile }) {
     }
     const nextRooms = roomResult.data || [];
     const nextMembers = memberResult.data || [];
-    const ids = [...new Set(nextMembers.map(member=>member.user_id).filter(Boolean))];
+    const ids = [...new Set([...nextMembers.map(member=>member.user_id),session?.user?.id].filter(Boolean))];
     let nextProfiles = [];
+    let nextMatchProfiles = [];
     if (ids.length) {
-      const profileResult = await supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id',ids);
+      const [profileResult,matchProfileResult] = await Promise.all([
+        supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id',ids),
+        supabase.from('community_match_player_profiles').select('*').in('user_id',ids)
+      ]);
       if (profileResult.error) {
         setError('참가자 프로필을 불러오지 못했습니다: '+profileResult.error.message);
         setLoading(false);
         return;
       }
+      if (matchProfileResult.error) {
+        setError('라이엇 연동 프로필을 불러오지 못했습니다: '+matchProfileResult.error.message);
+        setLoading(false);
+        return;
+      }
       nextProfiles = profileResult.data || [];
+      nextMatchProfiles = matchProfileResult.data || [];
     }
     setRooms(nextRooms);
     setMembers(nextMembers);
     setProfiles(nextProfiles);
+    setMatchProfiles(nextMatchProfiles);
     setLoading(false);
-  },[supabase]);
+  },[supabase,session?.user?.id]);
 
   useEffect(()=>{ load(); },[load]);
   useEffect(()=>{
@@ -66,12 +95,16 @@ export default function Matchmaking({ supabase, session, profile }) {
     const channel = supabase.channel('baekya-community-matchmaking')
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_rooms'},load)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_members'},load)
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_player_profiles'},load)
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_results'},load)
       .subscribe();
     return ()=>{ supabase.removeChannel(channel); };
   },[supabase,load]);
 
   const profileById = useMemo(()=>Object.fromEntries(profiles.map(item=>[item.id,item])),[profiles]);
+  const matchProfileById = useMemo(()=>Object.fromEntries(matchProfiles.map(item=>[item.user_id,item])),[matchProfiles]);
   const myId = session?.user?.id;
+  const myRiotProfile = matchProfileById[myId];
   const visibleRooms = useMemo(()=>rooms.filter(room=>filter==='all' || room.status===filter),[rooms,filter]);
   const membersFor = roomId => members.filter(member=>member.match_room_id===roomId);
   const myMembership = roomId => members.find(member=>member.match_room_id===roomId && member.user_id===myId && ['pending','approved'].includes(member.status));
@@ -88,6 +121,34 @@ export default function Matchmaking({ supabase, session, profile }) {
     finally { setBusy(false); }
   }
 
+  async function syncRiotProfile(event) {
+    event.preventDefault();
+    if(!riotId.trim()) {setRiotError('Riot ID를 닉네임#태그 형식으로 입력해 주세요.');return;}
+    setRiotBusy(true);setRiotError('');setRiotMessage('');
+    try{
+      const {data,error:invokeError}=await supabase.functions.invoke('riot-profile-sync',{
+        body:{action:'matchmaking_sync',riotId:riotId.trim()}
+      });
+      if(invokeError) throw invokeError;
+      if(!data?.ok) {
+        const messages={
+          riot_id_invalid:'Riot ID 형식이 올바르지 않습니다. 닉네임#태그를 확인해 주세요.',
+          riot_resource_not_found:'Riot 계정을 찾을 수 없습니다.',
+          riot_forbidden:'라이엇 API 키의 권한 또는 접근 경로를 확인해야 합니다.',
+          riot_rate_limited:'라이엇 API 요청이 많습니다. 잠시 후 다시 시도해 주세요.',
+          matchmaking_riot_account_change_requires_admin:'이미 연결한 라이엇 계정은 운영진 확인 없이 변경할 수 없습니다.',
+          riot_account_linked_to_other_user:'다른 백야 계정에 연결된 Riot 계정입니다.'
+        };
+        throw new Error(messages[data?.error] || data?.error || '라이엇 정보를 불러오지 못했습니다.');
+      }
+      setRiotMessage(`${data.profile.riotId} · ${data.profile.tier} · 이번 시즌 솔랭 ${data.profile.soloGames}판 확인 완료`);
+      setRiotId(data.profile.riotId);
+      await load();
+    }catch(e){
+      setRiotError(e.message || '라이엇 계정 연동에 실패했습니다.');
+    }finally{setRiotBusy(false);}
+  }
+
   async function createRoom(event) {
     event.preventDefault();
     const title=form.title.trim();
@@ -101,7 +162,25 @@ export default function Matchmaking({ supabase, session, profile }) {
     setForm(current=>({...current,title:'',description:'',scheduledAt:defaultSchedule()}));
   }
 
-  const apply = roomId => runAction(()=>supabase.rpc('apply_community_match',{p_room_id:roomId}),'참가 신청을 완료했습니다.');
+  const updatePosition = (roomId,key,value) => setPositionChoices(current=>({
+    ...current,[roomId]:{primary:'',secondary:'',...(current[roomId]||{}),[key]:value}
+  }));
+  const apply = roomId => {
+    const room=rooms.find(item=>item.id===roomId);
+    const positions=positionChoices[roomId] || {};
+    if(POSITION_OPTIONS[room?.game]?.length && !positions.primary) {
+      setError('원하는 주 포지션을 선택해 주세요.');
+      return;
+    }
+    if(positions.primary && positions.primary===positions.secondary) {
+      setError('주 포지션과 부 포지션은 다르게 선택해 주세요.');
+      return;
+    }
+    runAction(()=>supabase.rpc('apply_community_match',{
+      p_room_id:roomId,p_primary_position:positions.primary || null,p_secondary_position:positions.secondary || null
+    }),'참가 신청을 완료했습니다.');
+    setApplyRoomId(null);
+  };
   const review = (memberId,status) => runAction(()=>supabase.rpc('review_community_match_application',{p_member_id:memberId,p_status:status}),status==='approved'?'참가 신청을 승인했습니다.':'참가 신청을 반려했습니다.');
   const leave = roomId => {
     if(window.confirm('이 내전 방에서 나갈까요?')) runAction(()=>supabase.rpc('leave_community_match',{p_room_id:roomId}),'내전 방에서 나왔습니다.');
@@ -111,31 +190,59 @@ export default function Matchmaking({ supabase, session, profile }) {
     if(window.confirm(`정말 ${label}할까요?`)) runAction(()=>supabase.rpc('close_community_match',{p_room_id:roomId,p_status:status}),status==='closed'?'모집을 마감했습니다.':'내전 방을 취소했습니다.');
   };
   const assignTeams = roomId => {
-    if(window.confirm('승인된 참가자를 무작위로 팀 배정할까요? 배정 후에는 참가 신청과 참가 취소가 잠깁니다.'))
-      runAction(()=>supabase.rpc('assign_community_match_teams',{p_room_id:roomId}),'무작위 팀 배정을 완료했습니다.');
+    if(window.confirm('라이엇 티어, 내전 성적 기반 등급, 희망 포지션을 분석해 AI가 팀을 자동 편성할까요? 팀장은 배정하지 않습니다.'))
+      runAction(()=>supabase.rpc('assign_community_match_teams',{p_room_id:roomId}),'AI 팀 밸런싱을 완료했습니다.');
   };
 
   const formatSchedule = value => new Date(value).toLocaleString('ko-KR',{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
   const renderMember = (member,room) => {
     const account=profileById[member.user_id];
+    const riot=matchProfileById[member.user_id];
     const selectedGame=(account?.game_profiles || []).find(item=>item.game===room.game);
-    const tier=selectedGame?.rank || selectedGame?.tier || '';
+    const tier=riot?.tier || selectedGame?.rank || selectedGame?.tier || '';
+    const grade=visibleMatchGrade(riot);
+    const position=member.assigned_position || member.primary_position || member.secondary_position || selectedGame?.position || '';
     return <div className="match-member" key={member.id}>
       <div className="match-member-avatar">{account?.avatar_url ? <img src={account.avatar_url} alt="" onError={event=>{event.currentTarget.style.display='none';}}/> : displayName(member.user_id).slice(0,1)}</div>
-      <div className="match-member-info"><strong>{displayName(member.user_id)}{member.member_role==='host'?' · 방장':''}</strong><small>{tier || '티어 미등록'}{selectedGame?.position ? ' · '+selectedGame.position : ''}</small></div>
+      <div className="match-member-info">
+        <strong>{displayName(member.user_id)}{member.member_role==='host'?' · 방장':''}</strong>
+        <small>{tier || '티어 미등록'}{position ? ' · '+position : ''}{member.secondary_position && member.secondary_position!==position ? ' (부 '+member.secondary_position+')' : ''}</small>
+      </div>
+      {grade && <span className={'match-grade grade-'+grade.grade.toLowerCase()} title={grade.source==='match'?'내전 성적 기반 등급':'라이엇 티어 기반 초기 등급'}>{gradeLabel(grade.grade)}</span>}
       {member.team_number && <span className="match-team-pill">{member.team_number}팀</span>}
       {member.status==='pending' && <span className="match-pending-pill">승인 대기</span>}
     </div>;
   };
 
+  const myGrade=visibleMatchGrade(myRiotProfile);
+
   return <section className="matchmaking-page">
+    <section className="panel match-riot-card">
+      <div className="match-riot-heading">
+        <div><p className="eyebrow">RIOT GAMES · PLAYER DATA</p><h3><Link2 size={17}/> 라이엇 계정 연동</h3><p className="tiny">내전 팀 밸런싱의 초기 실력 기준으로 솔로 랭크 티어를 사용합니다.</p></div>
+        {myRiotProfile && <span className="match-riot-linked">연동 완료</span>}
+      </div>
+      <form className="match-riot-form" onSubmit={syncRiotProfile}>
+        <label className="field">Riot ID<input value={riotId || myRiotProfile?.riot_id || ''} onChange={event=>setRiotId(event.target.value)} placeholder="소환사이름#태그" maxLength={80} required/></label>
+        <button className="btn primary" type="submit" disabled={riotBusy}><RefreshCw size={15}/>{riotBusy?'라이엇 조회 중…':myRiotProfile?'전적 갱신':'라이엇 계정 연동'}</button>
+      </form>
+      {riotError && <p className="match-riot-error">{riotError}</p>}
+      {riotMessage && <p className="match-riot-success" role="status">{riotMessage}</p>}
+      {myRiotProfile ? <div className="match-riot-stats">
+        <div><small>현재 솔로 랭크</small><strong>{myRiotProfile.tier}</strong></div>
+        <div><small>이번 시즌 솔랭</small><strong>{Number(myRiotProfile.current_season_solo_games).toLocaleString('ko-KR')}판</strong></div>
+        <div><small>랭크 승률</small><strong>{myRiotProfile.ranked_wins+myRiotProfile.ranked_losses ? Math.round(myRiotProfile.ranked_wins/(myRiotProfile.ranked_wins+myRiotProfile.ranked_losses)*100)+'%' : '기록 없음'}</strong></div>
+        <div><small>백야 내전 등급</small><strong>{gradeLabel(myGrade?.grade)}</strong><small>{myRiotProfile.inhouse_games>=5?'내전 성적 반영':'초기 티어 기준 · 내전 '+myRiotProfile.inhouse_games+'경기'}</small></div>
+      </div> : <p className="tiny match-riot-footnote">Riot ID를 연결하면 티어를 확인해 초기 등급을 부여합니다. 내전 기록이 5경기 이상 쌓이면 자체 등급이 실적을 반영해 조정됩니다.</p>}
+    </section>
+
     <div className="matchmaking-intro panel">
-      <div><p className="eyebrow">BAEKYA COMMUNITY · PLAY TOGETHER</p><h3>함께할 멤버를 모집하고 내전을 시작하세요.</h3><p className="muted">백야 회원이 직접 방을 만들고 참가 신청을 받아 팀을 구성할 수 있습니다.</p></div>
+      <div><p className="eyebrow">BAEKYA COMMUNITY · PLAY TOGETHER</p><h3>함께할 멤버를 모집하고 내전을 시작하세요.</h3><p className="muted">원하는 포지션으로 신청하고, 팀장은 따로 두지 않은 채 AI가 밸런스를 맞춰 팀을 구성합니다.</p></div>
       <button className="btn primary" type="button" onClick={()=>setCreateOpen(value=>!value)}><Plus size={16}/>{createOpen?'작성 닫기':'내전 방 만들기'}</button>
     </div>
 
     {createOpen && <form className="panel matchmaking-create" onSubmit={createRoom}>
-      <div className="panelhead"><div><h3>새 내전 방 만들기</h3><p className="tiny">방을 만든 회원이 방장이 되며 참가 신청을 승인할 수 있습니다.</p></div></div>
+      <div className="panelhead"><div><h3>새 내전 방 만들기</h3><p className="tiny">방장은 모집과 경기 진행만 관리하며, 팀장은 지정하지 않습니다.</p></div></div>
       <div className="match-form-grid">
         <label className="field">게임<select value={form.game} onChange={event=>setForm(current=>({...current,game:event.target.value}))}>{GAMES.map(game=><option key={game}>{game}</option>)}</select></label>
         <label className="field">방 제목<input value={form.title} onChange={event=>setForm(current=>({...current,title:event.target.value}))} maxLength={60} placeholder="예: 오늘 밤 백야 롤 내전" required/></label>
@@ -148,9 +255,9 @@ export default function Matchmaking({ supabase, session, profile }) {
     </form>}
 
     <div className="matchmaking-toolbar">
-      <div><h3>내전 모집 목록</h3><p className="tiny">참가 신청은 방장의 승인 후 확정됩니다.</p></div>
+      <div><h3>내전 모집 목록</h3><p className="tiny">참가 신청은 방장의 승인 후 확정됩니다. 팀 배정 전까지 포지션을 변경할 수 있습니다.</p></div>
       <div className="match-filter-row">
-        {[['all','전체'],['recruiting','모집 중'],['closed','마감'],['started','팀 배정'],['cancelled','취소']].map(([value,label])=><button key={value} type="button" className={filter===value?'active':''} onClick={()=>setFilter(value)}>{label}</button>)}
+        {[['all','전체'],['recruiting','모집 중'],['closed','마감'],['started','팀 배정'],['finished','경기 종료'],['cancelled','취소']].map(([value,label])=><button key={value} type="button" className={filter===value?'active':''} onClick={()=>setFilter(value)}>{label}</button>)}
         <button className="btn ghost match-refresh" type="button" onClick={load} disabled={loading}><RefreshCw size={15}/></button>
       </div>
     </div>
@@ -167,26 +274,38 @@ export default function Matchmaking({ supabase, session, profile }) {
         const canManage=isHost || profile?.role==='admin';
         const full=approved.length>=room.team_size*room.team_count;
         const teams=Array.from({length:room.team_count},(_,index)=>({number:index+1,players:approved.filter(member=>member.team_number===index+1)}));
+        const roleOptions=POSITION_OPTIONS[room.game] || [];
+        const selected=positionChoices[room.id] || {primary:'',secondary:''};
         return <article className="panel match-room-card" key={room.id}>
           <div className="match-room-top"><div className="match-game-label"><Gamepad2 size={14}/>{room.game}</div><span className={'match-status status-'+room.status}>{statusText(room.status)}</span></div>
           <div className="match-room-heading"><div><h3>{room.title}</h3><p><CalendarDays size={14}/>{formatSchedule(room.scheduled_at)} <span>·</span> <Users size={14}/>{approved.length}/{room.team_size*room.team_count}명</p></div></div>
           {room.description && <p className="match-room-description">{room.description}</p>}
           <div className="match-room-progress"><span style={{width:(approved.length/(room.team_size*room.team_count)*100)+'%'}}/></div>
-          {room.status==='started' ? <div className="match-teams">{teams.map(team=><div className="match-team" key={team.number}><strong>{team.number}팀</strong>{team.players.length ? team.players.map(member=>renderMember(member,room)) : <small>배정된 참가자가 없습니다.</small>}</div>)}</div> : <div className="match-roster">
+          {['started','finished'].includes(room.status) ? <div className="match-teams">{teams.map(team=><div className="match-team" key={team.number}><strong>{team.number}팀</strong>{team.players.length ? team.players.map(member=>renderMember(member,room)) : <small>배정된 참가자가 없습니다.</small>}</div>)}</div> : <div className="match-roster">
             <div className="match-roster-heading"><strong>참가 확정 {approved.length}명</strong>{pending.length>0 && <span>{pending.length}명 승인 대기</span>}</div>
             {approved.map(member=>renderMember(member,room))}
             {pending.length>0 && <div className="match-pending-list"><strong>참가 신청 대기</strong>{pending.map(member=><div className="match-pending-row" key={member.id}>{renderMember(member,room)}{canManage && <div className="match-review-actions"><button type="button" className="btn primary" disabled={busy} onClick={()=>review(member.id,'approved')}><Check size={14}/> 승인</button><button type="button" className="btn danger" disabled={busy} onClick={()=>review(member.id,'rejected')}><X size={14}/> 반려</button></div>}</div>)}</div>}
           </div>}
+          {applyRoomId===room.id && !mine && room.status==='recruiting' && <div className="match-apply-panel">
+            <strong>희망 포지션 선택</strong>
+            {roleOptions.length ? <div className="match-position-grid">
+              <label className="field">주 포지션<select value={selected.primary} onChange={event=>updatePosition(room.id,'primary',event.target.value)}><option value="">선택해 주세요</option>{roleOptions.map(role=><option key={role}>{role}</option>)}</select></label>
+              <label className="field">부 포지션 (선택)<select value={selected.secondary} onChange={event=>updatePosition(room.id,'secondary',event.target.value)}><option value="">선택 안 함</option>{roleOptions.filter(role=>role!==selected.primary).map(role=><option key={role}>{role}</option>)}</select></label>
+            </div> : <p className="tiny">이 게임은 별도 포지션을 선택하지 않아도 참가 신청할 수 있습니다.</p>}
+            <div className="match-apply-actions"><button className="btn primary" type="button" disabled={busy} onClick={()=>apply(room.id)}>포지션 확정 후 신청</button><button className="btn ghost" type="button" onClick={()=>setApplyRoomId(null)}>취소</button></div>
+          </div>}
           <div className="match-room-footer">
             <span className="tiny">방장: {displayName(room.host_user_id)}</span>
             <div className="match-room-actions">
-              {!isHost && !mine && room.status==='recruiting' && <button className="btn primary" type="button" disabled={busy || full} onClick={()=>apply(room.id)}>{full?'인원 마감':'참가 신청'}</button>}
+              {!isHost && !mine && room.status==='recruiting' && <button className="btn primary" type="button" disabled={busy || full} onClick={()=>{setError('');setApplyRoomId(applyRoomId===room.id?null:room.id);}}>{full?'인원 마감':applyRoomId===room.id?'신청 닫기':'참가 신청'}</button>}
               {!isHost && mine && room.status==='recruiting' && <><span className="match-my-status">{memberStatusText(mine.status)}</span><button className="btn ghost" type="button" disabled={busy} onClick={()=>leave(room.id)}>나가기</button></>}
               {canManage && room.status==='recruiting' && <><button className="btn ghost" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'closed')}>모집 마감</button><button className="btn danger" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'cancelled')}>방 취소</button></>}
-              {canManage && ['recruiting','closed'].includes(room.status) && approved.length>=2 && pending.length===0 && <button className="btn primary" type="button" disabled={busy} onClick={()=>assignTeams(room.id)}><Shuffle size={15}/> 무작위 팀 배정</button>}{canManage && ['recruiting','closed'].includes(room.status) && pending.length>0 && <small className="tiny">팀 배정 전 승인 대기 신청 {pending.length}건을 먼저 처리해 주세요.</small>}
+              {canManage && ['recruiting','closed'].includes(room.status) && approved.length>=2 && pending.length===0 && <button className="btn primary" type="button" disabled={busy} onClick={()=>assignTeams(room.id)}><Shuffle size={15}/> AI 팀 밸런싱</button>}
+              {canManage && ['recruiting','closed'].includes(room.status) && pending.length>0 && <small className="tiny">팀 배정 전 승인 대기 신청 {pending.length}건을 먼저 처리해 주세요.</small>}
             </div>
           </div>
-          {room.status==='started' && <MatchReplays supabase={supabase} session={session} room={room} canManage={canManage} canUpload={canManage || approved.some(member=>member.user_id===myId)} />}
+          {['started','finished'].includes(room.status) && <MatchResults supabase={supabase} room={room} members={approved} displayName={displayName} canManage={canManage} onSaved={load}/>}
+          {['started','finished'].includes(room.status) && <MatchReplays supabase={supabase} session={session} room={room} canManage={canManage} canUpload={canManage || approved.some(member=>member.user_id===myId)} />}
         </article>;
       })}
     </div>}
