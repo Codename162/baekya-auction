@@ -177,17 +177,13 @@ function App() {
     if (!supabase || !roomId) return;
     const requestId = ++loadAllRequestRef.current;
 
-    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult, allTeamsResult, serverTimeResult] = await Promise.all([
+    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, serverTimeResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
       supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
       supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
-      supabase.from('profiles').select('id,discord_username,avatar_url,role,created_at').order('created_at'),
-      supabase.from('players').select('*'),
-      supabase.from('room_access_requests').select('room_id,user_id,status'),
-      supabase.from('teams').select('room_id,captain_user_id'),
       supabase.rpc('get_auction_server_time')
     ]);
     if (requestId !== loadAllRequestRef.current) return;
@@ -205,8 +201,7 @@ function App() {
     }
 
     const failedQuery = [
-      teamResult, playerResult, bidResult, bidCountResult, historyResult,
-      allProfilesResult, allRoomPlayersResult, allRoomRequestsResult
+      teamResult, playerResult, bidResult, bidCountResult, historyResult
     ].find(result => result.error);
 
     if (failedQuery) {
@@ -216,13 +211,19 @@ function App() {
     if (playerResult.data) {
       setPlayers(playerResult.data);
       setNicknameInputs(Object.fromEntries(playerResult.data.map(player => [player.id, player.name])));
-      const roomDiscordIds = new Set(playerResult.data.map(player => player.discord_user_id).filter(Boolean));
-      setProfiles((allProfilesResult.data || []).filter(account => roomDiscordIds.has(account.id)));
+      const roomDiscordIds = [...new Set(playerResult.data.map(player => player.discord_user_id).filter(Boolean))];
+      if (roomDiscordIds.length) {
+        const { data: roomProfiles, error: roomProfilesError } = await supabase
+          .from('profiles')
+          .select('id,discord_username,avatar_url,role,created_at')
+          .in('id', roomDiscordIds);
+        if (requestId !== loadAllRequestRef.current) return;
+        if (roomProfilesError) setError(current => current || '방 계정 목록을 불러오지 못했습니다: ' + roomProfilesError.message);
+        else setProfiles(roomProfiles || []);
+      } else {
+        setProfiles([]);
+      }
     }
-
-    if (allRoomPlayersResult.data) setAllPlayers(allRoomPlayersResult.data);
-    if (allRoomRequestsResult.data) setAllRoomRequests(allRoomRequestsResult.data);
-    setAllTeams(allTeamsResult.error ? [] : (allTeamsResult.data || []));
 
     if (teamResult.data) {
       const loadedTeams = teamResult.data.map(team => ({
@@ -341,7 +342,24 @@ function App() {
     return () => { cancelled = true; };
   }, [session?.user?.id]);
 
+  async function loadGlobalOverview() {
+    if (!supabase || !session?.user?.id) return;
+    const [playersResult, requestsResult, teamsResult] = await Promise.all([
+      supabase.from('players').select('*'),
+      supabase.from('room_access_requests').select('room_id,user_id,status'),
+      supabase.from('teams').select('room_id,captain_user_id')
+    ]);
+    if (playersResult.error || requestsResult.error || teamsResult.error) {
+      setError(current => current || '전체 운영 현황을 불러오지 못했습니다.');
+      return;
+    }
+    setAllPlayers(playersResult.data || []);
+    setAllRoomRequests(requestsResult.data || []);
+    setAllTeams(teamsResult.data || []);
+  }
+
   useEffect(() => { if (session && supabase && roomId) loadAll(); }, [session?.user?.id, roomId]);
+  useEffect(() => { if (session?.user?.id && supabase) loadGlobalOverview(); }, [session?.user?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -476,6 +494,7 @@ function App() {
             window.dispatchEvent(new CustomEvent('baekya:data-changed', { detail: { table: changedTable } }));
           });
           if (changedTables.some(changedTable => coreTables.has(changedTable))) loadAll();
+          if (changedTables.some(changedTable => ['teams', 'players', 'room_access_requests'].includes(changedTable))) loadGlobalOverview();
           if (changedTables.some(changedTable => ['rooms', 'teams', 'players'].includes(changedTable))) {
             refreshRooms().catch(refreshError => {
               setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
