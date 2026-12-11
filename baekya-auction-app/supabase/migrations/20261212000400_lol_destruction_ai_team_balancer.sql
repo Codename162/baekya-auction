@@ -132,8 +132,11 @@ begin
     select 1
     from public.lol_destruction_team_members tm
     join public.lol_destruction_teams t on t.id = tm.team_id
+    join public.lol_destruction_registrations r on r.id = tm.registration_id
     where t.event_id = p_event_id
       and tm.membership_status = 'approved'
+      and r.verification_status = 'approved'
+      and coalesce(r.attendance_status, 'registered') in ('registered', 'checked_in')
       and not exists (
         select 1
         from jsonb_array_elements(p_teams) as team(value)
