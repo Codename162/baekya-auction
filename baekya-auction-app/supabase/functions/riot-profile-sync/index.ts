@@ -291,10 +291,10 @@ Deno.serve(async (req: Request) => {
       const targetUserId = String(body?.userId ?? "").trim();
       const riotId = String(body?.riotId ?? "").trim();
       if (!targetUserId || !riotId) return json({ ok: false, error: "invalid_relink_request" }, 400);
-      const profile = withPeakRank(await getRiotProfileById(riotId, riotKey), null, null);
+      const rawProfile = await getRiotProfileById(riotId, riotKey);
 
       const ownerUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
-      ownerUrl.searchParams.set("puuid", `eq.${profile.puuid}`);
+      ownerUrl.searchParams.set("puuid", `eq.${rawProfile.puuid}`);
       ownerUrl.searchParams.set("select", "user_id,riot_id");
       ownerUrl.searchParams.set("limit", "1");
       const owners = await restRows(ownerUrl, dbHeaders);
@@ -304,10 +304,15 @@ Deno.serve(async (req: Request) => {
 
       const oldUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
       oldUrl.searchParams.set("user_id", `eq.${targetUserId}`);
-      oldUrl.searchParams.set("select", "user_id,puuid,riot_id,tier");
+      oldUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season");
       oldUrl.searchParams.set("limit", "1");
       const oldRows = await restRows(oldUrl, dbHeaders);
       const old = oldRows?.[0];
+      const profile = withPeakRank(
+        rawProfile,
+        old?.puuid === rawProfile.puuid ? old?.peak_tier : null,
+        old?.puuid === rawProfile.puuid ? old?.peak_season : null,
+      );
       const accountWriteUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
       accountWriteUrl.searchParams.set("on_conflict", "user_id");
       const accountWrite = await fetch(accountWriteUrl, {
