@@ -3,7 +3,7 @@ import { CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Shuffle, Users, 
 import './Matchmaking.css';
 import MatchReplays from './MatchReplays.jsx';
 import MatchResults from './MatchResults.jsx';
-import { visibleMatchGrade } from './matchmakingRating.js';
+import { estimateRankScore, gradeFromScore, visibleMatchGrade } from './matchmakingRating.js';
 
 const GAMES = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
 const POSITION_OPTIONS = {
@@ -200,7 +200,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     const riot=matchProfileById[member.user_id];
     const selectedGame=(account?.game_profiles || []).find(item=>item.game===room.game);
     const tier=riot?.tier || selectedGame?.rank || selectedGame?.tier || '';
-    const grade=visibleMatchGrade(riot);
+    const initialTier=selectedGame?.rank || selectedGame?.tier || '';\n    const grade=visibleMatchGrade(riot) || (initialTier ? {grade:gradeFromScore(estimateRankScore(initialTier+' '+(selectedGame?.division || ''))),source:'tier'} : null);
     const position=member.assigned_position || member.primary_position || member.secondary_position || selectedGame?.position || '';
     return <div className="match-member" key={member.id}>
       <div className="match-member-avatar">{account?.avatar_url ? <img src={account.avatar_url} alt="" onError={event=>{event.currentTarget.style.display='none';}}/> : displayName(member.user_id).slice(0,1)}</div>
@@ -214,7 +214,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     </div>;
   };
 
-  const myGrade=visibleMatchGrade(myRiotProfile);
+  const myGameProfile=(profileById[myId]?.game_profiles || []).find(item=>item.game==='리그 오브 레전드');\n  const myInitialTier=myGameProfile?.rank || myGameProfile?.tier || '';\n  const myGrade=visibleMatchGrade(myRiotProfile) || (myInitialTier ? {grade:gradeFromScore(estimateRankScore(myInitialTier+' '+(myGameProfile?.division || ''))),source:'tier'} : null);
 
   return <section className="matchmaking-page">
     <section className="panel match-riot-card">
