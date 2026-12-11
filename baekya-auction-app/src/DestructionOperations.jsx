@@ -34,6 +34,14 @@ const messageFor = error => ({
   matches_already_created: '대진표가 생성된 뒤에는 AI 팀 편성을 변경할 수 없습니다.',
   team_score_exceeds_limit: '100점을 초과하는 팀이 포함되어 있어 편성을 확정할 수 없습니다.',
   unverified_player_score: '티어 또는 이번 시즌 솔로 랭크 판수를 확인할 수 없는 참가자가 있습니다.',
+  invalid_match_score: '경기 점수는 동점이 아닌 0 이상의 정수로 입력해 주세요.',
+  match_not_found: '경기 정보를 찾을 수 없습니다.',
+  match_not_live: '경기가 시작된 뒤에만 결과를 제출할 수 있습니다.',
+  match_result_already_reported: '이미 결과가 제출되었거나 확정된 경기입니다.',
+  opponent_confirmation_required: '결과를 제출한 팀이 아닌 상대 팀만 확인할 수 있습니다.',
+  no_pending_match_result: '상대 팀이 제출한 확인 대기 결과가 없습니다.',
+  next_match_already_started: '다음 라운드 경기가 이미 시작되어 결과를 확정할 수 없습니다.',
+  reported_score_missing: '제출된 점수가 없어 결과를 확정할 수 없습니다.',
   forbidden: '권한이 없습니다.',
 })[String(error?.message || '').split(':').pop().trim()] || error?.message || '요청을 처리하지 못했습니다.';
 
@@ -52,6 +60,7 @@ export default function DestructionOperations({ supabase, session, profile, even
   const [scores, setScores] = useState({});
   const [scheduleInputs, setScheduleInputs] = useState({});
   const [balanceDraft, setBalanceDraft] = useState(null);
+  const [reportScores, setReportScores] = useState({});
 
   const load = useCallback(async () => {
     if (!event?.id || !session?.user?.id) { setParties([]); setMatches([]); return; }
@@ -321,6 +330,47 @@ export default function DestructionOperations({ supabase, session, profile, even
     setBusy(false);
   };
 
+  const reportMatchResult = async match => {
+    const input = reportScores[match.id] || {};
+    if (String(input.a ?? '') === '' || String(input.b ?? '') === '') {
+      setError('양 팀의 점수를 모두 입력해 주세요.');
+      return;
+    }
+    const result = validateMatchScore(input.a, input.b, match);
+    if (!result.valid) { setError(result.reason); return; }
+    setBusy(true); setError(''); setNotice('');
+    const { error: reportError } = await supabase.rpc('submit_lol_destruction_match_result', {
+      p_match_id: match.id,
+      p_score_a: result.scoreA,
+      p_score_b: result.scoreB,
+      p_note: null,
+    });
+    if (reportError) setError(messageFor(reportError));
+    else {
+      setNotice('경기 결과를 제출했습니다. 상대 팀의 확인을 기다립니다.');
+      await load(); onRefresh?.();
+    }
+    setBusy(false);
+  };
+
+  const confirmMatchResult = async (match, confirm) => {
+    if (!window.confirm(confirm ? '상대 팀이 제출한 경기 결과가 맞습니까?' : '제출된 경기 결과에 이의를 제기할까요?')) return;
+    setBusy(true); setError(''); setNotice('');
+    const { error: confirmError } = await supabase.rpc('confirm_lol_destruction_match_result', {
+      p_match_id: match.id,
+      p_confirm: confirm,
+      p_note: confirm ? null : '상대 팀이 제출한 점수에 이의가 있습니다.',
+    });
+    if (confirmError) setError(messageFor(confirmError));
+    else {
+      setNotice(confirm
+        ? '경기 결과를 확인했습니다. 승리팀이 다음 라운드로 자동 진출합니다.'
+        : '결과에 이의를 제기했습니다. 운영진이 최종 결과를 확인합니다.');
+      await load(); onRefresh?.();
+    }
+    setBusy(false);
+  };
+
   const startMatch = async match => {
     if (!match.team_a_id || !match.team_b_id || match.status !== 'scheduled') return;
     setBusy(true); setError(''); setNotice('');
@@ -375,7 +425,15 @@ export default function DestructionOperations({ supabase, session, profile, even
   };
 
   const teamName = id => partyGroups.find(p => p.id === id)?.name || '미정';
-  const matchRows = matches.map(match => ({ ...match, teamAName: teamName(match.team_a_id), teamBName: teamName(match.team_b_id) }));
+  const myTeamId = partyGroups.find(party => party.members.some(member =>
+    member.member_user_id === session?.user?.id && member.membership_status === 'approved'
+  ))?.id || null;
+  const matchRows = matches.map(match => ({
+    ...match,
+    teamAName: teamName(match.team_a_id),
+    teamBName: teamName(match.team_b_id),
+    mySide: myTeamId && match.team_a_id === myTeamId ? 'a' : myTeamId && match.team_b_id === myTeamId ? 'b' : null,
+  }));
   const bracketProgress = getBracketProgress(matches);
   const canManage = isAdmin;
 
@@ -469,10 +527,28 @@ export default function DestructionOperations({ supabase, session, profile, even
           const bye = match.status === 'finished' && (!match.team_a_id || !match.team_b_id);
           const scheduleValue = scheduleInputs[match.id] ?? (match.scheduled_at ? toLocalDateTimeInput(match.scheduled_at) : '');
           return <article className="destruction-match-card" key={match.id}>
-            <div className="destruction-match-title"><strong>{match.round_number}라운드 · {match.match_number}경기</strong><span className="pill">{bye ? '부전승' : match.status === 'finished' ? '경기 종료' : match.status === 'live' ? '진행 중' : '예정'}</span></div>
+            <div className="destruction-match-title"><strong>{match.round_number}라운드 · {match.match_number}경기</strong><span className="pill">{bye ? '부전승' : match.status === 'finished' ? '경기 종료' : match.status === 'live' && match.result_status === 'pending' ? '결과 확인 대기' : match.status === 'live' ? '진행 중' : '예정'}</span></div>
             <div className="destruction-match-teams"><strong>{match.teamAName}</strong><span>{match.score_a} : {match.score_b}</span><strong>{match.teamBName}</strong></div>
             {match.scheduled_at && <p className="tiny"><Clock size={13}/> {new Date(match.scheduled_at).toLocaleString('ko-KR')}</p>}
             {match.winner_team_id && !bye && <p className="tiny">승리: {teamName(match.winner_team_id)}</p>}
+            {match.result_status === 'pending' && <p className="tiny">제출 결과: {teamName(match.result_reported_team_id)} · {match.reported_score_a} : {match.reported_score_b} · 상대 팀 확인 대기</p>}
+            {match.result_status === 'disputed' && <p className="tiny">결과 이의 제기 · 운영진 확인 필요</p>}
+            {!canManage && match.mySide && match.status === 'live' && match.result_status !== 'confirmed' && <>
+              {match.result_status === 'pending' && match.result_reported_team_id === (match.mySide === 'a' ? match.team_a_id : match.team_b_id)
+                ? <p className="tiny">우리 팀이 제출한 결과입니다. 상대 팀의 확인을 기다리고 있습니다.</p>
+                : match.result_status === 'pending'
+                  ? <div className="destruction-match-edit">
+                    <strong>상대 팀 제출 결과 {match.reported_score_a} : {match.reported_score_b}</strong>
+                    <button className="btn primary" type="button" disabled={busy} onClick={() => confirmMatchResult(match, true)}>결과 확인</button>
+                    <button className="btn danger" type="button" disabled={busy} onClick={() => confirmMatchResult(match, false)}>이의 제기</button>
+                  </div>
+                  : <div className="destruction-match-edit">
+                    <input aria-label="우리 경기 결과 왼쪽 점수" type="number" min="0" step="1" value={reportScores[match.id]?.a ?? ''} onChange={e => setReportScores(prev => ({ ...prev, [match.id]: { ...(prev[match.id] || {}), a: e.target.value } }))}/>
+                    <span>:</span>
+                    <input aria-label="우리 경기 결과 오른쪽 점수" type="number" min="0" step="1" value={reportScores[match.id]?.b ?? ''} onChange={e => setReportScores(prev => ({ ...prev, [match.id]: { ...(prev[match.id] || {}), b: e.target.value } }))}/>
+                    <button className="btn primary" type="button" disabled={busy} onClick={() => reportMatchResult(match)}>경기 결과 제출</button>
+                  </div>}
+            </>}
             {canManage && !bye && match.team_a_id && match.team_b_id && <>
               {match.status === 'scheduled' && <div className="destruction-match-edit">
                 <input aria-label="경기 시작 일정" type="datetime-local" value={scheduleValue} onChange={e => setScheduleInputs(prev => ({ ...prev, [match.id]: e.target.value }))}/>
