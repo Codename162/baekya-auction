@@ -53,6 +53,7 @@ function App() {
   const [allTeams, setAllTeams] = useState([]);
   const [allRoomRequests, setAllRoomRequests] = useState([]);
   const [bids, setBids] = useState([]);
+  const [bidCount, setBidCount] = useState(0)
   const [history, setHistory] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [captainTeamId, setCaptainTeamId] = useState('');
@@ -176,11 +177,12 @@ function App() {
     if (!supabase || !roomId) return;
     const requestId = ++loadAllRequestRef.current;
 
-    const [roomResult, teamResult, playerResult, bidResult, historyResult, profileResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult, allTeamsResult, serverTimeResult] = await Promise.all([
+    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, profileResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult, allTeamsResult, serverTimeResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
       supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
+      supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
       supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('profiles').select('*').eq('id', session?.user?.id || '00000000-0000-0000-0000-000000000000').maybeSingle(),
       supabase.from('profiles').select('id,discord_username,avatar_url,role,created_at').order('created_at'),
@@ -204,7 +206,7 @@ function App() {
     }
 
     const failedQuery = [
-      teamResult, playerResult, bidResult, historyResult,
+      teamResult, playerResult, bidResult, bidCountResult, historyResult,
       profileResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult
     ].find(result => result.error);
 
@@ -238,6 +240,7 @@ function App() {
     }
 
     if (bidResult.data) setBids(bidResult.data);
+    if (!bidCountResult.error) setBidCount(bidCountResult.count ?? 0);
     if (historyResult.data) setHistory(historyResult.data);
     if (profileResult.data) setProfile(profileResult.data);
 
@@ -304,7 +307,7 @@ function App() {
       const roomRows = (data || []).map(r => ({ ...r, team_count: teamCounts[r.id] ?? 3 }));
       setRooms(roomRows);
       setRoomTeamCountInputs(prev => ({ ...prev, ...Object.fromEntries(roomRows.map(r => [r.id, String(r.team_count)])) }));
-      if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBids([]); setHistory([]); setAuctionStats(null); }
+      if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBids([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
       else if (!data.some(r => r.id === roomId)) setRoomId(data.find(r => r.id === defaultRoomId)?.id || data[0].id);
     })();
     return () => { cancelled = true; };
@@ -526,7 +529,7 @@ function App() {
     const roomRows = (data || []).map(r => ({ ...r, team_count: teamCounts[r.id] ?? 3 }));
     setRooms(roomRows);
     setRoomTeamCountInputs(prev => ({ ...prev, ...Object.fromEntries(roomRows.map(r => [r.id, String(r.team_count)])) }));
-    if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBids([]); setHistory([]); setAuctionStats(null); }
+    if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBids([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
     else if (preferredId && data.some(r => r.id === preferredId)) setRoomId(preferredId);
     else if (!data.some(r => r.id === roomId)) setRoomId(data[0].id);
   }
@@ -717,7 +720,7 @@ function App() {
       <div className="auction-progress-track"><span style={{width: (eligibleAuctionPlayers.filter(p => ['sold','passed'].includes(p.status)).length / Math.max(1, eligibleAuctionPlayers.length) * 100) + '%'}} /></div>
       <div className="auction-progress-foot"><span>{eligibleAuctionPlayers.filter(p => ['sold','passed'].includes(p.status)).length} / {eligibleAuctionPlayers.length}명 처리 완료</span><strong>{Math.round(eligibleAuctionPlayers.filter(p => ['sold','passed'].includes(p.status)).length / Math.max(1, eligibleAuctionPlayers.length) * 100)}%</strong></div>
     </section>
-    <section className="auction-insights"><div className="stat"><small>총 낙찰</small><strong>{auctionStats?.total_sold ?? history.length}명</strong><span>현재 경매방</span></div><div className="stat"><small>평균 낙찰가</small><strong>{auctionStats?.average_price ?? (history.length ? (history.reduce((s,h)=>s+Number(h.price||0),0)/history.length).toFixed(1) : '0')}P</strong><span>전체 선수 기준</span></div><div className="stat"><small>최고 낙찰가</small><strong>{auctionStats?.highest_price ?? (history.length ? Math.max(...history.map(h=>Number(h.price||0))) : 0)}P</strong><span>{auctionStats?.highest_player || (history.length ? [...history].sort((a,b)=>Number(b.price)-Number(a.price))[0]?.player_name : '기록 없음')}</span></div><div className="stat"><small>총 사용 포인트</small><strong>{auctionStats?.total_spent ?? history.reduce((s,h)=>s+Number(h.price||0),0)}P</strong><span>모든 팀 합계</span></div></section>
+    <section className="auction-insights"><div className="stat"><small>총 입찰 횟수</small><strong>{bidCount}회</strong><span>현재 경매방 누적 입찰</span></div><div className="stat"><small>총 낙찰</small><strong>{auctionStats?.total_sold ?? history.length}명</strong><span>현재 경매방</span></div><div className="stat"><small>평균 낙찰가</small><strong>{auctionStats?.average_price ?? (history.length ? (history.reduce((s,h)=>s+Number(h.price||0),0)/history.length).toFixed(1) : '0')}P</strong><span>전체 선수 기준</span></div><div className="stat"><small>최고 낙찰가</small><strong>{auctionStats?.highest_price ?? (history.length ? Math.max(...history.map(h=>Number(h.price||0))) : 0)}P</strong><span>{auctionStats?.highest_player || (history.length ? [...history].sort((a,b)=>Number(b.price)-Number(a.price))[0]?.player_name : '기록 없음')}</span></div><div className="stat"><small>총 사용 포인트</small><strong>{auctionStats?.total_spent ?? history.reduce((s,h)=>s+Number(h.price||0),0)}P</strong><span>모든 팀 합계</span></div></section>
     <div className="columns"><section className="panel"><div className="panelhead"><h3>현재 경매</h3><span className="pill">최대 +5P 입찰</span></div>{currentPlayer ? <div className={`auction auction-live ${auctionSecondsLeft <= 5 ? 'auction-ending' : ''}`}><div className="auction-ambient" aria-hidden="true"/><div className="playerhead auction-playerhead">
   <div className="auction-profile-frame">
     {currentPlayerAvatarUrl ? <img className="auction-player-avatar" src={currentPlayerAvatarUrl} alt={`${currentPlayer.name} 프로필`} onError={e=>{e.currentTarget.style.display="none"; const fallback=e.currentTarget.nextElementSibling; if(fallback) fallback.style.display="flex";}}/> : null}
