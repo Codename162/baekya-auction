@@ -444,7 +444,8 @@ Deno.serve(async (req: Request) => {
         const killCount = cluster.kills.length;
         const objectiveCount = cluster.objectives.length;
         const maxStreak = killerCounts(cluster.kills);
-        const score = killCount * 3 + objectiveCount * 5 + (maxStreak >= 3 ? 4 : maxStreak === 2 ? 2 : 0);
+        const shutdownCount = cluster.kills.filter((event: any) => Number(event.shutdownBounty ?? 0) >= 300).length;
+        const score = killCount * 3 + objectiveCount * 5 + shutdownCount * 2 + (maxStreak >= 3 ? 4 : maxStreak === 2 ? 2 : 0);
         const timestamp = cluster.kills.length
           ? cluster.kills[Math.floor((cluster.kills.length - 1) / 2)].timestamp
           : cluster.firstTimestamp;
@@ -453,6 +454,7 @@ Deno.serve(async (req: Request) => {
         else if (killCount === 1) labels.push("킬 장면");
         if (maxStreak >= 3) labels.push("연속 킬");
         if (maxStreak === 2) labels.push("더블 킬 추정");
+        if (shutdownCount > 0) labels.push("현상금 제압");
         for (const objective of cluster.objectives) labels.push(labelObjective(objective));
         return {
           timestamp_ms: timestamp,
@@ -466,7 +468,7 @@ Deno.serve(async (req: Request) => {
           score,
           event_type: objectiveCount ? "objective" : "teamfight",
         };
-      }).filter((event: any) => event.score >= 3)
+      }).filter((event: any) => event.score >= 5)
         .sort((a: any, b: any) => b.score - a.score || a.timestamp_ms - b.timestamp_ms);
 
       const selected: any[] = [];
