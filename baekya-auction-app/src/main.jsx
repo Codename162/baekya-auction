@@ -177,14 +177,13 @@ function App() {
     if (!supabase || !roomId) return;
     const requestId = ++loadAllRequestRef.current;
 
-    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, profileResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult, allTeamsResult, serverTimeResult] = await Promise.all([
+    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult, allTeamsResult, serverTimeResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
       supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
       supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
-      supabase.from('profiles').select('*').eq('id', session?.user?.id || '00000000-0000-0000-0000-000000000000').maybeSingle(),
       supabase.from('profiles').select('id,discord_username,avatar_url,role,created_at').order('created_at'),
       supabase.from('players').select('*'),
       supabase.from('room_access_requests').select('room_id,user_id,status'),
@@ -207,7 +206,7 @@ function App() {
 
     const failedQuery = [
       teamResult, playerResult, bidResult, bidCountResult, historyResult,
-      profileResult, allProfilesResult, allRoomPlayersResult, allRoomRequestsResult
+      allProfilesResult, allRoomPlayersResult, allRoomRequestsResult
     ].find(result => result.error);
 
     if (failedQuery) {
@@ -242,7 +241,6 @@ function App() {
     if (bidResult.data) setBids(bidResult.data);
     if (!bidCountResult.error) setBidCount(bidCountResult.count ?? 0);
     if (historyResult.data) setHistory(historyResult.data);
-    if (profileResult.data) setProfile(profileResult.data);
 
     const { data: statsData, error: statsError } = await supabase.rpc('get_auction_stats', { p_room_id: roomId });
     if (requestId !== loadAllRequestRef.current) return;
@@ -343,7 +341,7 @@ function App() {
     return () => { cancelled = true; };
   }, [session?.user?.id]);
 
-  useEffect(() => { if (session && supabase && roomId) loadAll(); }, [session, roomId, activeSection]);
+  useEffect(() => { if (session && supabase && roomId) loadAll(); }, [session?.user?.id, roomId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -395,7 +393,7 @@ function App() {
   }, [session?.user?.id, roomId, isAdmin]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setTimerNow(Date.now() + serverTimeOffsetMs), 250);
+    const timer = window.setInterval(() => setTimerNow(Date.now() + serverTimeOffsetMs), 1000);
     return () => window.clearInterval(timer);
   }, [serverTimeOffsetMs]);
 
