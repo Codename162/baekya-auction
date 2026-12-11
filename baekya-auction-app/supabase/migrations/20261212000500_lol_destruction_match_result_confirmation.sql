@@ -47,6 +47,9 @@ begin
   if v_match.status <> 'live' then
     raise exception 'match_not_live';
   end if;
+  if v_match.team_a_id is null or v_match.team_b_id is null then
+    raise exception 'match_not_ready';
+  end if;
   if v_match.result_status = 'pending' or v_match.result_status = 'confirmed' then
     raise exception 'match_result_already_reported';
   end if;
@@ -116,6 +119,9 @@ begin
   end if;
   if v_match.result_status <> 'pending' then
     raise exception 'no_pending_match_result';
+  end if;
+  if v_match.status <> 'live' or v_match.team_a_id is null or v_match.team_b_id is null then
+    raise exception 'match_not_live';
   end if;
 
   select exists (
