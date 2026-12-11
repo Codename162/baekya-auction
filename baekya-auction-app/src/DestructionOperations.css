@@ -68,3 +68,9 @@
   .destruction-ai-team-grid { grid-template-columns:1fr; }
   .destruction-balance-summary > span { min-width:calc(50% - 6px); }
 }
+
+.destruction-bracket-grid { display:flex; align-items:flex-start; gap:14px; overflow-x:auto; padding:4px 2px 12px; }
+.destruction-bracket-round { flex:0 0 min(320px,82vw); min-width:0; }
+.destruction-bracket-round h4 { margin:0 0 9px; font-size:13px; color:var(--muted,#a0a6b2); }
+.destruction-bracket-round .destruction-match-list { display:grid; gap:10px; }
+.destruction-bracket-round .destruction-match-card { min-width:0; }
