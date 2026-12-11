@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
 import { calculatePlayerScore, calculateTeamScore, SCORING_RULES } from './destructionScoring.js';
-import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, AlertTriangle, ShieldAlert, RefreshCw } from 'lucide-react';
+import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw } from 'lucide-react';
 
 const ACTION_LABELS = {
   no_show: '노쇼', withdrawal: '중도 포기', warning: '경고', cancellation: '참가 취소', check_in: '출석 확인',
@@ -86,7 +86,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       };
     }));
     return { ...party, activeMembers: active, evaluation };
-  }), [partyGroups, registrations]);
+  }), [partyGroups, registrations, activeMember]);
   const readyParties = teamEvaluations.filter(p => p.evaluation.eligible);
 
   const runRpc = async (name, args, successText) => {
