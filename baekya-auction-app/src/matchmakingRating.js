@@ -7,7 +7,7 @@ export const RANK_BASES = [
 export function estimateRankScore(tier = '', leaguePoints = 0) {
   const normalized = String(tier).toLowerCase();
   const base = RANK_BASES.find(([label]) => normalized.includes(label))?.[1] ?? 100;
-  const division = normalized.match(/\\b(iv|iii|ii|i)\\b/i)?.[1]?.toUpperCase();
+  const division = normalized.match(/\b(iv|iii|ii|i)\b/i)?.[1]?.toUpperCase();
   const bonus = division ? ({ IV: 0, III: 5, II: 10, I: 15 }[division] ?? 0) : Math.min(9, Math.floor(Number(leaguePoints || 0) / 10));
   return base + bonus;
 }
