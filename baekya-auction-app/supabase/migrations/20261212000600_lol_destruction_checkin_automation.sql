@@ -42,7 +42,7 @@ begin
   where event_id = p_event_id and user_id = auth.uid()
   for update;
   if not found or v_registration.verification_status <> 'approved' then
-    raise exception 'approved_registration_required';
+    raise exception 'checkin_approved_registration_required';
   end if;
   if v_registration.attendance_status = 'checked_in' then
     return jsonb_build_object('ok', true, 'attendance_status', 'checked_in', 'already_checked_in', true);
