@@ -702,8 +702,17 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const allowedPositions = ["TOP", "JUNGLE", "MID", "ADC", "SUPPORT"];
+    const preferredPositions = Array.isArray(body?.preferredPositions)
+      ? [...new Set(body.preferredPositions.map((value: unknown) => String(value).toUpperCase()).filter((value: string) => allowedPositions.includes(value)))].slice(0, 2)
+      : [];
+    if (!preferredPositions.length) {
+      return json({ ok: false, error: "preferred_positions_required" }, 400);
+    }
+
     const registration = {
       event_id: eventId, user_id: userId, riot_id: profile.riot_id, puuid: profile.puuid,
+      preferred_positions: preferredPositions,
       tier: profile.tier, tier_at_registration: profile.tier,
       peak_tier: profile.peak_tier, peak_season: profile.peak_season,
       current_season_solo_games: profile.current_season_solo_games,
