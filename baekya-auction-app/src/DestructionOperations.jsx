@@ -4,6 +4,14 @@ import { calculatePlayerScore, calculateTeamScore, SCORING_RULES } from './destr
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
 
+const toLocalDateTimeInput = value => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const pad = number => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 const ACTION_LABELS = {
   no_show: '노쇼', withdrawal: '중도 포기', warning: '경고', cancellation: '참가 취소', check_in: '출석 확인',
 };
@@ -243,7 +251,7 @@ export default function DestructionOperations({ supabase, session, profile, even
   };
 
   const saveSchedule = async match => {
-    const value = scheduleInputs[match.id] ?? (match.scheduled_at ? new Date(match.scheduled_at).toISOString().slice(0,16) : '');
+    const value = scheduleInputs[match.id] ?? (match.scheduled_at ? toLocalDateTimeInput(match.scheduled_at) : '');
     const scheduledAt = value ? new Date(value).toISOString() : null;
     if (value && !Number.isFinite(Date.parse(value))) {
       setError('경기 일정을 올바르게 입력해 주세요.');
