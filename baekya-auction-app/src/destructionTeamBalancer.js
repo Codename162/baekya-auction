@@ -1,3 +1,5 @@
+import { assignDestructionPositions, positionScore } from './destructionScoring.js';
+
 const POSITIONS = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
 
 const permutations = values => {
@@ -122,11 +124,11 @@ export function balanceDestructionTeams({
   const teamRows = bins.map((bin, index) => {
     const members = bin.groups.flatMap(group => group.members)
       .sort((a, b) => b.score - a.score || String(a.name || a.id).localeCompare(String(b.name || b.id), 'ko'));
-    const positioned = assignPositions(members);
+    const positioned = assignDestructionPositions(members);
     return {
       teamNumber: index + 1,
-      totalScore: Number(bin.score.toFixed(2)),
-      eligible: bin.score <= teamLimit,
+      totalScore: Number((positioned.totalScore ?? bin.score).toFixed(2)),
+      eligible: (positioned.totalScore ?? bin.score) <= teamLimit,
       positionPreferenceCost: positioned.cost,
       members: positioned.members,
       partyIds: bin.groups.filter(group => group.id.startsWith('party:')).map(group => group.id.slice(6)),
