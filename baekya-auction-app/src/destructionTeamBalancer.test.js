@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { balanceDestructionTeams } from './destructionTeamBalancer.js';
 
 const player = (id, score, preferredPositions = [], partyId = null) => ({
-  id, name: id, score, preferredPositions, partyId,
+  id, name: id, score, tier: '아이언', preferredPositions, partyId,
 });
 
 test('balances ten solo players into two five-player teams with unique roles', () => {
