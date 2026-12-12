@@ -6,7 +6,7 @@ import {
 import './DestructionMode.css';
 import DestructionOperations from './DestructionOperations.jsx';
 import DestructionExtras from './DestructionExtras.jsx';
-import { calculatePlayerScore } from './destructionScoring.js';
+
 
 const STATUS_LABELS = { pending: '확인 대기', approved: '승인', rejected: '반려' };
 const STATUS_FILTERS = [
@@ -129,7 +129,6 @@ export default function DestructionMode({ supabase, session, profile }) {
 
   const current = events.find(event => event.id === selected);
   const mine = registrations.find(row => row.user_id === session?.user?.id);
-  const mineScore = mine ? calculatePlayerScore({ tier: mine.tier, peakTier: mine.peak_tier, games: mine.current_season_solo_games }) : null;
   const approved = registrations.filter(row => row.verification_status === 'approved').length;
   const filteredRows = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
@@ -241,7 +240,7 @@ export default function DestructionMode({ supabase, session, profile }) {
       <div>
         <p className="eyebrow">BAEKYA · LOL DESTRUCTION</p>
         <h3><Swords size={20}/> 롤 멸망전</h3>
-        <p className="tiny">시즌 3 솔로 랭크 판수와 2026년 랭크 누적 승패를 구분해 조회하고 참가자를 관리합니다.</p>
+        <p className="tiny">시즌 최고 티어와 희망 포지션을 기준으로 백야 포인트를 계산해 참가자를 관리합니다.</p>
       </div>
       <button className="btn ghost" type="button" onClick={() => load(selected)}><RefreshCw size={15}/> 새로고침</button>
     </div>
@@ -301,10 +300,9 @@ export default function DestructionMode({ supabase, session, profile }) {
 
     {mine && <div className="destruction-mine">
       <strong>내 참가 신청</strong>
-      <span>{mine.riot_id} · 현재 {mine.tier} · 이번 시즌 최고 {mine.peak_tier || mine.tier} · {mine.current_season_solo_games}판</span>
+      <span>{mine.riot_id} · 현재 {mine.tier} · 시즌 최고 {mine.peak_tier || mine.tier}</span>
       <span>희망 포지션: {(mine.preferred_positions || []).map(position => ({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position] || position).join(' · ') || '자유 포지션'}</span>
-      {mineScore?.valid && <span>개인 점수: 티어 {mineScore.tierScore}점 + 판수 패널티 {mineScore.gamePenalty}점 = {mineScore.totalScore}점</span>}
-      <span>2026 랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
+      <span>랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
       <span className={'event-status ' + mine.verification_status}>{STATUS_LABELS[mine.verification_status]}</span>
       {mine.verification_status === 'approved' && <span>패널티 {Number(mine.penalty_points).toFixed(1)}점</span>}
       <span className="tiny">Riot 공개 API로 조회한 계정 정보이며, 계정 소유 여부를 별도로 인증한 것은 아닙니다.</span>
@@ -330,7 +328,6 @@ export default function DestructionMode({ supabase, session, profile }) {
         const isExpanded = Boolean(expanded[row.id]);
         const tierChanged = Boolean(row.tier_changed_at || (row.tier_at_registration && row.tier_at_registration !== row.tier));
         const totalGames = Number(row.wins || 0) + Number(row.losses || 0);
-        const score = calculatePlayerScore({ tier: row.tier, peakTier: row.peak_tier, games: row.current_season_solo_games });
         return <article className="destruction-row destruction-participant" key={row.id}>
           <div className="destruction-participant-main">
             {member?.avatar_url
@@ -341,7 +338,7 @@ export default function DestructionMode({ supabase, session, profile }) {
               <div className="destruction-metrics">
                 <span className={tierChanged ? 'destruction-tier-changed' : ''}>시즌 최고 {row.peak_tier || row.tier}</span>
                 <span>현재 {row.tier}</span>
-                <span>시즌 3 {row.current_season_solo_games}판</span>
+                <span>시즌 최고 {row.peak_tier || row.tier}</span>
                 {score.valid && <span>개인 점수 {score.totalScore}점</span>}
                 <span>연간 {row.wins ?? 0}승 / {row.losses ?? 0}패</span>
                 <span>연간 승률 {winRate(row.wins, row.losses)}</span>
@@ -370,7 +367,6 @@ export default function DestructionMode({ supabase, session, profile }) {
               <div><small>현재 티어</small><strong>{row.tier}</strong></div>
               <div><small>판수 기준</small><strong>2026 시즌 3 · {row.current_season_solo_games ?? 0}판</strong></div>
               <div><small>최초 등록 티어</small><strong>{row.tier_at_registration || row.tier}</strong></div>
-              {score.valid && <div><small>팀 승인 계산용 개인 점수</small><strong>티어 {score.tierScore} + 판수 패널티 {score.gamePenalty} = {score.totalScore}점</strong></div>}
             </div>
             {isAdmin && <div className="destruction-admin-actions">
               <button className="btn ghost" type="button" disabled={busyId === row.id} onClick={() => refreshParticipant(row)}>
