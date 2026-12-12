@@ -339,7 +339,6 @@ export default function DestructionMode({ supabase, session, profile }) {
                 <span className={tierChanged ? 'destruction-tier-changed' : ''}>시즌 최고 {row.peak_tier || row.tier}</span>
                 <span>현재 {row.tier}</span>
                 <span>시즌 최고 {row.peak_tier || row.tier}</span>
-                {score.valid && <span>개인 점수 {score.totalScore}점</span>}
                 <span>연간 {row.wins ?? 0}승 / {row.losses ?? 0}패</span>
                 <span>연간 승률 {winRate(row.wins, row.losses)}</span>
                 <span>LP {row.league_points ?? 0}</span>
