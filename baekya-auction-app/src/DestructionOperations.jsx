@@ -222,6 +222,8 @@ export default function DestructionOperations({ supabase, session, profile, even
         id: row.id,
         userId: row.user_id,
         name: partyGroups.flatMap(group => group.members).find(member => member.registration_id === row.id)?.discord_username || row.riot_id,
+        tier: row.tier,
+        peakTier: row.peak_tier,
         score: averageScore,
         preferredPositions: row.preferred_positions || [],
         partyId: party?.partyId || null,
