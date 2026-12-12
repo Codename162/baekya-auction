@@ -78,3 +78,32 @@
 .destruction-checkin-settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); align-items:end; gap:10px; }
 .destruction-checkin-settings input[type="datetime-local"] { width:100%; min-width:0; }
 @media (max-width:680px) { .destruction-checkin-settings { grid-template-columns:1fr; } }
+
+
+/* Clean operations workspace */
+.destruction-operations{gap:16px;margin:0}
+.destruction-operations>.panel{min-width:0;border-color:rgba(190,198,230,.12);background:linear-gradient(150deg,rgba(22,30,50,.88),rgba(12,18,32,.9));border-radius:14px}
+.destruction-operations .destruction-section-heading{align-items:center;margin-bottom:14px}
+.destruction-operations .destruction-section-heading strong{font-size:14px;letter-spacing:-.01em}
+.destruction-operations .destruction-party-create,.destruction-operations .destruction-discipline-form{padding:13px;border:1px solid rgba(190,198,230,.1);border-radius:12px;background:rgba(7,12,24,.34)}
+.destruction-party-card,.destruction-match-card,.destruction-ai-team{border-color:rgba(190,198,230,.12);border-radius:13px;background:rgba(7,12,24,.42);padding:14px}
+.destruction-party-card h4,.destruction-match-card h4{letter-spacing:-.02em}
+.destruction-party-grid,.destruction-ai-team-grid{gap:12px}
+.destruction-party-roster{gap:9px}
+.destruction-party-member{padding-bottom:7px;border-bottom:1px solid rgba(190,198,230,.07)}
+.destruction-party-member:last-child{padding-bottom:0;border-bottom:0}
+.destruction-match-list{gap:12px}
+.destruction-match-title{align-items:flex-start}
+.destruction-match-teams{padding:12px 6px;border-radius:10px;background:rgba(255,255,255,.025)}
+.destruction-match-edit{flex-wrap:wrap}
+.destruction-bracket-progress{border-color:rgba(190,198,230,.12);background:rgba(7,12,24,.4)}
+.destruction-balance-summary>span{flex:1 1 100px;background:rgba(7,12,24,.32)}
+.destruction-ai-team{padding:14px}
+.destruction-ai-member{gap:10px}
+.destruction-ai-role{background:rgba(139,120,237,.18);color:#d9d1ff}
+.destruction-bracket-grid{gap:16px;padding-bottom:16px}
+.destruction-bracket-round{flex-basis:min(330px,84vw)}
+.destruction-checkin-settings{padding:12px;border:1px solid rgba(190,198,230,.1);border-radius:12px;background:rgba(7,12,24,.3)}
+.destruction-operations .field{margin:8px 0}
+.destruction-operations input,.destruction-operations select{min-height:40px}
+@media(max-width:680px){.destruction-operations{gap:12px}.destruction-operations>.panel{padding:13px}.destruction-party-create,.destruction-operations .destruction-discipline-form{display:grid;grid-template-columns:1fr}.destruction-match-teams{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);font-size:12px}.destruction-bracket-round{flex-basis:86vw}}

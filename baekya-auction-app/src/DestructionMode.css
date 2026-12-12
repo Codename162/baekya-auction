@@ -75,3 +75,59 @@
   .destruction-workspace-tabs { display:grid; grid-template-columns:1fr; }
   .destruction-workspace-tabs button { justify-content:flex-start; }
 }
+
+
+/* Clean workspace redesign */
+.destruction-panel{--d-surface:#111827;--d-surface-raised:#172033;--d-line:rgba(190,198,230,.12);--d-muted:#a8b1ca;display:grid;gap:18px;padding:clamp(16px,2.2vw,26px);background:linear-gradient(155deg,rgba(30,35,66,.96),rgba(13,19,34,.98) 58%);border-color:rgba(166,155,255,.16);box-shadow:0 18px 55px rgba(0,0,0,.18)}
+.destruction-panel>.panelhead{align-items:center;margin:0;padding:2px 0 17px;border-bottom:1px solid var(--d-line)}
+.destruction-panel>.panelhead h3{display:flex;align-items:center;gap:9px;font-size:clamp(20px,2.4vw,26px);letter-spacing:-.035em;margin:5px 0}
+.destruction-panel>.panelhead h3 svg{color:#b7adff}
+.destruction-panel>.panelhead .tiny{font-size:12px;margin:0;max-width:650px}
+.destruction-panel .destruction-create{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:15px 17px;margin:0;border:1px solid var(--d-line);border-radius:14px;background:rgba(9,14,27,.42)}
+.destruction-panel .destruction-create>strong{width:100%;font-size:13px}
+.destruction-panel .destruction-create>.tiny{width:100%;margin:-7px 0 0}
+.destruction-panel .destruction-create .settings-grid{width:100%}
+.destruction-panel .destruction-create .field{margin:2px 0}
+.destruction-overview{display:grid;grid-template-columns:minmax(210px,.8fr) minmax(0,2fr);gap:14px;align-items:end;padding:15px;border:1px solid var(--d-line);border-radius:14px;background:rgba(9,14,27,.34)}
+.destruction-overview>.field{margin:0}
+.destruction-overview .field{font-weight:700}
+.destruction-overview select{min-height:42px}
+.destruction-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.destruction-stats span{display:flex;align-items:center;gap:7px;min-height:42px;padding:9px 11px;border:1px solid var(--d-line);border-radius:10px;background:rgba(255,255,255,.035);font-size:12px;color:#d8dcf0}
+.destruction-stats span:first-child{color:#c8c0ff}
+.destruction-workspace-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:5px;border:1px solid var(--d-line);border-radius:14px;background:rgba(7,12,24,.58)}
+.destruction-workspace-tabs button{min-width:0;min-height:46px;flex:auto;border:1px solid transparent;border-radius:10px;font-size:13px;font-weight:700;transition:background .16s,border-color .16s,color .16s}
+.destruction-workspace-tabs button:hover{background:rgba(255,255,255,.045);color:#f4f2ff}
+.destruction-workspace-tabs button.active{border-color:rgba(167,153,255,.25);background:linear-gradient(135deg,rgba(111,94,220,.28),rgba(73,61,135,.22));color:#f5f2ff;box-shadow:inset 0 1px rgba(255,255,255,.06)}
+.destruction-apply,.destruction-mine,.destruction-list{padding:17px;border:1px solid var(--d-line);border-radius:14px;background:rgba(9,14,27,.38)}
+.destruction-apply{display:grid;gap:9px}
+.destruction-apply>strong{display:flex;align-items:center;gap:8px;font-size:14px}
+.destruction-apply .field{margin:2px 0}
+.destruction-apply>.tiny{margin:0;line-height:1.7}
+.destruction-apply>.btn{justify-self:start;min-width:190px;min-height:42px}
+.destruction-position-options button{min-width:78px;min-height:39px;justify-content:center;border-radius:10px}
+.destruction-position-options button.selected{border-color:#9888ff;background:rgba(139,120,237,.2);box-shadow:inset 0 0 0 1px rgba(166,151,255,.16)}
+.destruction-mine{display:grid;gap:8px}
+.destruction-mine>strong{font-size:14px}
+.destruction-mine>span:not(.event-status){font-size:12px;color:#d2d8ed}
+.destruction-list{display:grid;gap:12px}
+.destruction-list>.panelhead{margin:0 0 2px}
+.destruction-list>.panelhead h4{font-size:15px;margin:0}
+.destruction-filters{margin:0}
+.destruction-search{min-height:42px;background:rgba(8,13,25,.6);border-color:var(--d-line)}
+.destruction-filters>select{min-width:145px;padding:0 12px;border:1px solid var(--d-line);border-radius:10px;background:#10182b;color:#f4f5ff}
+.destruction-participant{padding:13px 0;border-bottom:1px solid var(--d-line)}
+.destruction-participant:last-child{border-bottom:0}
+.destruction-participant-main{gap:13px}
+.destruction-avatar{width:42px;height:42px;flex-basis:42px;border:1px solid rgba(255,255,255,.12)}
+.destruction-participant-main .grow>strong{font-size:13px}
+.destruction-metrics{gap:5px 11px;font-size:11px}
+.destruction-meta{font-size:10px}
+.destruction-expand{width:34px;height:34px;border-radius:9px}
+.destruction-detail{margin:12px 0 0 55px;border:1px solid var(--d-line);background:rgba(6,11,22,.42)}
+.destruction-detail-grid>div{padding:9px 10px;border:1px solid rgba(255,255,255,.055);border-radius:9px;background:rgba(255,255,255,.025)}
+.destruction-detail-grid small{letter-spacing:.01em}
+.destruction-admin-actions{gap:7px}
+.destruction-panel .alert,.destruction-panel .success{margin:0}
+@media(max-width:760px){.destruction-overview{grid-template-columns:1fr}.destruction-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.destruction-panel{gap:13px;padding:13px}.destruction-panel>.panelhead{align-items:flex-start}.destruction-panel>.panelhead>.btn{flex:none;padding:8px}.destruction-stats{grid-template-columns:1fr}.destruction-stats span{min-height:36px}.destruction-workspace-tabs{grid-template-columns:1fr}.destruction-workspace-tabs button{justify-content:flex-start;min-height:42px}.destruction-apply,.destruction-mine,.destruction-list{padding:13px}.destruction-filters>select{min-height:42px}.destruction-detail{margin-left:0}}
