@@ -1,39 +1,7 @@
+import { assignDestructionPositions } from './destructionScoring.js';
+
 const POSITIONS = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
 
-const permutations = values => {
-  if (values.length <= 1) return [values];
-  return values.flatMap((value, index) => permutations([
-    ...values.slice(0, index), ...values.slice(index + 1),
-  ]).map(rest => [value, ...rest]));
-};
-
-const playerPreferenceCost = (player, position) => {
-  const preferred = Array.isArray(player.preferredPositions)
-    ? player.preferredPositions.map(value => String(value).toUpperCase()).filter(value => POSITIONS.includes(value))
-    : [];
-  if (!preferred.length) return 2;
-  const index = preferred.indexOf(position);
-  return index < 0 ? 4 : index;
-};
-
-function assignPositions(players) {
-  let best = null;
-  for (const arrangement of permutations(POSITIONS)) {
-    const cost = players.reduce((sum, player, index) => (
-      sum + playerPreferenceCost(player, arrangement[index])
-    ), 0);
-    if (!best || cost < best.cost) best = { cost, arrangement };
-  }
-  return {
-    cost: best?.cost ?? 0,
-    members: players.map((player, index) => ({
-      ...player,
-      assignedPosition: best.arrangement[index],
-      positionPreferenceMatched: Array.isArray(player.preferredPositions) && player.preferredPositions.length > 0
-        && playerPreferenceCost(player, best.arrangement[index]) < 4,
-    })),
-  };
-}
 
 export function balanceDestructionTeams({
   players = [],
@@ -91,7 +59,7 @@ export function balanceDestructionTeams({
     if (visited > maxSearchNodes) return false;
     const group = groups[index];
     const candidates = bins
-      .map((bin, teamIndex) => ({ bin, teamIndex }))
+      .map(bin => ({ bin }))
       .filter(({ bin }) => bin.size + group.size <= teamSize)
       .sort((a, b) => a.bin.score - b.bin.score || a.bin.size - b.bin.size);
     const tried = new Set();
@@ -122,11 +90,11 @@ export function balanceDestructionTeams({
   const teamRows = bins.map((bin, index) => {
     const members = bin.groups.flatMap(group => group.members)
       .sort((a, b) => b.score - a.score || String(a.name || a.id).localeCompare(String(b.name || b.id), 'ko'));
-    const positioned = assignPositions(members);
+    const positioned = assignDestructionPositions(members);
     return {
       teamNumber: index + 1,
-      totalScore: Number(bin.score.toFixed(2)),
-      eligible: bin.score <= teamLimit,
+      totalScore: Number((positioned.totalScore ?? bin.score).toFixed(2)),
+      eligible: (positioned.totalScore ?? bin.score) <= teamLimit,
       positionPreferenceCost: positioned.cost,
       members: positioned.members,
       partyIds: bin.groups.filter(group => group.id.startsWith('party:')).map(group => group.id.slice(6)),

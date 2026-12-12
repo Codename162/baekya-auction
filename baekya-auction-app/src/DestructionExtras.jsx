@@ -88,8 +88,7 @@ export default function DestructionExtras({ supabase, session, profile, event, r
   const teamPower = groups.map(group => {
     const members = group.members.filter(m => ['registered','checked_in'].includes(m.attendance_status || 'registered'));
     const tiers = members.map(m=>tierValue(m.tier)).filter(Boolean);
-    const penalties = members.map(m=>Number(m.penalty_points)||0);
-    return {...group,count:members.length,avgTier:tiers.length ? tiers.reduce((a,b)=>a+b,0)/tiers.length : 0,avgPenalty:penalties.length ? penalties.reduce((a,b)=>a+b,0)/penalties.length : 0,
+    return {...group,count:members.length,avgTier:tiers.length ? tiers.reduce((a,b)=>a+b,0)/tiers.length : 0,
       totalTier:tiers.reduce((a,b)=>a+b,0)};
   }).sort((a,b)=>b.totalTier-a.totalTier);
   const winners = useMemo(() => {
@@ -132,8 +131,8 @@ export default function DestructionExtras({ supabase, session, profile, event, r
         <p className="tiny">현재는 사이트 내 일정·임박 안내입니다. 디스코드 자동 발송은 별도 봇 또는 웹훅 연결이 필요합니다.</p>
       </section>
       <section className="destruction-create">
-        <div className="destruction-section-heading"><div><strong><Activity size={17}/> 팀 전력 비교</strong><p className="tiny">현재 파티의 등록 티어와 패널티 점수를 기준으로 비교합니다.</p></div></div>
-        {teamPower.length ? <div className="destruction-power-list">{teamPower.map(team=><div className="destruction-power-row" key={team.id}><div className="grow"><strong>{team.name}</strong><small>{team.count}/5명 · 평균 티어 지수 {team.avgTier.toFixed(1)} · 평균 패널티 {team.avgPenalty.toFixed(1)}</small></div><span className="pill">전력 {team.totalTier}</span></div>)}</div> : <p className="empty">파티 데이터가 없습니다.</p>}
+        <div className="destruction-section-heading"><div><strong><Activity size={17}/> 팀 전력 비교</strong><p className="tiny">현재 파티의 티어와 포지션별 백야 포인트 기준으로 비교합니다.</p></div></div>
+        {teamPower.length ? <div className="destruction-power-list">{teamPower.map(team=><div className="destruction-power-row" key={team.id}><div className="grow"><strong>{team.name}</strong><small>{team.count}/5명 · 평균 티어 지수 {team.avgTier.toFixed(1)} </small></div><span className="pill">전력 {team.totalTier}</span></div>)}</div> : <p className="empty">파티 데이터가 없습니다.</p>}
       </section>
     </div>
     <section className="destruction-create">
