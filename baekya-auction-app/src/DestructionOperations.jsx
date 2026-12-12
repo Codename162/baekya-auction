@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
-import { calculatePlayerScore, calculateTeamScore, SCORING_RULES } from './destructionScoring.js';
+import { calculateTeamScore, SCORING_RULES, positionScore } from './destructionScoring.js';
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
 import { balanceDestructionTeams } from './destructionTeamBalancer.js';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
@@ -33,7 +33,7 @@ const messageFor = error => ({
   party_would_be_split: '기존 파티원이 서로 다른 팀으로 나뉘었습니다.',
   matches_already_created: '대진표가 생성된 뒤에는 AI 팀 편성을 변경할 수 없습니다.',
   team_score_exceeds_limit: '100점을 초과하는 팀이 포함되어 있어 편성을 확정할 수 없습니다.',
-  unverified_player_score: '티어 또는 이번 시즌 솔로 랭크 판수를 확인할 수 없는 참가자가 있습니다.',
+  unverified_player_score: '티어 또는 포지션 점수를 확인할 수 없는 참가자가 있습니다.',
   checkin_not_available: '현재 체크인을 진행할 수 없는 대회 상태입니다.',
   checkin_window_not_configured: '운영진이 체크인 시간을 아직 설정하지 않았습니다.',
   checkin_not_open: '체크인 시작 시간이 되지 않았습니다.',
@@ -129,6 +129,7 @@ export default function DestructionOperations({ supabase, session, profile, even
         tier: registration?.tier || member.tier,
         peakTier: registration?.peak_tier || member.peak_tier,
         games: registration?.current_season_solo_games ?? member.current_season_solo_games,
+        preferredPositions: registration?.preferred_positions || [],
       };
     }));
     return { ...party, activeMembers: active, evaluation };
@@ -162,44 +163,7 @@ export default function DestructionOperations({ supabase, session, profile, even
   };
 
   const calculatePenalties = async () => {
-    setBusy(true); setError(''); setNotice('');
-    let calculated = 0;
-    let skipped = 0;
-    for (const row of registrations.filter(item =>
-      item.verification_status === 'approved' &&
-      !['cancelled','withdrawn'].includes(item.attendance_status)
-    )) {
-      const result = calculatePlayerScore({
-        tier: row.tier,
-        peakTier: row.peak_tier,
-        games: row.current_season_solo_games,
-      });
-      if (!result.valid) { skipped += 1; continue; }
-      const breakdown = {
-        rule_version: SCORING_RULES.version,
-        ranked_queue: 'solo_duo',
-        game_count_source: 'current_season',
-        peak_tier: row.peak_tier || row.tier,
-        current_tier: row.tier,
-        tier_points: result.tierScore,
-        season_solo_games: result.games,
-        game_count_bracket: result.gameBracket,
-        game_count_penalty: result.gamePenalty,
-        total_score: result.totalScore,
-        team_limit: SCORING_RULES.teamLimit,
-      };
-      const { error: updateError } = await supabase.from('lol_destruction_registrations')
-        .update({
-          penalty_points: result.gamePenalty,
-          penalty_breakdown: breakdown,
-          penalty_calculated_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        }).eq('id', row.id);
-      if (updateError) { setError(updateError.message); setBusy(false); return; }
-      calculated += 1;
-    }
-    setNotice(`개인별 점수 ${calculated}명 재계산 완료${skipped ? ` · 티어 또는 시즌 판수 확인이 필요한 ${skipped}명 제외` : ''}.`);
-    await onRefresh?.(); await load(); setBusy(false);
+    setNotice('새 백야 포인트 시스템은 티어와 배정 포지션으로 자동 계산되며 판수 패널티를 사용하지 않습니다.');
   };
 
   const applyAutoBalance = async () => {
@@ -209,7 +173,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       return;
     }
     if (balanceDraft.unverifiedCount > 0 || balanceDraft.eligibleTeams !== balanceDraft.teamCount) {
-      setError('모든 참가자의 티어·판수를 확인하고 모든 팀이 100점 이하일 때 확정할 수 있습니다.');
+      setError('모든 참가자의 티어를 확인하고 모든 팀이 100점 이하일 때 확정할 수 있습니다.');
       return;
     }
     if (!window.confirm(`AI가 구성한 ${balanceDraft.teamCount}개 팀을 확정할까요? 기존 파티원은 같은 팀에 유지되며, 파티 구성은 새 AI 팀으로 전환됩니다.`)) return;
@@ -218,6 +182,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       p_event_id: event.id,
       p_teams: balanceDraft.teams.map(team => ({
         registration_ids: team.members.map(member => member.id),
+        assigned_positions: Object.fromEntries(team.members.map(member => [member.id, member.assignedPosition])),
       })),
     });
     if (applyError) {
@@ -249,10 +214,8 @@ export default function DestructionOperations({ supabase, session, profile, even
     const players = [];
     const unverified = [];
     candidates.forEach(row => {
-      const score = calculatePlayerScore({
-        tier: row.tier, peakTier: row.peak_tier, games: row.current_season_solo_games,
-      });
-      if (!score.valid) {
+      const averageScore = ['TOP','JUNGLE','MID','ADC','SUPPORT'].reduce((sum, position) => sum + (positionScore(row.peak_tier || row.tier, position) || 0), 0) / 5;
+      if (!averageScore) {
         unverified.push(row.riot_id || row.id);
         return;
       }
@@ -261,7 +224,7 @@ export default function DestructionOperations({ supabase, session, profile, even
         id: row.id,
         userId: row.user_id,
         name: partyGroups.flatMap(group => group.members).find(member => member.registration_id === row.id)?.discord_username || row.riot_id,
-        score: score.totalScore,
+        score: averageScore,
         preferredPositions: row.preferred_positions || [],
         partyId: party?.partyId || null,
         partyName: party?.partyName || '',
@@ -541,7 +504,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     </section>
 
     {isAdmin && !matches.length && <section className="destruction-create destruction-ai-balance">
-      <div className="destruction-section-heading"><div><strong><Users size={17}/> AI 자동 팀 편성</strong><p className="tiny">승인된 참가자를 대상으로 개인 점수와 희망 포지션을 반영합니다. 미리보기에서는 기존 파티를 해체하지 않고 같은 파티원을 한 팀으로 유지합니다.</p></div><span className="pill">5명 × 팀 수</span></div>
+      <div className="destruction-section-heading"><div><strong><Users size={17}/> AI 자동 팀 편성</strong><p className="tiny">승인된 참가자를 대상으로 티어별 포지션 점수와 희망 포지션을 반영합니다. 미리보기에서는 기존 파티를 해체하지 않고 같은 파티원을 한 팀으로 유지합니다.</p></div><span className="pill">5명 × 팀 수</span></div>
       <div className="destruction-inline-actions">
         <button className="btn primary" type="button" disabled={busy} onClick={previewAutoBalance}><Swords size={15}/> AI 팀 밸런스 미리보기</button>
         {balanceDraft && <button className="btn ghost" type="button" onClick={() => setBalanceDraft(null)}>미리보기 닫기</button>}
@@ -650,16 +613,11 @@ export default function DestructionOperations({ supabase, session, profile, even
     </section>
 
     {isAdmin && <section className="destruction-create destruction-penalty-config">
-      <div className="destruction-section-heading"><div><strong><ShieldAlert size={17}/> 백야 멸망전 팀 승인 기준</strong><p className="tiny">5명 각각의 이번 시즌 최고 티어 점수와 개인별 솔로 랭크 판수 패널티를 합산합니다. 일반·자유 랭크와 칼바람은 제외합니다.</p></div><span className="pill">팀 총점 100점 이하</span></div>
-      <div className="destruction-tier-points">{Object.entries(SCORING_RULES.tierPoints).map(([key,points]) => <div className="field" key={key}><strong>{SCORING_RULES.tierLabels[key]}</strong><span>{typeof points === 'number' ? points + '점' : points}</span></div>)}</div>
-      <div className="destruction-penalty-settings">
-        <div className="field"><strong>판수 구간</strong><span>{SCORING_RULES.gameBrackets.join(' · ')}</span></div>
-        {Object.entries(SCORING_RULES.gamePenalties).map(([label,points]) => <div className="field" key={label}><strong>{label}</strong><span>{points.map(value => '+' + value).join(' / ')}</span></div>)}
+      <div className="destruction-section-heading"><div><strong>白夜 POINT SYSTEM</strong><p className="tiny">팀당 제한 점수 100점 · 티어 구간과 배정 포지션에 따라 점수가 결정됩니다.</p></div><span className="pill">100 PT</span></div>
+      <div className="destruction-tier-points">
+        {Object.entries(SCORING_RULES.positionPoints).map(([tier, values]) => <div className="field" key={tier}><strong>{SCORING_RULES.tierLabels[tier.split('_')[0]]} {tier.endsWith('_12')?'1~2':tier.endsWith('_34')?'3~4':''}</strong><span>{values.join(' · ')}</span></div>)}
       </div>
-      <div className="destruction-inline-actions">
-        <button className="btn primary" type="button" disabled={busy} onClick={calculatePenalties}><RefreshCw size={14}/> 개인별 점수 재계산 및 저장</button>
-      </div>
-      <p className="tiny">팀원 5명의 점수를 합산해 100점 이하면 참가 기준 통과, 100점 초과면 대진표 생성 대상에서 제외됩니다. 시즌 최고 티어는 Riot API 연동 후 확인된 최고 기록을 누적합니다.</p>
+      <p className="tiny">점수 순서: 탑 · 정글 · 미드 · 원딜 · 서폿. 시즌 최고 티어를 사용하며 판수 패널티는 없습니다.</p>
     </section>}
 
     {isAdmin && <section className="destruction-create destruction-discipline">
