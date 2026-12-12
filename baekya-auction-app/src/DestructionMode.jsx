@@ -63,6 +63,7 @@ export default function DestructionMode({ supabase, session, profile }) {
   const [notice, setNotice] = useState('');
   const [riotCheckBusy, setRiotCheckBusy] = useState(false);
   const [riotCheckResult, setRiotCheckResult] = useState('');
+  const [activeTab, setActiveTab] = useState('participants');
 
   const load = useCallback(async (preferredEventId = '') => {
     if (!supabase || !session?.user?.id) return;
@@ -279,6 +280,13 @@ export default function DestructionMode({ supabase, session, profile }) {
       </div>}
     </div>
 
+    {current && <nav className="destruction-workspace-tabs" aria-label="멸망전 메뉴">
+      <button type="button" className={activeTab === 'participants' ? 'active' : ''} aria-pressed={activeTab === 'participants'} onClick={() => setActiveTab('participants')}><Users size={15}/> 참가 신청·관리</button>
+      <button type="button" className={activeTab === 'operations' ? 'active' : ''} aria-pressed={activeTab === 'operations'} onClick={() => setActiveTab('operations')}><Swords size={15}/> 팀 편성·경기</button>
+      <button type="button" className={activeTab === 'records' ? 'active' : ''} aria-pressed={activeTab === 'records'} onClick={() => setActiveTab('records')}><History size={15}/> 일정·기록</button>
+    </nav>}
+
+    {activeTab === 'participants' && <>
     {current && !mine && current.status === 'recruiting' && <form className="destruction-apply" onSubmit={apply}>
       <strong><UserPlus size={17}/> Riot 계정 연결 및 참가 신청</strong>
       <label className="field">라이엇 ID<input value={riotId} onChange={e => setRiotId(e.target.value)} placeholder="게임이름#태그" minLength={3} maxLength={80} required/></label>
@@ -304,14 +312,15 @@ export default function DestructionMode({ supabase, session, profile }) {
       <span>희망 포지션: {(mine.preferred_positions || []).map(position => ({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position] || position).join(' · ') || '자유 포지션'}</span>
       <span>랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
       <span className={'event-status ' + mine.verification_status}>{STATUS_LABELS[mine.verification_status]}</span>
-      {mine.verification_status === 'approved' && <span>패널티 {Number(mine.penalty_points).toFixed(1)}점</span>}
       <span className="tiny">Riot 공개 API로 조회한 계정 정보이며, 계정 소유 여부를 별도로 인증한 것은 아닙니다.</span>
     </div>}
 
-    {current && <DestructionOperations supabase={supabase} session={session} profile={profile} event={current} registrations={registrations} onRefresh={() => load(selected)} />}
-    {current && <DestructionExtras supabase={supabase} session={session} profile={profile} event={current} registrations={registrations} />}
+    </>}
 
-    {current && <div className="destruction-list">
+    {current && activeTab === 'operations' && <DestructionOperations supabase={supabase} session={session} profile={profile} event={current} registrations={registrations} onRefresh={() => load(selected)} />}
+    {current && activeTab === 'records' && <DestructionExtras supabase={supabase} session={session} profile={profile} event={current} registrations={registrations} />}
+
+    {current && activeTab === 'participants' && <div className="destruction-list">
       <div className="panelhead">
         <h4>참가자 관리</h4><span className="pill">{filteredRows.length} / {registrations.length}명</span>
       </div>
@@ -338,7 +347,6 @@ export default function DestructionMode({ supabase, session, profile }) {
               <div className="destruction-metrics">
                 <span className={tierChanged ? 'destruction-tier-changed' : ''}>시즌 최고 {row.peak_tier || row.tier}</span>
                 <span>현재 {row.tier}</span>
-                <span>시즌 최고 {row.peak_tier || row.tier}</span>
                 <span>연간 {row.wins ?? 0}승 / {row.losses ?? 0}패</span>
                 <span>연간 승률 {winRate(row.wins, row.losses)}</span>
                 <span>LP {row.league_points ?? 0}</span>
@@ -364,7 +372,7 @@ export default function DestructionMode({ supabase, session, profile }) {
               <div><small>이번 시즌 최고 티어</small><strong>{row.peak_tier || row.tier}</strong></div>
               <div><small>희망 포지션</small><strong>{(row.preferred_positions || []).map(position => ({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position] || position).join(' · ') || '자유 포지션'}</strong></div>
               <div><small>현재 티어</small><strong>{row.tier}</strong></div>
-              <div><small>판수 기준</small><strong>2026 시즌 3 · {row.current_season_solo_games ?? 0}판</strong></div>
+              <div><small>이번 시즌 솔로 랭크</small><strong>{row.current_season_solo_games ?? 0}판</strong></div>
               <div><small>최초 등록 티어</small><strong>{row.tier_at_registration || row.tier}</strong></div>
             </div>
             {isAdmin && <div className="destruction-admin-actions">
