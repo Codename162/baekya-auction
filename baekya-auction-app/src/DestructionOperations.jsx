@@ -162,9 +162,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     runRpc('disband_lol_destruction_party', { p_team_id: id }, '파티를 해산했습니다.');
   };
 
-  const calculatePenalties = async () => {
-    setNotice('새 백야 포인트 시스템은 티어와 배정 포지션으로 자동 계산되며 판수 패널티를 사용하지 않습니다.');
-  };
+
 
   const applyAutoBalance = async () => {
     if (!balanceDraft) return;
@@ -477,7 +475,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       {partyGroups.length === 0 ? <div className="empty">아직 생성된 파티가 없습니다.</div> : <div className="destruction-party-grid">
         {teamEvaluations.map(party => {
           const approved = party.activeMembers;
-          const scoreByUser = new Map(party.evaluation.players.map(item => [item.member_user_id, item.score]));
+          const scoreByUser = new Map(party.evaluation.players.map(item => [item.member_user_id, item]));
           const pending = party.members.filter(m => m.membership_status === 'pending');
           const mine = party.members.find(m => m.member_user_id === session?.user?.id);
           const isCaptain = party.captainId === session?.user?.id;
@@ -487,7 +485,7 @@ export default function DestructionOperations({ supabase, session, profile, even
             <div className="destruction-party-roster">
               {party.members.map(member => <div className="destruction-party-member" key={member.membership_id}>
                 {member.avatar_url ? <img src={member.avatar_url} alt=""/> : <span className="destruction-avatar destruction-avatar-fallback"><Users size={14}/></span>}
-                <div className="grow"><strong>{member.discord_username || '백야 회원'} {member.member_user_id === party.captainId && '👑'}</strong><small>{member.riot_id} · 현재 {member.tier} · 최고 {scoreByUser.get(member.member_user_id)?.effectiveTier || member.tier} · 시즌 {member.current_season_solo_games}판</small>{scoreByUser.get(member.member_user_id)?.valid && <small>티어 {scoreByUser.get(member.member_user_id).tierScore}점 + 판수 패널티 {scoreByUser.get(member.member_user_id).gamePenalty}점 = {scoreByUser.get(member.member_user_id).totalScore}점</small>}</div>
+                <div className="grow"><strong>{member.discord_username || '백야 회원'} {member.member_user_id === party.captainId && '👑'}</strong><small>{member.riot_id} · 최고 {member.peak_tier || member.tier}</small>{scoreByUser.get(member.member_user_id)?.score != null && <small>{({TOP:'탑',JUNGLE:'정글',MID:'미드',ADC:'원딜',SUPPORT:'서폿'})[scoreByUser.get(member.member_user_id).assignedPosition]} · {scoreByUser.get(member.member_user_id).score}점</small>}</div>
                 <span className={'event-status ' + member.membership_status}>{member.membership_status === 'approved' ? (member.attendance_status === 'no_show' ? '노쇼' : member.attendance_status === 'withdrawn' ? '중도 포기' : member.attendance_status === 'cancelled' ? '취소' : '가입') : member.membership_status === 'pending' ? '대기' : '거절'}</span>
                 {isCaptain && member.membership_status === 'pending' && <span className="destruction-party-actions">
                   <button className="btn ghost" type="button" disabled={busy} onClick={() => reviewJoin(member.membership_id,true)} title="승인"><Check size={14}/></button>
