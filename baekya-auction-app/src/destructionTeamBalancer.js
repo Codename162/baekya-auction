@@ -1,41 +1,7 @@
-import { assignDestructionPositions, positionScore } from './destructionScoring.js';
+import { assignDestructionPositions } from './destructionScoring.js';
 
 const POSITIONS = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
 
-const permutations = values => {
-  if (values.length <= 1) return [values];
-  return values.flatMap((value, index) => permutations([
-    ...values.slice(0, index), ...values.slice(index + 1),
-  ]).map(rest => [value, ...rest]));
-};
-
-const playerPreferenceCost = (player, position) => {
-  const preferred = Array.isArray(player.preferredPositions)
-    ? player.preferredPositions.map(value => String(value).toUpperCase()).filter(value => POSITIONS.includes(value))
-    : [];
-  if (!preferred.length) return 2;
-  const index = preferred.indexOf(position);
-  return index < 0 ? 4 : index;
-};
-
-function assignPositions(players) {
-  let best = null;
-  for (const arrangement of permutations(POSITIONS)) {
-    const cost = players.reduce((sum, player, index) => (
-      sum + playerPreferenceCost(player, arrangement[index])
-    ), 0);
-    if (!best || cost < best.cost) best = { cost, arrangement };
-  }
-  return {
-    cost: best?.cost ?? 0,
-    members: players.map((player, index) => ({
-      ...player,
-      assignedPosition: best.arrangement[index],
-      positionPreferenceMatched: Array.isArray(player.preferredPositions) && player.preferredPositions.length > 0
-        && playerPreferenceCost(player, best.arrangement[index]) < 4,
-    })),
-  };
-}
 
 export function balanceDestructionTeams({
   players = [],
