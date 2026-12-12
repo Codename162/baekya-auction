@@ -59,7 +59,7 @@ export function balanceDestructionTeams({
     if (visited > maxSearchNodes) return false;
     const group = groups[index];
     const candidates = bins
-      .map((bin, teamIndex) => ({ bin, teamIndex }))
+      .map(bin => ({ bin }))
       .filter(({ bin }) => bin.size + group.size <= teamSize)
       .sort((a, b) => a.bin.score - b.bin.score || a.bin.size - b.bin.size);
     const tried = new Set();
