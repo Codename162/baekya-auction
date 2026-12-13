@@ -74,6 +74,7 @@ declare
   v_user_id uuid;
   v_captain_id uuid;
   v_team_id uuid;
+  v_registration_id uuid;
   v_team_name text;
   v_event_title text;
   v_status text;
@@ -96,6 +97,16 @@ begin
         'registration:' || new.id::text || ':submitted',
         jsonb_build_object('registration_id', new.id)
       );
+      for v_rec in
+        select id from public.profiles where role = 'admin'
+      loop
+        perform public.enqueue_lol_destruction_notification(
+          v_rec.id, v_event_id, 'admin_registration_submitted', '새 참가 신청',
+          format('%s 참가 신청이 접수됐습니다. 참가자: %s', v_event_title, new.riot_id),
+          'registration:' || new.id::text || ':admin:' || v_rec.id::text,
+          jsonb_build_object('registration_id', new.id, 'user_id', new.user_id)
+        );
+      end loop;
     else
       if old.verification_status is distinct from new.verification_status
          and new.verification_status in ('approved', 'rejected') then
@@ -129,12 +140,19 @@ begin
   end if;
 
   if tg_table_name = 'lol_destruction_team_members' then
+    if tg_op = 'INSERT' then
+      v_team_id := new.team_id;
+      v_registration_id := new.registration_id;
+    else
+      v_team_id := coalesce(new.team_id, old.team_id);
+      v_registration_id := coalesce(new.registration_id, old.registration_id);
+    end if;
     select r.user_id, r.event_id, e.title, t.name, t.captain_user_id
       into v_user_id, v_event_id, v_event_title, v_team_name, v_captain_id
     from public.lol_destruction_registrations r
-    join public.lol_destruction_teams t on t.id = coalesce(new.team_id, old.team_id)
+    join public.lol_destruction_teams t on t.id = v_team_id
     join public.lol_destruction_events e on e.id = t.event_id
-    where r.id = coalesce(new.registration_id, old.registration_id);
+    where r.id = v_registration_id;
 
     if tg_op = 'INSERT' then
       if new.membership_status = 'pending' then
@@ -207,7 +225,14 @@ begin
 
   if tg_table_name = 'lol_destruction_matches' then
     select title into v_event_title from public.lol_destruction_events where id = new.event_id;
-    if tg_op = 'INSERT' or new.scheduled_at is distinct from old.scheduled_at then
+    if tg_op = 'INSERT' then
+      v_status := 'scheduled_change';
+    elsif new.scheduled_at is distinct from old.scheduled_at then
+      v_status := 'scheduled_change';
+    else
+      v_status := null;
+    end if;
+    if v_status = 'scheduled_change' then
       if new.scheduled_at is not null and new.status = 'scheduled' then
         v_when := to_char(new.scheduled_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI');
         for v_rec in
@@ -274,9 +299,9 @@ begin
     return new;
   end if;
 
-  return coalesce(new, old);
+  return null;
 end;
-$$;
+$;
 
 revoke all on function public.notify_lol_destruction_activity() from public, anon, authenticated;
 
