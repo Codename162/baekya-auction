@@ -39,7 +39,7 @@ returns table(id uuid, title text, content text, kind text, attempts integer)
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $claim$
 begin
   return query
   with candidates as (
@@ -67,7 +67,7 @@ begin
   select claimed.id, claimed.title, claimed.content, claimed.kind, claimed.attempts
   from claimed;
 end;
-$$;
+$claim$;
 revoke all on function public.claim_lol_destruction_discord_notifications(integer)
   from public, anon, authenticated;
 grant execute on function public.claim_lol_destruction_discord_notifications(integer)
