@@ -19,7 +19,7 @@ create index if not exists lol_destruction_notifications_unread_idx
   where read_at is null;
 
 alter table public.lol_destruction_notifications enable row level security;
-revoke all on public.lol_destruction_notifications from public, anon;
+revoke all on public.lol_destruction_notifications from public, anon, authenticated;
 grant select, update (read_at) on public.lol_destruction_notifications to authenticated;
 
 drop policy if exists "users read own lol destruction notifications"
