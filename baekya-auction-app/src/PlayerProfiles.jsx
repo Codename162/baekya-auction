@@ -238,6 +238,8 @@ function DiscordAvatar({ profile, authUser = null, name = '', className = 'profi
 
 export default function PlayerProfiles({ supabase, roomId, room, players = [], teams = [], history = [], isAdmin = false, session = null, onRefresh }) {
   const [tournamentResults, setTournamentResults] = useState([]);
+  const [careerResults, setCareerResults] = useState([]);
+  const [careerParticipants, setCareerParticipants] = useState([]);
   const [search, setSearch] = useState('');
   const [gameFilter, setGameFilter] = useState('전체');
   const [selectedMember, setSelectedMember] = useState(null);
@@ -381,6 +383,30 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
 
   useEffect(() => {
     let cancelled = false;
+    async function loadCareerRecords() {
+      if (!supabase) return;
+      const [{ data: resultRows, error: resultError }, { data: participantRows, error: participantError }] = await Promise.all([
+        supabase.from('tournament_results').select('id,room_id,title,event_date,team_a,team_b,winner,mvp,mvp_user_id,mvp_player_id').order('event_date', { ascending: false }),
+        supabase.from('tournament_result_participants').select('result_id,room_id,player_id,user_id,member_name,team_name,outcome,created_at').order('created_at', { ascending: false })
+      ]);
+      if (cancelled) return;
+      if (resultError || participantError) {
+        setError('개인 대회 기록을 불러오지 못했습니다: ' + (resultError || participantError).message);
+        return;
+      }
+      setCareerResults(resultRows || []);
+      setCareerParticipants(participantRows || []);
+    }
+    loadCareerRecords();
+    const handleRealtime = event => {
+      if (['tournament_results', 'tournament_result_participants'].includes(event.detail?.table)) loadCareerRecords();
+    };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => { cancelled = true; window.removeEventListener('baekya:data-changed', handleRealtime); };
+  }, [supabase]);
+
+  useEffect(() => {
+    let cancelled = false;
     async function loadResults() {
       if (!supabase || !roomId) { setTournamentResults([]); return; }
       setLoading(true); setError('');
@@ -407,7 +433,8 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     roomGroups.forEach(roomItem => roomItem.players.forEach(player => {
       const key = player.discord_user_id || 'player:' + player.id;
       const account = globalProfiles[player.discord_user_id] || null;
-      const current = grouped.get(key) || { id:key, discord_user_id:player.discord_user_id || '', name:account?.discord_username || player.name || '이름 없는 멤버', avatar:account, games:profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles}), rooms:[], isCaptain:false };
+      const current = grouped.get(key) || { id:key, discord_user_id:player.discord_user_id || '', name:account?.discord_username || player.name || '이름 없는 멤버', avatar:account, games:profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles}), rooms:[], playerIds:[], isCaptain:false };
+      current.playerIds.push(player.id);
       current.rooms.push({id:roomItem.id,name:roomItem.name,game:roomItem.game || '게임 미지정',status:player.status || 'unknown',isCaptain:!!player.is_captain});
       current.isCaptain = current.isCaptain || !!player.is_captain;
       if (!current.avatar && account) current.avatar = account;
@@ -422,6 +449,24 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     const account=globalProfiles[player.discord_user_id];
     return profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles}).map(game=>game.game);
   })))], [roomGroups,globalProfiles]);
+
+  const selectedMemberCareer = useMemo(() => {
+    if (!selectedMember) return null;
+    const playerIds = selectedMember.playerIds || [];
+    const memberRows = careerParticipants.filter(row => selectedMember.discord_user_id
+      ? row.user_id === selectedMember.discord_user_id
+      : playerIds.includes(row.player_id));
+    const resultById = new Map(careerResults.map(result => [result.id, result]));
+    const matchHistory = memberRows.map(row => ({ ...row, result: resultById.get(row.result_id) })).filter(row => row.result);
+    const mvpHistory = careerResults.filter(result => selectedMember.discord_user_id
+      ? result.mvp_user_id === selectedMember.discord_user_id
+      : playerIds.includes(result.mvp_player_id));
+    const wins = memberRows.filter(row => row.outcome === 'win').length;
+    const losses = memberRows.filter(row => row.outcome === 'loss').length;
+    const draws = memberRows.filter(row => row.outcome === 'draw').length;
+    const total = wins + losses + draws;
+    return { total, wins, losses, draws, winRate: total ? Math.round(wins / total * 100) : 0, mvps: mvpHistory.length, matchHistory: matchHistory.slice(0, 8), mvpHistory: mvpHistory.slice(0, 8) };
+  }, [selectedMember, careerParticipants, careerResults]);
 
   const adminPageCount = Math.max(1, Math.ceil(filteredAdminProfiles.length / ADMIN_PAGE_SIZE));
   const visibleAdminProfiles = filteredAdminProfiles.slice((adminPage - 1) * ADMIN_PAGE_SIZE, adminPage * ADMIN_PAGE_SIZE);
@@ -538,6 +583,20 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       <section className="member-detail-panel" role="dialog" aria-modal="true" aria-label={selectedMember.name+' 상세 프로필'}>
         <div className="member-detail-header"><div className="member-detail-identity"><DiscordAvatar profile={selectedMember.avatar} name={selectedMember.name} className="member-detail-avatar"/><div><p className="eyebrow">BAEKYA PLAYER PROFILE</p><h3>{selectedMember.name}</h3><span>{selectedMember.discord_user_id?'백야 계정 연동 멤버':'경매 참가 기록 기반 멤버'}</span></div></div><button type="button" className="btn ghost" onClick={()=>setSelectedMember(null)}>닫기 ✕</button></div>
         <div className="member-detail-summary"><div><small>참여한 방</small><strong>{selectedMember.rooms.length}</strong></div><div><small>등록 게임</small><strong>{selectedMember.games.length}</strong></div><div><small>팀장 참여</small><strong>{selectedMember.rooms.filter(room=>room.isCaptain).length}</strong></div></div>
+        <div className="member-detail-section member-career-section">
+          <div className="member-detail-section-title"><h4>백야 대회 전적</h4><span>개인 누적 기록</span></div>
+          <div className="member-career-stats">
+            <div><small>참가 경기</small><strong>{selectedMemberCareer?.total || 0}</strong></div>
+            <div><small>승리</small><strong>{selectedMemberCareer?.wins || 0}</strong></div>
+            <div><small>패배</small><strong>{selectedMemberCareer?.losses || 0}</strong></div>
+            <div><small>승률</small><strong>{selectedMemberCareer?.winRate || 0}%</strong></div>
+            <div className="member-career-mvp"><small>MVP 수상</small><strong>{selectedMemberCareer?.mvps || 0}회</strong></div>
+          </div>
+          <div className="member-career-history-grid">
+            <div><strong>최근 참가 경기</strong>{selectedMemberCareer?.matchHistory.length ? selectedMemberCareer.matchHistory.map(row=><article key={row.result_id}><span>{row.result.title}</span><small>{row.result.event_date} · {row.team_name} · {row.outcome==='win'?'승리':row.outcome==='draw'?'무승부':'패배'}</small></article>) : <p className="tiny">연결된 참가 기록이 아직 없습니다.</p>}</div>
+            <div><strong>MVP 수상 이력</strong>{selectedMemberCareer?.mvpHistory.length ? selectedMemberCareer.mvpHistory.map(row=><article key={row.id}><span>{row.title}</span><small>{row.event_date} · {row.mvp}</small></article>) : <p className="tiny">아직 MVP 수상 기록이 없습니다.</p>}</div>
+          </div>
+        </div>
         <div className="member-detail-section"><div className="member-detail-section-title"><h4>게임별 프로필</h4><span>{selectedMember.games.length}개</span></div>
           {selectedMember.games.length?<div className="member-detail-game-grid">{selectedMember.games.map(game=><article className="member-detail-game" key={game.game}><div className="member-detail-game-top"><strong>{game.game}</strong>{game.grade&&<span className={'profile-admin-grade grade-'+game.grade}>{game.grade==='GOD'?'GOD':game.grade+' 등급'}</span>}</div><div className="member-detail-rank">{gameTier(game)||'티어 미등록'}</div><dl>
             {game.position&&<div><dt>주 포지션</dt><dd>{game.position}</dd></div>}{game.secondaryPosition&&<div><dt>부 포지션</dt><dd>{game.secondaryPosition}</dd></div>}{game.riotId&&<div><dt>Riot ID</dt><dd>{game.riotId}</dd></div>}{game.favorites&&<div><dt>{FAVORITE_LABEL[game.game]||'선호 항목'}</dt><dd>{Array.isArray(game.favorites)?game.favorites.join(' · '):game.favorites}</dd></div>}{game.notes&&<div><dt>소개</dt><dd>{game.notes}</dd></div>}
