@@ -154,3 +154,13 @@
 .destruction-guide-counts span{padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.045);font-size:11px;color:var(--muted)}
 .destruction-guide-counts b{margin-left:4px;color:#fff}
 @media(max-width:650px){.destruction-guide-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.destruction-guide-heading{align-items:flex-start}.destruction-guide-next{display:grid;gap:4px}}
+
+/* Faster admin review and controlled Riot profile refresh */
+.destruction-bulk-refresh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:10px 0;padding:12px;border:1px solid rgba(165,151,255,.2);border-radius:11px;background:rgba(111,96,190,.07)}
+.destruction-bulk-refresh>div{display:grid;gap:3px}
+.destruction-bulk-refresh strong{font-size:12px}
+.destruction-bulk-refresh small{font-size:10px;color:var(--muted)}
+.destruction-bulk-refresh>.tiny{flex-basis:100%}
+.destruction-quick-review{display:flex;gap:5px;flex-wrap:wrap}
+.destruction-quick-review .btn{padding:6px 9px;font-size:11px}
+@media(max-width:600px){.destruction-bulk-refresh{align-items:stretch}.destruction-bulk-refresh .btn{width:100%;justify-content:center}.destruction-quick-review{width:100%}.destruction-quick-review .btn{flex:1;justify-content:center}}
