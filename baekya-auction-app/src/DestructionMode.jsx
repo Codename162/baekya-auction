@@ -6,6 +6,7 @@ import {
 import './DestructionMode.css';
 import DestructionOperations from './DestructionOperations.jsx';
 import DestructionExtras from './DestructionExtras.jsx';
+import DestructionNotifications from './DestructionNotifications.jsx';
 import { gameCountPenalty } from './destructionScoring.js';
 
 
@@ -283,6 +284,8 @@ export default function DestructionMode({ supabase, session, profile }) {
       </div>
       <button className="btn ghost" type="button" onClick={() => load(selected)}><RefreshCw size={15}/> 새로고침</button>
     </div>
+    <DestructionNotifications supabase={supabase} session={session} />
+
     {error && <div className="alert">{error}</div>}
     {notice && <div className="success">{notice}</div>}
 
