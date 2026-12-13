@@ -422,7 +422,7 @@ begin
 
   return null;
 end;
-$;
+$$;
 
 revoke all on function public.notify_lol_destruction_activity() from public, anon, authenticated;
 
