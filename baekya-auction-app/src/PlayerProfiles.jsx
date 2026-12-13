@@ -464,12 +464,17 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     const mvpHistory = careerResults.filter(result => selectedMember.discord_user_id
       ? result.mvp_user_id === selectedMember.discord_user_id
       : playerIds.includes(result.mvp_player_id));
-    const memberPodiums = careerPodiums.filter(podium => memberRows.some(row => {
-      if (row.room_id !== podium.room_id) return false;
-      const match = resultById.get(row.result_id);
-      const sameEvent = match && (match.title === podium.tournament_name || match.title.includes(podium.tournament_name) || podium.tournament_name.includes(match.title));
-      return sameEvent && [podium.first_team, podium.second_team, podium.third_team].filter(Boolean).includes(row.team_name);
-    })).map(podium => ({ ...podium, place: memberRows.some(row => row.room_id === podium.room_id && row.team_name === podium.first_team) ? 1 : memberRows.some(row => row.room_id === podium.room_id && row.team_name === podium.second_team) ? 2 : 3 }));
+    const memberPodiums = careerPodiums.flatMap(podium => {
+      const matchingRow = memberRows.find(row => {
+        if (row.room_id !== podium.room_id) return false;
+        const match = resultById.get(row.result_id);
+        const sameEvent = match && (match.title === podium.tournament_name || match.title.includes(podium.tournament_name) || podium.tournament_name.includes(match.title));
+        return sameEvent && [podium.first_team, podium.second_team, podium.third_team].filter(Boolean).includes(row.team_name);
+      });
+      if (!matchingRow) return [];
+      const place = matchingRow.team_name === podium.first_team ? 1 : matchingRow.team_name === podium.second_team ? 2 : 3;
+      return [{ ...podium, place }];
+    });
     const wins = memberRows.filter(row => row.outcome === 'win').length;
     const losses = memberRows.filter(row => row.outcome === 'loss').length;
     const draws = memberRows.filter(row => row.outcome === 'draw').length;
