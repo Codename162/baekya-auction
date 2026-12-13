@@ -679,18 +679,37 @@ function App() {
   return <div className="app"><header><div className="brand"><div className="moon brand-moon" aria-label="백야 달빛 문양"><MoonStar size={27} strokeWidth={1.65} /></div><div><h1>BAEKYA <span>HUB</span></h1><p>백야 통합 게임 운영 시스템</p></div></div><div className="head-actions"><span className="pill">{profile?.discord_username || session.user.user_metadata?.full_name || session.user.email}</span>{(activeSection === 'auction' || activeSection === 'balance') && <label className="room-picker"><span>{['balance','balanceProfiles'].includes(activeSection) ? '팀배정방' : '경매방'}</span><select aria-label={['balance','balanceProfiles'].includes(activeSection) ? '팀배정방 선택' : '경매방 선택'} value={rooms.some(r=>r.id===roomId && r.room_type===(['balance','balanceProfiles'].includes(activeSection)?'balance':'auction')) ? roomId : ''} onChange={e=>{setRoomId(e.target.value);setShowAdmin(false);setError('');setNotice('');}}><option value="" disabled>방 선택</option>{rooms.filter(r=>r.room_type===(activeSection==='balance'?'balance':'auction')).map(r=><option key={r.id} value={r.id}>{r.name} · {r.status==='setup'?'준비':r.status==='running'?'진행 중':r.status==='paused'?'일시정지':'종료'}</option>)}</select></label>}{isAdmin && <button className="btn ghost" onClick={()=>setShowAdmin(v=>!v)}><SlidersHorizontal size={16}/> 관리자</button>}<button className="btn ghost" onClick={loadAll}><RefreshCw size={16}/></button><button className="btn ghost" onClick={logout}><LogOut size={16}/></button></div></header>
     <main className={`main section-${activeSection} role-${isAdmin ? "admin" : myTeam ? "captain" : "member"}`}><section className={`navigation-area ${activeSection !== 'dashboard' ? 'navigation-area-collapsed' : ''}`}>
       <div className="navigation-heading"><div><span className="navigation-kicker">PLAYER SPACE</span><h3>기능 메뉴</h3></div><p>{isAdmin ? "관리자 권한 · 전체 기능 이용 가능" : myTeam ? "팀장 권한 · 경매 입찰 및 팀 관련 기능 이용 가능" : "일반 멤버 권한 · 조회 및 이벤트 참여 기능 이용 가능"}</p></div>
-      <nav className="feature-tabs public-feature-tabs" aria-label="일반 이용 기능">
-        <button type="button" className={activeSection === 'dashboard' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('dashboard') }><LayoutDashboard size={19}/><span>통합 홈</span><small>운영 현황</small></button>
-        <button type="button" className={activeSection === 'profiles' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('profiles')}><UsersRound size={19}/><span>선수 프로필</span><small>게임 정보 · 전적 · 낙찰</small></button>
-        <button type="button" className={activeSection === 'tournament' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('tournament') }><Trophy size={19}/><span>대회 전적</span><small>경기 결과 · MVP</small></button>
-        <button type="button" className={activeSection === 'destruction' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('destruction')}><Swords size={19}/><span>롤 멸망전</span><small>참가 신청 · 판수 검증</small></button>
-        <button type="button" className={activeSection === 'matchmaking' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('matchmaking')}><UsersRound size={19}/><span>내전 매칭</span><small>방 만들기 · 참가 신청</small></button>
-        <button type="button" className={activeSection === 'auction' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('auction')}><Gavel size={19}/><span>경매 진행</span><small>입찰 · 낙찰</small></button>
-        <button type="button" className={activeSection === 'balance' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('balance')}><Scale size={19}/><span>점수 팀배정</span><small>총점 균형 맞추기</small></button>
-        <button type="button" className={activeSection === 'events' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('events') }><Telescope size={19}/><span>관전 이벤트</span><small>승리 팀 · MVP 예측</small></button>
-        <button type="button" className={activeSection === 'account' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('account')}><UserRound size={19}/><span>내 프로필</span><small>닉네임 · 프로필 사진</small></button>
-        <button type="button" className={activeSection === 'access' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('access')}><DoorOpen size={19}/><span>방 참여 신청</span><small>방 선택 · 승인 상태</small></button>
-
+      <nav className="feature-tabs public-feature-tabs grouped-feature-tabs" aria-label="일반 이용 기능">
+        <div className="nav-group nav-group-home">
+          <div className="nav-group-heading"><span>HOME</span><strong>시작하기</strong></div>
+          <div className="nav-group-items">
+            <button type="button" className={activeSection === 'dashboard' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('dashboard')}><LayoutDashboard size={19}/><span>통합 홈</span><small>백야 운영 현황</small></button>
+          </div>
+        </div>
+        <div className="nav-group nav-group-play">
+          <div className="nav-group-heading"><span>PLAY & MATCH</span><strong>게임 운영 <em>GAME</em></strong></div>
+          <div className="nav-group-items">
+            <button type="button" className={activeSection === 'auction' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('auction')}><Gavel size={19}/><span>선수 경매</span><small>입찰 · 낙찰 · 팀 운영</small></button>
+            <button type="button" className={activeSection === 'balance' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('balance')}><Scale size={19}/><span>팀 구성</span><small>자동 밸런스 · 팀 배정</small></button>
+            <button type="button" className={activeSection === 'destruction' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('destruction')}><Swords size={19}/><span>롤 멸망전</span><small>참가 · 검증 · 대진</small></button>
+            <button type="button" className={activeSection === 'matchmaking' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('matchmaking')}><UsersRound size={19}/><span>내전 매칭</span><small>파티 · 모집 · 매칭</small></button>
+          </div>
+        </div>
+        <div className="nav-group nav-group-players">
+          <div className="nav-group-heading"><span>PLAYER DATA</span><strong>프로필 & 기록 <em>PROFILE</em></strong></div>
+          <div className="nav-group-items">
+            <button type="button" className={activeSection === 'profiles' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('profiles')}><UsersRound size={19}/><span>선수 프로필</span><small>게임별 티어 · 전적 · 낙찰</small></button>
+            <button type="button" className={activeSection === 'account' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('account')}><UserRound size={19}/><span>내 프로필</span><small>내 계정 · 게임 정보</small></button>
+            <button type="button" className={activeSection === 'tournament' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('tournament')}><Trophy size={19}/><span>대회 기록</span><small>경기 결과 · MVP</small></button>
+          </div>
+        </div>
+        <div className="nav-group nav-group-community">
+          <div className="nav-group-heading"><span>COMMUNITY</span><strong>커뮤니티 <em>SPACE</em></strong></div>
+          <div className="nav-group-items">
+            <button type="button" className={activeSection === 'events' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('events')}><Telescope size={19}/><span>관전 이벤트</span><small>승리 팀 · MVP 예측</small></button>
+            <button type="button" className={activeSection === 'access' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('access')}><DoorOpen size={19}/><span>방 참여 신청</span><small>참여 권한 · 승인 상태</small></button>
+          </div>
+        </div>
       </nav>
       {isAdmin && <div className="admin-navigation">
         <div className="navigation-heading admin-navigation-heading"><div><span className="navigation-kicker">ADMIN CONTROL</span><h3>운영 도구</h3></div><p>관리자 계정 전용 · 일반 멤버와 팀장에게는 표시되지 않습니다</p></div>
