@@ -1,0 +1,22 @@
+.destruction-notifications{margin:12px 0 16px;border:1px solid rgba(165,151,255,.2);border-radius:13px;background:rgba(111,96,190,.055);overflow:hidden}
+.destruction-notifications-head{display:flex;align-items:center;gap:8px;padding:10px 12px}
+.destruction-notifications-toggle{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.destruction-notifications-toggle>span:nth-child(2){display:grid;gap:2px;min-width:0}
+.destruction-notifications-toggle strong{font-size:12px}
+.destruction-notifications-toggle small{font-size:10px;color:var(--muted)}
+.destruction-notifications-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:rgba(129,116,255,.13);color:#b9adff}
+.destruction-notifications-toggle>svg{color:var(--muted);transition:transform .18s}
+.destruction-notifications-toggle>svg.is-open{transform:rotate(180deg)}
+.destruction-notifications-count{display:grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#7869dc;color:#fff;font-size:10px}
+.destruction-notifications-read-all{display:flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);font-size:10px;cursor:pointer}
+.destruction-notifications-list{border-top:1px solid var(--line);max-height:320px;overflow:auto}
+.destruction-notification-item{display:flex;gap:9px;width:100%;padding:11px 13px;border:0;border-bottom:1px solid rgba(255,255,255,.055);background:transparent;color:inherit;text-align:left;cursor:pointer}
+.destruction-notification-item:last-child{border-bottom:0}
+.destruction-notification-item.is-unread{background:rgba(129,116,255,.055)}
+.destruction-notification-dot{display:flex;align-items:flex-start;justify-content:center;width:14px;padding-top:2px;color:#a99cff;flex:0 0 14px}
+.destruction-notification-copy{display:grid;gap:4px;min-width:0}
+.destruction-notification-copy strong{font-size:11px}
+.destruction-notification-copy>span{font-size:11px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.destruction-notification-copy time{font-size:9px;color:var(--muted);opacity:.8}
+.destruction-notifications-empty{padding:18px;margin:0;text-align:center;font-size:11px;color:var(--muted)}
+@media(max-width:600px){.destruction-notifications-head{align-items:flex-start}.destruction-notifications-read-all{font-size:9px;padding:6px}.destruction-notification-item{padding:10px}}
