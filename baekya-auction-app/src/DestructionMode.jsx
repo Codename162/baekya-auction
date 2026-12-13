@@ -421,7 +421,7 @@ export default function DestructionMode({ supabase, session, profile }) {
             {isAdmin && row.verification_status === 'pending' && <div className="destruction-quick-review">
               <button className="btn primary" type="button" disabled={busyId === row.id} onClick={() => review(row, 'approved')}><Check size={13}/> 승인</button>
               <button className="btn danger" type="button" disabled={busyId === row.id} onClick={() => review(row, 'rejected')}><X size={13}/> 반려</button>
-            </div>
+            </div>}
             <span className="tiny">{({ registered: '참가 확정', checked_in: '출석 확인', no_show: '노쇼', withdrawn: '중도 포기', cancelled: '참가 취소' })[row.attendance_status] || '참가 상태 확인 중'}</span>
             <button className="btn ghost destruction-expand" type="button" onClick={() => setExpanded(prev => ({ ...prev, [row.id]: !prev[row.id] }))} aria-expanded={isExpanded}>
               <ChevronDown size={16}/>
