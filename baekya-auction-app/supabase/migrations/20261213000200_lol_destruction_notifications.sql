@@ -252,8 +252,9 @@ begin
       end if;
     end if;
 
-    if tg_op = 'UPDATE' and old.status is distinct from new.status and new.status = 'live' then
-      for v_rec in
+    if tg_op = 'UPDATE' then
+      if old.status is distinct from new.status and new.status = 'live' then
+        for v_rec in
         select distinct r.user_id
         from public.lol_destruction_team_members tm
         join public.lol_destruction_registrations r on r.id = tm.registration_id
@@ -266,12 +267,12 @@ begin
           'match:' || new.id::text || ':live:user:' || v_rec.user_id::text,
           jsonb_build_object('match_id', new.id)
         );
-      end loop;
-    end if;
+        end loop;
+      end if;
 
-    if tg_op = 'UPDATE' and old.result_status is distinct from new.result_status
-       and new.result_status in ('pending', 'disputed', 'confirmed') then
-      for v_rec in
+      if old.result_status is distinct from new.result_status
+         and new.result_status in ('pending', 'disputed', 'confirmed') then
+        for v_rec in
         select distinct r.user_id
         from public.lol_destruction_team_members tm
         join public.lol_destruction_registrations r on r.id = tm.registration_id
@@ -294,7 +295,8 @@ begin
           v_message, 'match:' || new.id::text || ':result:' || new.result_status || ':user:' || v_rec.user_id::text,
           jsonb_build_object('match_id', new.id, 'result_status', new.result_status)
         );
-      end loop;
+        end loop;
+      end if;
     end if;
     return new;
   end if;
