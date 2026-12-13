@@ -64,6 +64,8 @@ export default function DestructionMode({ supabase, session, profile }) {
   const [notice, setNotice] = useState('');
   const [riotCheckBusy, setRiotCheckBusy] = useState(false);
   const [riotCheckResult, setRiotCheckResult] = useState('');
+  const [bulkRefreshing, setBulkRefreshing] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState('');
   const [activeTab, setActiveTab] = useState('participants');
 
   const load = useCallback(async (preferredEventId = '') => {
@@ -220,6 +222,26 @@ export default function DestructionMode({ supabase, session, profile }) {
     setBusyId('');
   };
 
+  const refreshStaleParticipants = async () => {
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const staleRows = registrations.filter(row =>
+      ['pending', 'approved'].includes(row.verification_status) &&
+      (!row.last_synced_at || new Date(row.last_synced_at).getTime() < cutoff)
+    ).slice(0, 5);
+    if (!staleRows.length) { setNotice('최근 24시간 이내에 갱신되지 않은 참가자가 없습니다.'); return; }
+    setBulkRefreshing(true); setError(''); setNotice('');
+    let success = 0; let failed = 0;
+    for (let index = 0; index < staleRows.length; index += 1) {
+      const row = staleRows[index];
+      setBulkProgress('전적 갱신 중 ' + (index + 1) + '/' + staleRows.length + ' · ' + row.riot_id);
+      const { data, error: invokeError } = await supabase.functions.invoke('riot-profile-sync', { body: { action: 'refresh', registrationId: row.id } });
+      if (!invokeError && data?.ok) success += 1; else failed += 1;
+      if (index < staleRows.length - 1) await new Promise(resolve => window.setTimeout(resolve, 1100));
+    }
+    setBulkProgress(''); setBulkRefreshing(false);
+    setNotice('전적 일괄 갱신 완료 · 성공 ' + success + '명 · 실패 ' + failed + '명');
+    await load(selected);
+  };
   const relinkAccount = async row => {
     const nextRiotId = String(relinkInputs[row.user_id] || '').trim();
     if (!nextRiotId) return;
@@ -355,6 +377,11 @@ export default function DestructionMode({ supabase, session, profile }) {
       <div className="panelhead">
         <h4>참가자 관리</h4><span className="pill">{filteredRows.length} / {registrations.length}명</span>
       </div>
+      {isAdmin && <div className="destruction-bulk-refresh">
+        <div><strong>Riot 전적 자동 점검</strong><small>24시간 이상 지난 참가자 전적을 오래된 순서로 최대 5명씩 갱신합니다.</small></div>
+        <button className="btn ghost" type="button" disabled={bulkRefreshing} onClick={refreshStaleParticipants}><RefreshCw size={14}/> {bulkRefreshing ? "갱신 중…" : "오래된 전적 갱신"}</button>
+        {bulkProgress && <span className="tiny">{bulkProgress}</span>}
+      </div>}
       {isAdmin && <div className="destruction-filters">
         <label className="destruction-search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Discord 닉네임 · Riot ID · 티어 검색"/></label>
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
@@ -391,6 +418,10 @@ export default function DestructionMode({ supabase, session, profile }) {
               </div>
             </div>
             <span className={'event-status ' + row.verification_status}>{STATUS_LABELS[row.verification_status]}</span>
+            {isAdmin && row.verification_status === 'pending' && <div className="destruction-quick-review">
+              <button className="btn primary" type="button" disabled={busyId === row.id} onClick={() => review(row, 'approved')}><Check size={13}/> 승인</button>
+              <button className="btn danger" type="button" disabled={busyId === row.id} onClick={() => review(row, 'rejected')}><X size={13}/> 반려</button>
+            </div>
             <span className="tiny">{({ registered: '참가 확정', checked_in: '출석 확인', no_show: '노쇼', withdrawn: '중도 포기', cancelled: '참가 취소' })[row.attendance_status] || '참가 상태 확인 중'}</span>
             <button className="btn ghost destruction-expand" type="button" onClick={() => setExpanded(prev => ({ ...prev, [row.id]: !prev[row.id] }))} aria-expanded={isExpanded}>
               <ChevronDown size={16}/>
