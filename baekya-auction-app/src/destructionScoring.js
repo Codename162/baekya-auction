@@ -10,6 +10,41 @@ const POINTS = {
   SILVER: [10,9,9,10,7], BRONZE: [7,6,6,7,4], IRON: [4,4,4,4,3],
 };
 const POSITION_INDEX = Object.fromEntries(POSITIONS.map((p,i)=>[p,i]));
+const GAME_BRACKETS = [
+  { min: 0, max: 9, label: '0~9판', index: 0 },
+  { min: 10, max: 24, label: '10~24판', index: 1 },
+  { min: 25, max: 49, label: '25~49판', index: 2 },
+  { min: 50, max: 99, label: '50~99판', index: 3 },
+  { min: 100, max: Infinity, label: '100판 이상', index: 4 },
+];
+const GAME_PENALTIES = {
+  IRON_BRONZE: [4,3,2,1,0],
+  SILVER_GOLD: [6,4,3,1,0],
+  PLATINUM_EMERALD: [10,7,4,2,0],
+  DIAMOND: [14,10,6,3,0],
+  MASTER: [18,13,8,4,0],
+  GRANDMASTER: [20,15,10,5,0],
+  CHALLENGER: [20,15,10,5,0],
+};
+export function gamePenaltyBand(tier) {
+  const value = String(tier || '').trim().toUpperCase();
+  if (value.includes('CHALLENGER') || value.includes('챌린저')) return 'CHALLENGER';
+  if (value.includes('GRANDMASTER') || value.includes('그랜드마스터')) return 'GRANDMASTER';
+  const parsed = parseRank(value);
+  if (!parsed) return null;
+  if (parsed.key === 'MASTER') return 'MASTER';
+  if (parsed.key === 'DIAMOND') return 'DIAMOND';
+  if (['PLATINUM','EMERALD'].includes(parsed.key)) return 'PLATINUM_EMERALD';
+  if (['SILVER','GOLD'].includes(parsed.key)) return 'SILVER_GOLD';
+  if (['IRON','BRONZE'].includes(parsed.key)) return 'IRON_BRONZE';
+  return null;
+}
+export function gameCountPenalty(tier, games = 0) {
+  const band = gamePenaltyBand(tier);
+  const count = Math.max(0, Math.floor(Number(games) || 0));
+  const bracket = GAME_BRACKETS.find(item => count >= item.min && count <= item.max);
+  return band && bracket ? GAME_PENALTIES[band][bracket.index] : null;
+}
 export function parseRank(tier) {
   const value=String(tier||'').trim().toUpperCase();
   const keys=['GRANDMASTER','CHALLENGER','MASTER','DIAMOND','EMERALD','PLATINUM','GOLD','SILVER','BRONZE','IRON'];
@@ -45,19 +80,23 @@ export function assignDestructionPositions(players=[]) {
   let best=null;
   for(const roles of permutations(POSITIONS)){
     const pref=players.reduce((sum,p,i)=>sum+preferenceCost(p,roles[i]),0);
-    const scores=players.map((p,i)=>positionScore(p.peakTier||p.peak_tier||p.tier,roles[i]));
-    if(scores.some(x=>x===null))continue;
+    const baseScores=players.map((p,i)=>positionScore(p.peakTier||p.peak_tier||p.tier,roles[i]));
+    const penalties=players.map(p=>gameCountPenalty(p.peakTier||p.peak_tier||p.tier, p.games ?? p.currentSeasonSoloGames ?? p.current_season_solo_games ?? 0));
+    if(baseScores.some(x=>x===null)||penalties.some(x=>x===null))continue;
+    const scores=baseScores.map((score,i)=>score+penalties[i]);
     const total=scores.reduce((a,b)=>a+b,0);
     const cost=pref*100+total;
-    if(!best||cost<best.cost)best={cost,pref,roles,scores,total};
+    if(!best||cost<best.cost)best={cost,pref,roles,scores,baseScores,penalties,total};
   }
   if(!best)return {members:players.map(p=>({...p,assignedPosition:null,score:null})),cost:0};
-  return {cost:best.pref,members:players.map((p,i)=>({...p,assignedPosition:best.roles[i],score:best.scores[i],positionPreferenceMatched:Array.isArray(p.preferredPositions)&&p.preferredPositions.length>0&&preferenceCost(p,best.roles[i])<4})),totalScore:best.total};
+  return {cost:best.pref,members:players.map((p,i)=>({...p,assignedPosition:best.roles[i],score:best.scores[i],baseScore:best.baseScores[i],gamePenalty:best.penalties[i],games:Number(p.games ?? p.currentSeasonSoloGames ?? p.current_season_solo_games ?? 0),positionPreferenceMatched:Array.isArray(p.preferredPositions)&&p.preferredPositions.length>0&&preferenceCost(p,best.roles[i])<4})),totalScore:best.total};
 }
-export function calculatePlayerScore({tier,peakTier,position}={}) {
+export function calculatePlayerScore({tier,peakTier,position,games=0}={}) {
   const effectiveTier=peakTier||tier;
   const points=positionScore(effectiveTier,position);
-  return {valid:points!==null,effectiveTier,position,positionScore:points,totalScore:points,reason:points===null?'티어 또는 포지션 확인 필요':null};
+  const penalty=gameCountPenalty(effectiveTier,games);
+  const valid=points!==null&&penalty!==null;
+  return {valid,effectiveTier,position,positionScore:points,gamePenalty:penalty,games:Number(games)||0,totalScore:valid?points+penalty:null,reason:valid?null:'티어 또는 판수 정보 확인 필요'};
 }
 export function calculateTeamScore(members=[]) {
   const assigned=assignDestructionPositions(members);
@@ -67,6 +106,6 @@ export function calculateTeamScore(members=[]) {
   return {players:assigned.members,complete,valid,totalScore,eligible:valid&&totalScore<=100,limit:100};
 }
 export const SCORING_RULES = {
-  version:3, teamSize:5, teamLimit:100, positions:POSITION_LABELS,
-  tierLabels:TIER_LABELS, positionPoints:POINTS,
+  version:4, teamSize:5, teamLimit:100, positions:POSITION_LABELS,
+  tierLabels:TIER_LABELS, positionPoints:POINTS, gameBrackets:GAME_BRACKETS, gamePenalties:GAME_PENALTIES,
 };
