@@ -132,8 +132,9 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
     else {
       setTeamAPlayerIds((participantRows || []).filter(row => row.team_name === item.team_a).map(row => row.player_id));
       setTeamBPlayerIds((participantRows || []).filter(row => row.team_name === item.team_b).map(row => row.player_id));
+      setError('');
     }
-    setError(''); setNotice('');
+    setNotice('');
   }
 
   async function savePodium(e) {
@@ -287,8 +288,8 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
           <div className="admin-form-wide result-roster-picker">
             <strong>경기 참가자 연결 <small className="tiny">선택한 멤버의 승패·참가 기록이 개인 프로필에 누적됩니다. 선택은 선택 사항입니다.</small></strong>
             <div className="result-roster-columns">
-              <div><b>{resultForm.team_a || '1팀'} 참가자</b>{mvpMembers.map(member=>{const name=String(member.name||member.discord_username||member.riot_id||'이름 없는 멤버').trim();return <label className="result-roster-option" key={member.id}><input type="checkbox" checked={teamAPlayerIds.includes(member.id)} onChange={e=>setTeamAPlayerIds(ids=>e.target.checked?[...ids.filter(id=>!teamBPlayerIds.includes(id)),member.id]:ids.filter(id=>id!==member.id))}/><span>{name}</span></label>;})}</div>
-              <div><b>{resultForm.team_b || '2팀'} 참가자</b>{mvpMembers.map(member=>{const name=String(member.name||member.discord_username||member.riot_id||'이름 없는 멤버').trim();return <label className="result-roster-option" key={member.id}><input type="checkbox" checked={teamBPlayerIds.includes(member.id)} onChange={e=>setTeamBPlayerIds(ids=>e.target.checked?[...ids.filter(id=>!teamAPlayerIds.includes(id)),member.id]:ids.filter(id=>id!==member.id))}/><span>{name}</span></label>;})}</div>
+              <div><b>{resultForm.team_a || '1팀'} 참가자</b>{mvpMembers.map(member=>{const name=String(member.name||member.discord_username||member.riot_id||'이름 없는 멤버').trim();return <label className="result-roster-option" key={member.id}><input type="checkbox" checked={teamAPlayerIds.includes(member.id)} onChange={e=>{if(e.target.checked){setTeamBPlayerIds(ids=>ids.filter(id=>id!==member.id));setTeamAPlayerIds(ids=>ids.includes(member.id)?ids:[...ids,member.id]);}else setTeamAPlayerIds(ids=>ids.filter(id=>id!==member.id));}}/><span>{name}</span></label>;})}</div>
+              <div><b>{resultForm.team_b || '2팀'} 참가자</b>{mvpMembers.map(member=>{const name=String(member.name||member.discord_username||member.riot_id||'이름 없는 멤버').trim();return <label className="result-roster-option" key={member.id}><input type="checkbox" checked={teamBPlayerIds.includes(member.id)} onChange={e=>{if(e.target.checked){setTeamAPlayerIds(ids=>ids.filter(id=>id!==member.id));setTeamBPlayerIds(ids=>ids.includes(member.id)?ids:[...ids,member.id]);}else setTeamBPlayerIds(ids=>ids.filter(id=>id!==member.id));}}/><span>{name}</span></label>;})}</div>
             </div>
           </div>
           <label className="admin-form-wide">비고<textarea value={resultForm.notes} onChange={e=>setResultForm(v=>({...v,notes:e.target.value}))} placeholder="세트 결과, 특이사항 등" rows="2" maxLength={1000}/></label>
