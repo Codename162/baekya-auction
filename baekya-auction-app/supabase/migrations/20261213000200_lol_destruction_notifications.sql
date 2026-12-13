@@ -12,6 +12,67 @@ create table if not exists public.lol_destruction_notifications (
   created_at timestamptz not null default now()
 );
 
+-- Public Discord outbox contains only non-personal event and match announcements.
+create table if not exists public.lol_destruction_discord_outbox (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid references public.lol_destruction_events(id) on delete cascade,
+  kind text not null,
+  title text not null,
+  content text not null,
+  dedupe_key text not null unique,
+  status text not null default 'queued' check (status in ('queued','processing','sent','failed')),
+  attempts integer not null default 0,
+  next_attempt_at timestamptz not null default now(),
+  locked_at timestamptz,
+  sent_at timestamptz,
+  last_error text,
+  created_at timestamptz not null default now()
+);
+create index if not exists lol_destruction_discord_outbox_queue_idx
+  on public.lol_destruction_discord_outbox(status, next_attempt_at, created_at)
+  where status in ('queued','processing');
+alter table public.lol_destruction_discord_outbox enable row level security;
+revoke all on public.lol_destruction_discord_outbox from public, anon, authenticated;
+
+create or replace function public.claim_lol_destruction_discord_notifications(p_limit integer default 10)
+returns table(id uuid, title text, content text, kind text, attempts integer)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+begin
+  return query
+  with candidates as (
+    select q.id
+    from public.lol_destruction_discord_outbox q
+    where q.attempts < 8
+      and q.next_attempt_at <= now()
+      and (
+        q.status = 'queued'
+        or (q.status = 'processing' and q.locked_at < now() - interval '5 minutes')
+      )
+    order by q.created_at
+    for update skip locked
+    limit greatest(1, least(coalesce(p_limit, 10), 25))
+  ), claimed as (
+    update public.lol_destruction_discord_outbox q
+    set status = 'processing',
+        attempts = q.attempts + 1,
+        locked_at = now(),
+        last_error = null
+    from candidates c
+    where q.id = c.id
+    returning q.id, q.title, q.content, q.kind, q.attempts
+  )
+  select claimed.id, claimed.title, claimed.content, claimed.kind, claimed.attempts
+  from claimed;
+end;
+$;
+revoke all on function public.claim_lol_destruction_discord_notifications(integer)
+  from public, anon, authenticated;
+grant execute on function public.claim_lol_destruction_discord_notifications(integer)
+  to service_role;
+
 create index if not exists lol_destruction_notifications_user_created_idx
   on public.lol_destruction_notifications(user_id, created_at desc);
 create index if not exists lol_destruction_notifications_unread_idx
@@ -228,6 +289,27 @@ begin
           jsonb_build_object('event_status', new.status)
         );
       end loop;
+
+      if new.status in ('closed', 'ongoing', 'finished') then
+        insert into public.lol_destruction_discord_outbox(
+          event_id, kind, title, content, dedupe_key
+        ) values (
+          new.id,
+          'event',
+          case new.status
+            when 'closed' then '참가 모집 마감'
+            when 'ongoing' then '대회 시작'
+            else '대회 종료'
+          end,
+          case new.status
+            when 'closed' then format('🌙 %s 참가 모집이 마감됐습니다.', new.title)
+            when 'ongoing' then format('🌙 %s 대회가 시작됐습니다.', new.title)
+            else format('🌙 %s 대회가 종료됐습니다. 최종 결과를 확인해 주세요.', new.title)
+          end,
+          'event:' || new.id::text || ':discord:' || new.status
+        )
+        on conflict (dedupe_key) do nothing;
+      end if;
     end if;
     return new;
   end if;
@@ -244,6 +326,16 @@ begin
     if v_status = 'scheduled_change' then
       if new.scheduled_at is not null and new.status = 'scheduled' then
         v_when := to_char(new.scheduled_at at time zone 'Asia/Seoul', 'YYYY-MM-DD HH24:MI');
+        insert into public.lol_destruction_discord_outbox(
+          event_id, kind, title, content, dedupe_key
+        ) values (
+          new.event_id,
+          'match',
+          '경기 일정 안내',
+          format('⚔️ %s 라운드 %s경기 일정이 등록됐습니다. 예정 시간: %s (KST)', new.round_number, new.match_number, v_when),
+          'match:' || new.id::text || ':discord:scheduled:' || new.scheduled_at::text
+        )
+        on conflict (dedupe_key) do nothing;
         for v_rec in
           select distinct r.user_id
           from public.lol_destruction_team_members tm
@@ -263,6 +355,14 @@ begin
 
     if tg_op = 'UPDATE' then
       if old.status is distinct from new.status and new.status = 'live' then
+        insert into public.lol_destruction_discord_outbox(
+          event_id, kind, title, content, dedupe_key
+        ) values (
+          new.event_id, 'match', '경기 시작',
+          format('⚔️ %s 라운드 %s경기가 시작됐습니다.', new.round_number, new.match_number),
+          'match:' || new.id::text || ':discord:live'
+        )
+        on conflict (dedupe_key) do nothing;
         for v_rec in
         select distinct r.user_id
         from public.lol_destruction_team_members tm
@@ -281,6 +381,16 @@ begin
 
       if old.result_status is distinct from new.result_status
          and new.result_status in ('pending', 'disputed', 'confirmed') then
+        if new.result_status = 'confirmed' then
+          insert into public.lol_destruction_discord_outbox(
+            event_id, kind, title, content, dedupe_key
+          ) values (
+            new.event_id, 'match', '경기 결과 확정',
+            format('🏆 %s 라운드 %s경기 결과가 확정됐습니다.', new.round_number, new.match_number),
+            'match:' || new.id::text || ':discord:result:confirmed'
+          )
+          on conflict (dedupe_key) do nothing;
+        end if;
         for v_rec in
         select distinct r.user_id
         from public.lol_destruction_team_members tm
