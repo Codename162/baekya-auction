@@ -107,3 +107,58 @@
 .destruction-operations .field{margin:8px 0}
 .destruction-operations input,.destruction-operations select{min-height:40px}
 @media(max-width:680px){.destruction-operations{gap:12px}.destruction-operations>.panel{padding:13px}.destruction-party-create,.destruction-operations .destruction-discipline-form{display:grid;grid-template-columns:1fr}.destruction-match-teams{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);font-size:12px}.destruction-bracket-round{flex-basis:86vw}}
+
+
+/* Clear, compact solo-queue penalty breakdown */
+.destruction-game-penalties {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--line, rgba(148,163,184,.2));
+  border-radius: 12px;
+  background: rgba(15,23,42,.24);
+}
+.destruction-penalty-grid {
+  display: grid;
+  gap: 5px;
+  overflow-x: auto;
+}
+.destruction-penalty-head,
+.destruction-penalty-row {
+  display: grid;
+  grid-template-columns: minmax(112px,1.25fr) repeat(5,minmax(68px,1fr));
+  align-items: center;
+  gap: 6px;
+  min-width: 500px;
+}
+.destruction-penalty-head {
+  color: var(--muted, #94a3b8);
+  font-size: 11px;
+  font-weight: 700;
+}
+.destruction-penalty-row {
+  padding: 8px 0;
+  border-top: 1px solid var(--line, rgba(148,163,184,.14));
+  font-size: 12px;
+}
+.destruction-penalty-row span {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.destruction-penalty-row span:last-child {
+  color: var(--muted, #94a3b8);
+}
+.destruction-ai-member small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted, #94a3b8);
+}
+.destruction-ai-member > strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .destruction-game-penalties { padding: 10px; }
+  .destruction-penalty-grid { margin-right: -2px; }
+}
