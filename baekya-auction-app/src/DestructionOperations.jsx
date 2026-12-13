@@ -70,6 +70,7 @@ export default function DestructionOperations({ supabase, session, profile, even
   const [reportScores, setReportScores] = useState({});
   const [checkInOpen, setCheckInOpen] = useState('');
   const [checkInClose, setCheckInClose] = useState('');
+  const [activeOpsTab, setActiveOpsTab] = useState('party');
 
   const load = useCallback(async () => {
     if (!event?.id || !session?.user?.id) { setParties([]); setMatches([]); return; }
@@ -88,6 +89,8 @@ export default function DestructionOperations({ supabase, session, profile, even
     if (actionResult.error) setError(actionResult.error.message);
     else setActions(actionResult.data || []);
   }, [supabase, session?.user?.id, event?.id, event?.rules, isAdmin]);
+
+  useEffect(() => { setActiveOpsTab(event?.status === 'ongoing' ? 'matches' : 'party'); }, [event?.id]);
 
   useEffect(() => {
     setCheckInOpen(toLocalDateTimeInput(event?.check_in_opens_at));
@@ -484,6 +487,12 @@ export default function DestructionOperations({ supabase, session, profile, even
   return <div className="destruction-operations">
     {error && <div className="alert">{error}</div>}
     {notice && <div className="success">{notice}</div>}
+    <nav className="destruction-ops-tabs" aria-label="운영 단계">
+      <button type="button" className={activeOpsTab === 'party' ? 'active' : ''} aria-pressed={activeOpsTab === 'party'} onClick={() => setActiveOpsTab('party')}><Users size={14}/> 파티 구성 <small>{partyGroups.length}</small></button>
+      {isAdmin && <button type="button" className={activeOpsTab === 'teams' ? 'active' : ''} aria-pressed={activeOpsTab === 'teams'} onClick={() => setActiveOpsTab('teams')}><Swords size={14}/> AI 팀 편성 <small>{readyParties.length}</small></button>}
+      <button type="button" className={activeOpsTab === 'matches' ? 'active' : ''} aria-pressed={activeOpsTab === 'matches'} onClick={() => setActiveOpsTab('matches')}><Trophy size={14}/> 출석·경기 <small>{finishedMatchCount}/{matches.length}</small></button>
+      {isAdmin && <button type="button" className={activeOpsTab === 'admin' ? 'active' : ''} aria-pressed={activeOpsTab === 'admin'} onClick={() => setActiveOpsTab('admin')}><ShieldAlert size={14}/> 운영 관리</button>}
+    </nav>
     <section className="destruction-flow-overview" aria-label="운영 진행 현황">
       <div className="destruction-flow-top"><div><span className="destruction-guide-kicker">EVENT WORKFLOW</span><strong>진행 현황</strong></div><span className="destruction-flow-next">다음 단계 · {nextOperation}</span></div>
       <div className="destruction-flow-metrics">
@@ -501,6 +510,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       </p>}
     </section>
 
+    {activeOpsTab === 'party' && <>
     <section className="destruction-create destruction-parties">
       <div className="destruction-section-heading"><div><strong><Users size={17}/> 회원 파티 모집</strong><p className="tiny">참가 승인된 회원이 직접 파티를 만들고, 다른 회원의 가입 신청을 승인합니다. 파티 정원은 파티장 포함 5명입니다.</p></div><span className="pill">{partyGroups.length}개 파티</span></div>
       {event.status === 'recruiting' && approvedRegistration && !myPartyMembership && <form className="destruction-party-create" onSubmit={createParty}>
@@ -537,6 +547,9 @@ export default function DestructionOperations({ supabase, session, profile, even
       </div>}
     </section>
 
+    </>}
+
+    {activeOpsTab === 'teams' && <>
     {isAdmin && !matches.length && <section className="destruction-create destruction-ai-balance">
       <div className="destruction-section-heading"><div><strong><Users size={17}/> AI 자동 팀 편성</strong><p className="tiny">승인된 참가자를 대상으로 티어별 포지션 점수와 희망 포지션을 반영합니다. 미리보기에서는 기존 파티를 해체하지 않고 같은 파티원을 한 팀으로 유지합니다.</p></div><span className="pill">5명 × 팀 수</span></div>
       <div className="destruction-inline-actions">
@@ -566,6 +579,9 @@ export default function DestructionOperations({ supabase, session, profile, even
       </>}
     </section>}
 
+    </>}
+
+    {activeOpsTab === 'matches' && <>
     <section className="destruction-create destruction-checkin">
       <div className="destruction-section-heading"><div><strong><CalendarCheck size={17}/> 출석 체크인</strong><p className="tiny">운영진이 체크인 시간을 설정하면 참가자는 직접 출석 확인을 할 수 있고, 마감 후 미체크인 승인 참가자는 1분 단위로 자동 노쇼 처리됩니다.</p></div>
         <span className="pill">{registrations.filter(row => row.verification_status === 'approved' && row.attendance_status === 'checked_in').length}/{registrations.filter(row => row.verification_status === 'approved' && !['cancelled','withdrawn','no_show'].includes(row.attendance_status)).length}명 출석</span>
@@ -646,6 +662,9 @@ export default function DestructionOperations({ supabase, session, profile, even
       </div>}
     </section>
 
+    </>}
+
+    {isAdmin && activeOpsTab === 'admin' && <>
     {isAdmin && <section className="destruction-create destruction-penalty-config">
       <div className="destruction-section-heading"><div><strong>白夜 POINT SYSTEM</strong><p className="tiny">팀당 제한 점수 100점 · 티어 구간과 배정 포지션에 따라 점수가 결정됩니다.</p></div><span className="pill">100 PT</span></div>
       <div className="destruction-tier-points">
@@ -678,5 +697,6 @@ export default function DestructionOperations({ supabase, session, profile, even
         return <div className="destruction-action-row" key={item.id}><strong>{ACTION_LABELS[item.action_type] || item.action_type}</strong><span>{row?.riot_id || '참가자'}</span><small>{item.reason || '사유 없음'} · {new Date(item.created_at).toLocaleString('ko-KR')}</small></div>;
       }) : <p className="tiny">아직 운영 기록이 없습니다.</p>}</div>
     </section>}
+    </>}
   </div>;
 }
