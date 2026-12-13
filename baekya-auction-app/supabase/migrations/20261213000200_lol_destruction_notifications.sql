@@ -77,10 +77,10 @@ declare
   v_registration_id uuid;
   v_team_name text;
   v_event_title text;
+  v_event_status text;
   v_status text;
   v_message text;
   v_title text;
-  v_type text;
   v_key text;
   v_rec record;
   v_when text;
@@ -147,8 +147,8 @@ begin
       v_team_id := coalesce(new.team_id, old.team_id);
       v_registration_id := coalesce(new.registration_id, old.registration_id);
     end if;
-    select r.user_id, r.event_id, e.title, t.name, t.captain_user_id
-      into v_user_id, v_event_id, v_event_title, v_team_name, v_captain_id
+    select r.user_id, r.event_id, e.title, e.status, t.name, t.captain_user_id
+      into v_user_id, v_event_id, v_event_title, v_event_status, v_team_name, v_captain_id
     from public.lol_destruction_registrations r
     join public.lol_destruction_teams t on t.id = v_team_id
     join public.lol_destruction_events e on e.id = t.event_id
@@ -163,12 +163,21 @@ begin
           jsonb_build_object('team_id', new.team_id, 'membership_id', new.id)
         );
       elsif new.membership_status = 'approved' then
-        perform public.enqueue_lol_destruction_notification(
-          v_user_id, v_event_id, 'party_joined', '파티 구성 완료',
-          format('%s 파티에 참가했습니다.', v_team_name),
-          'party:' || new.id::text || ':joined:' || new.team_id::text,
-          jsonb_build_object('team_id', new.team_id, 'membership_id', new.id)
-        );
+        if v_event_status in ('closed', 'ongoing') then
+          perform public.enqueue_lol_destruction_notification(
+            v_user_id, v_event_id, 'team_assigned', 'AI 팀 배정 완료',
+            format('%s 대회 팀 편성이 완료됐습니다. 배정 팀: %s', v_event_title, v_team_name),
+            'party:' || new.id::text || ':assigned:' || new.team_id::text,
+            jsonb_build_object('team_id', new.team_id, 'membership_id', new.id, 'assigned_position', new.assigned_position)
+          );
+        else
+          perform public.enqueue_lol_destruction_notification(
+            v_user_id, v_event_id, 'party_joined', '파티 구성 완료',
+            format('%s 파티에 참가했습니다.', v_team_name),
+            'party:' || new.id::text || ':joined:' || new.team_id::text,
+            jsonb_build_object('team_id', new.team_id, 'membership_id', new.id)
+          );
+        end if;
       end if;
     else
       if new.team_id is distinct from old.team_id and new.membership_status = 'approved' then
