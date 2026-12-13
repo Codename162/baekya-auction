@@ -16,6 +16,11 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
   const [tournamentRoomId, setTournamentRoomId] = useState(roomId || '');
   const [mvpMembers, setMvpMembers] = useState([]);
   const [mvpMembersLoading, setMvpMembersLoading] = useState(false);
+  const [teamAPlayerIds, setTeamAPlayerIds] = useState([]);
+  const [teamBPlayerIds, setTeamBPlayerIds] = useState([]);
+  const [podiums, setPodiums] = useState([]);
+  const [podiumForm, setPodiumForm] = useState({ tournament_name: '백야 내전', event_date: dateOnly(), first_team: '', second_team: '', third_team: '' });
+  const [editingPodium, setEditingPodium] = useState(null);
   const [announcements, setAnnouncements] = useState([]);
   const [resultForm, setResultForm] = useState(emptyResult());
   const [announcementForm, setAnnouncementForm] = useState(emptyAnnouncement());
@@ -28,7 +33,7 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
 
   async function load() {
     const activeRoomId = mode === 'tournament' ? tournamentRoomId : roomId;
-    if (!activeRoomId && mode === 'tournament') { setResults([]); return; }
+    if (!activeRoomId && mode === 'tournament') { setResults([]); setPodiums([]); return; }
     if (!supabase || (!activeRoomId && mode !== 'events')) return;
     setLoading(true); setError('');
     try {
@@ -38,8 +43,12 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
       else if (readOnly) query = query.in('status', ['published', 'closed']);
       const { data, error: queryError } = await query.order(mode === 'tournament' ? 'event_date' : 'created_at', { ascending: false });
       if (queryError) throw queryError;
-      if (mode === 'tournament') setResults(data || []);
-      else setAnnouncements(data || []);
+      if (mode === 'tournament') {
+        setResults(data || []);
+        const { data: podiumRows, error: podiumError } = await supabase.from('tournament_podiums').select('*').eq('room_id', activeRoomId).order('event_date', { ascending: false });
+        if (podiumError) throw podiumError;
+        setPodiums(podiumRows || []);
+      } else setAnnouncements(data || []);
     } catch (e) { setError('목록을 불러오지 못했습니다: ' + (e.message || '권한 또는 데이터베이스 설정을 확인해 주세요.')); }
     finally { setLoading(false); }
   }
@@ -78,13 +87,14 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
   useEffect(() => {
     const watchedTable = mode === 'tournament' ? 'tournament_results' : mode === 'events' ? 'community_announcements' : 'event_announcements';
     const handleRealtime = event => {
-      if (event.detail?.table === watchedTable) load();
+      if ([watchedTable, 'tournament_podiums', 'tournament_result_participants'].includes(event.detail?.table)) load();
     };
     window.addEventListener('baekya:data-changed', handleRealtime);
     return () => window.removeEventListener('baekya:data-changed', handleRealtime);
   }, [supabase, roomId, tournamentRoomId, mode, readOnly]);
 
-  function resetResult() { setResultForm(emptyResult()); setEditingResult(null); }
+  function resetResult() { setResultForm(emptyResult()); setEditingResult(null); setTeamAPlayerIds([]); setTeamBPlayerIds([]); }
+  function resetPodium() { setPodiumForm({ tournament_name: '백야 내전', event_date: dateOnly(), first_team: '', second_team: '', third_team: '' }); setEditingPodium(null); }
   function resetAnnouncement() { setAnnouncementForm(emptyAnnouncement()); setEditingAnnouncement(null); }
 
   async function saveResult(e) {
@@ -92,22 +102,60 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
     if (!resultForm.team_a.trim() || !resultForm.team_b.trim()) { setError('두 팀 이름을 모두 입력해 주세요.'); return; }
     const a = Number(resultForm.score_a), b = Number(resultForm.score_b);
     if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) { setError('점수는 0 이상의 정수로 입력해 주세요.'); return; }
-    const payload = { room_id: tournamentRoomId, title: resultForm.title.trim() || '대회 전적', event_date: resultForm.event_date || dateOnly(), team_a: resultForm.team_a.trim(), team_b: resultForm.team_b.trim(), score_a: a, score_b: b, winner: a === b ? '무승부' : a > b ? resultForm.team_a.trim() : resultForm.team_b.trim(), mvp: resultForm.mvp.trim(), notes: resultForm.notes.trim(), created_by: session?.user?.id || null, updated_at: new Date().toISOString() };
+    const winner = a === b ? '무승부' : a > b ? resultForm.team_a.trim() : resultForm.team_b.trim();
+    const mvpMember = mvpMembers.find(member => String(member.name || member.discord_username || member.riot_id || '').trim() === resultForm.mvp.trim());
+    const participants = [
+      ...teamAPlayerIds.map(id => ({ player_id: id, team_name: resultForm.team_a.trim() })),
+      ...teamBPlayerIds.map(id => ({ player_id: id, team_name: resultForm.team_b.trim() }))
+    ];
+    const payload = { room_id: tournamentRoomId, title: resultForm.title.trim() || '대회 전적', event_date: resultForm.event_date || dateOnly(), team_a: resultForm.team_a.trim(), team_b: resultForm.team_b.trim(), score_a: a, score_b: b, winner, mvp: resultForm.mvp.trim(), notes: resultForm.notes.trim() };
     setSaving(true); setError(''); setNotice('');
     try {
-      const query = editingResult ? supabase.from('tournament_results').update(payload).eq('id', editingResult).eq('room_id', tournamentRoomId) : supabase.from('tournament_results').insert(payload);
-      const { error: saveError } = await query;
+      const { error: saveError } = await supabase.rpc('save_tournament_result', {
+        p_result_id: editingResult || null, p_room_id: tournamentRoomId, p_title: payload.title,
+        p_event_date: payload.event_date, p_team_a: payload.team_a, p_team_b: payload.team_b,
+        p_score_a: a, p_score_b: b, p_winner: winner, p_mvp: payload.mvp,
+        p_mvp_player_id: mvpMember?.id || null, p_notes: payload.notes, p_participants: participants
+      });
       if (saveError) throw saveError;
       if (session?.access_token) fetch('/api/discord-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ kind: 'match', title: '대회 전적 업데이트: ' + payload.title, content: payload.team_a + ' ' + payload.score_a + ' : ' + payload.score_b + ' ' + payload.team_b + (payload.mvp ? '\\nMVP: ' + payload.mvp : '') }) }).catch(() => {});
-      setNotice(editingResult ? '대회 전적을 수정했습니다.' : '대회 전적을 저장했습니다.'); resetResult(); await load();
+      setNotice(editingResult ? '대회 전적과 참가자 기록을 수정했습니다.' : '대회 전적과 참가자 기록을 저장했습니다.'); resetResult(); await load();
     } catch (e2) { setError('저장하지 못했습니다: ' + e2.message); }
     finally { setSaving(false); }
   }
 
-  function editResult(item) {
+  async function editResult(item) {
     setEditingResult(item.id);
     setResultForm({ title: item.title || '', event_date: item.event_date || dateOnly(), team_a: item.team_a || '', team_b: item.team_b || '', score_a: String(item.score_a ?? 0), score_b: String(item.score_b ?? 0), mvp: item.mvp || '', notes: item.notes || '' });
+    const { data: participantRows, error: participantError } = await supabase.from('tournament_result_participants').select('player_id,team_name').eq('result_id', item.id);
+    if (participantError) setError('참가자 기록을 불러오지 못했습니다: ' + participantError.message);
+    else {
+      setTeamAPlayerIds((participantRows || []).filter(row => row.team_name === item.team_a).map(row => row.player_id));
+      setTeamBPlayerIds((participantRows || []).filter(row => row.team_name === item.team_b).map(row => row.player_id));
+    }
     setError(''); setNotice('');
+  }
+
+  async function savePodium(e) {
+    e.preventDefault();
+    if (!tournamentRoomId || !podiumForm.tournament_name.trim() || !podiumForm.first_team.trim()) { setError('대회명과 우승 팀을 입력해 주세요.'); return; }
+    if (new Set([podiumForm.first_team, podiumForm.second_team, podiumForm.third_team].map(v => v.trim()).filter(Boolean)).size !== [podiumForm.first_team, podiumForm.second_team, podiumForm.third_team].filter(v => v.trim()).length) { setError('시상 순위에 같은 팀을 중복 지정할 수 없습니다.'); return; }
+    setSaving(true); setError(''); setNotice('');
+    const payload = { room_id: tournamentRoomId, tournament_name: podiumForm.tournament_name.trim(), event_date: podiumForm.event_date || dateOnly(), first_team: podiumForm.first_team.trim(), second_team: podiumForm.second_team.trim(), third_team: podiumForm.third_team.trim(), created_by: session?.user?.id || null, updated_at: new Date().toISOString() };
+    const query = editingPodium ? supabase.from('tournament_podiums').update(payload).eq('id', editingPodium).eq('room_id', tournamentRoomId) : supabase.from('tournament_podiums').upsert(payload, { onConflict: 'room_id,tournament_name,event_date' });
+    const { error: podiumSaveError } = await query;
+    setSaving(false);
+    if (podiumSaveError) setError('시상 기록을 저장하지 못했습니다: ' + podiumSaveError.message);
+    else { setNotice('대회 시상 기록을 저장했습니다.'); resetPodium(); await load(); }
+  }
+
+  function editPodium(item) { setEditingPodium(item.id); setPodiumForm({ tournament_name: item.tournament_name, event_date: item.event_date, first_team: item.first_team, second_team: item.second_team || '', third_team: item.third_team || '' }); }
+
+  async function deletePodium(item) {
+    if (!window.confirm('「' + item.tournament_name + '」 시상 기록을 삭제할까요?')) return;
+    const { error: deleteError } = await supabase.from('tournament_podiums').delete().eq('id', item.id).eq('room_id', tournamentRoomId);
+    if (deleteError) setError('시상 기록을 삭제하지 못했습니다: ' + deleteError.message);
+    else { setNotice('시상 기록을 삭제했습니다.'); await load(); }
   }
 
   async function deleteResult(item) {
@@ -193,13 +241,29 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
     {isTournament ? <>
       <div className="panel tournament-room-picker">
         <label>대회 기록 방 선택
-          <select value={tournamentRoomId} onChange={event => { setTournamentRoomId(event.target.value); setEditingResult(null); setResultForm(emptyResult()); setError(''); setNotice(''); }}>
+          <select value={tournamentRoomId} onChange={event => { setTournamentRoomId(event.target.value); setEditingResult(null); setResultForm(emptyResult()); setTeamAPlayerIds([]); setTeamBPlayerIds([]); setError(''); setNotice(''); }}>
             <option value="">방을 선택해 주세요</option>
             {rooms.map(item => <option key={item.id} value={item.id}>{item.name} · {item.room_type === 'balance' ? '점수 팀배정' : '선수 경매'}</option>)}
           </select>
         </label>
         <p className="tiny">선택한 방의 전적만 표시되며, MVP는 해당 방에 등록된 멤버 중에서 선택할 수 있습니다.</p>
       </div>
+      <section className="panel tournament-podium-panel">
+        <div className="panelhead"><div><h3><Trophy size={17}/> 대회 시상 기록</h3><p className="tiny">대회가 끝나면 우승·준우승·3위 팀을 등록해 명예 기록으로 보관합니다.</p></div><span className="pill">{podiums.length}개 대회</span></div>
+        {!readOnly && <form className="admin-form-grid tournament-podium-form" onSubmit={savePodium}>
+          <label>대회명<input value={podiumForm.tournament_name} onChange={e=>setPodiumForm(v=>({...v,tournament_name:e.target.value}))} maxLength={120} required/></label>
+          <label>진행 날짜<input type="date" value={podiumForm.event_date} onChange={e=>setPodiumForm(v=>({...v,event_date:e.target.value}))} required/></label>
+          <label>우승 팀<input value={podiumForm.first_team} onChange={e=>setPodiumForm(v=>({...v,first_team:e.target.value}))} placeholder="1위 팀" required/></label>
+          <label>준우승 팀<input value={podiumForm.second_team} onChange={e=>setPodiumForm(v=>({...v,second_team:e.target.value}))} placeholder="2위 팀"/></label>
+          <label>3위 팀<input value={podiumForm.third_team} onChange={e=>setPodiumForm(v=>({...v,third_team:e.target.value}))} placeholder="3위 팀"/></label>
+          <div className="admin-form-actions"><button className="btn primary" type="submit" disabled={saving}>{editingPodium ? '시상 기록 수정' : '시상 기록 저장'}</button>{editingPodium && <button className="btn ghost" type="button" onClick={resetPodium}>취소</button>}</div>
+        </form>}
+        {podiums.length ? <div className="tournament-podium-list">{podiums.map(item=><article className="tournament-podium-row" key={item.id}>
+          <div className="grow"><strong>{item.tournament_name}</strong><small>{item.event_date}</small></div>
+          <div className="podium-places"><span>🥇 {item.first_team}</span>{item.second_team && <span>🥈 {item.second_team}</span>}{item.third_team && <span>🥉 {item.third_team}</span>}</div>
+          {!readOnly && <div className="admin-form-actions"><button className="btn ghost" type="button" onClick={()=>editPodium(item)}>수정</button><button className="btn danger" type="button" onClick={()=>deletePodium(item)}>삭제</button></div>}
+        </article>)}</div> : <div className="empty">아직 등록된 시상 기록이 없습니다.</div>}
+      </section>
       {!readOnly && <form className="panel admin-record-form" onSubmit={saveResult}>
         <div className="panelhead"><div><h3>{editingResult ? '전적 수정' : '전적 등록'}</h3><p className="tiny">경기 결과와 MVP를 저장하면 아래 기록에 반영됩니다.</p></div>{editingResult && <button className="btn ghost" type="button" onClick={resetResult}><X size={15}/> 취소</button>}</div>
         <div className="admin-form-grid">
@@ -220,6 +284,13 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
             </select>
             <small className="tiny">{!tournamentRoomId ? '먼저 대회 기록 방을 선택해 주세요.' : mvpMembersLoading ? '멤버 목록을 불러오는 중…' : mvpMembers.length ? '선택한 방의 참가 멤버 ' + mvpMembers.length + '명' : '선택한 방에 등록된 멤버가 없습니다.'}</small>
           </label>
+          <div className="admin-form-wide result-roster-picker">
+            <strong>경기 참가자 연결 <small className="tiny">선택한 멤버의 승패·참가 기록이 개인 프로필에 누적됩니다. 선택은 선택 사항입니다.</small></strong>
+            <div className="result-roster-columns">
+              <div><b>{resultForm.team_a || '1팀'} 참가자</b>{mvpMembers.map(member=>{const name=String(member.name||member.discord_username||member.riot_id||'이름 없는 멤버').trim();return <label className="result-roster-option" key={member.id}><input type="checkbox" checked={teamAPlayerIds.includes(member.id)} onChange={e=>setTeamAPlayerIds(ids=>e.target.checked?[...ids.filter(id=>!teamBPlayerIds.includes(id)),member.id]:ids.filter(id=>id!==member.id))}/><span>{name}</span></label>;})}</div>
+              <div><b>{resultForm.team_b || '2팀'} 참가자</b>{mvpMembers.map(member=>{const name=String(member.name||member.discord_username||member.riot_id||'이름 없는 멤버').trim();return <label className="result-roster-option" key={member.id}><input type="checkbox" checked={teamBPlayerIds.includes(member.id)} onChange={e=>setTeamBPlayerIds(ids=>e.target.checked?[...ids.filter(id=>!teamAPlayerIds.includes(id)),member.id]:ids.filter(id=>id!==member.id))}/><span>{name}</span></label>;})}</div>
+            </div>
+          </div>
           <label className="admin-form-wide">비고<textarea value={resultForm.notes} onChange={e=>setResultForm(v=>({...v,notes:e.target.value}))} placeholder="세트 결과, 특이사항 등" rows="2" maxLength={1000}/></label>
         </div>
         <div className="admin-form-actions"><button className="btn primary" type="submit" disabled={saving || !tournamentRoomId}><Save size={16}/>{saving ? '저장 중…' : editingResult ? '수정 저장' : '전적 저장'}</button></div>
