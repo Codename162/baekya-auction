@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
-import { calculateTeamScore, SCORING_RULES, positionScore } from './destructionScoring.js';
+import { calculateTeamScore, SCORING_RULES, positionScore, gameCountPenalty } from './destructionScoring.js';
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
 import { balanceDestructionTeams } from './destructionTeamBalancer.js';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
@@ -212,8 +212,12 @@ export default function DestructionOperations({ supabase, session, profile, even
     const players = [];
     const unverified = [];
     candidates.forEach(row => {
-      const averageScore = ['TOP','JUNGLE','MID','ADC','SUPPORT'].reduce((sum, position) => sum + (positionScore(row.peak_tier || row.tier, position) || 0), 0) / 5;
-      if (!averageScore) {
+      const effectiveTier = row.peak_tier || row.tier;
+      const averageBaseScore = ['TOP','JUNGLE','MID','ADC','SUPPORT'].reduce((sum, position) => sum + (positionScore(effectiveTier, position) || 0), 0) / 5;
+      const games = Number(row.current_season_solo_games ?? 0);
+      const gamePenalty = gameCountPenalty(effectiveTier, games);
+      const averageScore = averageBaseScore + gamePenalty;
+      if (!averageBaseScore || gamePenalty === null) {
         unverified.push(row.riot_id || row.id);
         return;
       }
@@ -225,6 +229,9 @@ export default function DestructionOperations({ supabase, session, profile, even
         tier: row.tier,
         peakTier: row.peak_tier,
         score: averageScore,
+        baseScore: averageBaseScore,
+        gamePenalty,
+        games,
         preferredPositions: row.preferred_positions || [],
         partyId: party?.partyId || null,
         partyName: party?.partyName || '',
@@ -524,11 +531,11 @@ export default function DestructionOperations({ supabase, session, profile, even
             {team.members.map(member => <div className="destruction-ai-member" key={member.id}>
               <span className="destruction-ai-role">{({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서폿' })[member.assignedPosition]}</span>
               <span className="grow"><strong>{member.name}</strong><small>{member.partyName ? `파티 · ${member.partyName}` : '개인 참가'}{member.positionPreferenceMatched ? ' · 희망 포지션 반영' : ' · 포지션 조정'}</small></span>
-              <strong>{member.score}점</strong>
+              <strong>{member.baseScore} + {member.gamePenalty} = {member.score}점</strong><small>{member.games}판 · 티어 점수 + 판수 패널티</small>
             </div>)}
           </article>)}
         </div>
-        <p className="tiny">모집 마감 후 모든 팀이 100점 이하이고 참가 정보가 확인되면 확정할 수 있습니다. 기존 파티원은 함께 유지되며, 확정 시 파티 명단이 AI 팀으로 전환됩니다.</p>
+        <p className="tiny">모집 마감 후 모든 팀이 100점 이하이고 참가 정보가 확인되면 확정할 수 있습니다. 기존 파티원은 함께 유지되며, 확정 시 파티 명단이 AI 팀으로 전환됩니다. 개인 점수는 시즌 최고 티어·배정 포지션 점수에 이번 시즌 솔로 랭크 판수 패널티를 더해 계산합니다.</p>
       </>}
     </section>}
 
@@ -617,7 +624,18 @@ export default function DestructionOperations({ supabase, session, profile, even
       <div className="destruction-tier-points">
         {Object.entries(SCORING_RULES.positionPoints).map(([tier, values]) => <div className="field" key={tier}><strong>{SCORING_RULES.tierLabels[tier.split('_')[0]]} {tier.endsWith('_12')?'1~2':tier.endsWith('_34')?'3~4':''}</strong><span>{values.join(' · ')}</span></div>)}
       </div>
-      <p className="tiny">점수 순서: 탑 · 정글 · 미드 · 원딜 · 서폿. 시즌 최고 티어를 사용하며 판수 패널티는 없습니다.</p>
+      <div className="destruction-game-penalties">
+        <strong>이번 시즌 솔로 랭크 판수 패널티</strong>
+        <p className="tiny">일반 게임·자유 랭크·칼바람은 제외합니다. 판수가 적을수록, 티어가 높을수록 패널티가 커집니다.</p>
+        <div className="destruction-penalty-grid">
+          <div className="destruction-penalty-head"><span>티어 구간</span>{SCORING_RULES.gameBrackets.map(item => <span key={item.label}>{item.label}</span>)}</div>
+          {Object.entries(SCORING_RULES.gamePenalties).map(([tier, values]) => <div className="destruction-penalty-row" key={tier}>
+            <strong>{{IRON_BRONZE:'아이언·브론즈',SILVER_GOLD:'실버·골드',PLATINUM_EMERALD:'플래티넘·에메랄드',DIAMOND:'다이아몬드',MASTER:'마스터',GRANDMASTER:'그랜드마스터',CHALLENGER:'챌린저'}[tier]}</strong>
+            {values.map((value,index) => <span key={index}>+{value}점</span>)}
+          </div>)}
+        </div>
+      </div>
+      <p className="tiny">최종 개인 점수 = 시즌 최고 티어의 배정 포지션 점수 + 판수 패널티. 팀원 5명의 점수를 합산해 100점 이하일 때 팀 편성을 승인합니다.</p>
     </section>}
 
     {isAdmin && <section className="destruction-create destruction-discipline">
