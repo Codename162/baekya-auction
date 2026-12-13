@@ -28,6 +28,7 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
 
   async function load() {
     const activeRoomId = mode === 'tournament' ? tournamentRoomId : roomId;
+    if (!activeRoomId && mode === 'tournament') { setResults([]); return; }
     if (!supabase || (!activeRoomId && mode !== 'events')) return;
     setLoading(true); setError('');
     try {
@@ -157,6 +158,7 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
 
 
   const isTournament = mode === 'tournament';
+  const tournamentRoom = rooms.find(item => item.id === tournamentRoomId) || room;
   const standings = isTournament ? Object.values(results.reduce((acc, item) => {
     [item.team_a, item.team_b].filter(Boolean).forEach(name => {
       if (!acc[name]) acc[name] = { name, played: 0, wins: 0, draws: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, mvps: 0 };
@@ -172,7 +174,7 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
   }, {})).filter(team => !team.name.startsWith('__mvp__')).sort((a,b) => b.wins-a.wins || b.draws-a.draws || (b.pointsFor-b.pointsAgainst)-(a.pointsFor-a.pointsAgainst)) : [];
   const mvpLeaders = isTournament ? Object.entries(results.reduce((acc, item) => { const name=(item.mvp||'').trim(); if(name) acc[name]=(acc[name]||0)+1; return acc; }, {})).sort((a,b)=>b[1]-a[1]).slice(0,5) : [];
   return <section className="admin-records">
-    <div className="admin-records-heading"><div className="admin-records-icon">{isTournament ? <Trophy size={22}/> : <Megaphone size={22}/>}</div><div><h3>{isTournament ? '대회 전적 관리' : '이벤트 공지 관리'}</h3><p className="tiny">{mode === 'events' ? '전체 서버 공용 게시판 · 경매방/점수방과 독립' : `관리 대상 방: ${room?.name || '미선택'}`} · {readOnly ? '멤버 열람' : '관리자 전용'}</p></div><span className="pill">{isTournament ? results.length + '개 기록' : announcements.length + '개 공지'}</span></div>
+    <div className="admin-records-heading"><div className="admin-records-icon">{isTournament ? <Trophy size={22}/> : <Megaphone size={22}/>}</div><div><h3>{isTournament ? '대회 전적 관리' : '이벤트 공지 관리'}</h3><p className="tiny">{mode === 'events' ? '전체 서버 공용 게시판 · 경매방/점수방과 독립' : `관리 대상 방: ${tournamentRoom?.name || '미선택'}`} · {readOnly ? '멤버 열람' : '관리자 전용'}</p></div><span className="pill">{isTournament ? results.length + '개 기록' : announcements.length + '개 공지'}</span></div>
     {isTournament && results.length > 0 && <div className="tournament-overview">
       <div className="tournament-summary-grid">
         <div className="stat"><small>등록 경기</small><strong>{results.length}</strong><span>현재 방 기준</span></div>
