@@ -32,7 +32,7 @@ test('five players receive unique roles and role-specific scores', () => {
   ]);
   assert.deepEqual(result.members.map(p=>p.assignedPosition),['TOP','JUNGLE','MID','ADC','SUPPORT']);
   assert.deepEqual(result.members.map(p=>p.score),[8,8,8,8,7]);
-  assert.equal(result.totalScore,19);
+  assert.equal(result.totalScore,39);
 });
 
 test('team eligibility requires five verified players and a total at most 100', () => {
