@@ -391,3 +391,6 @@
 .member-career-history-grid article { display: grid; gap: 3px; padding: 9px 11px; border-radius: 9px; background: rgba(255,255,255,.035); }
 .member-career-history-grid article span { font-weight: 600; }
 @media (max-width: 680px) { .member-career-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .member-career-history-grid { grid-template-columns: 1fr; } }
+
+.member-career-podiums { display: grid; gap: 7px; margin-top: 12px; padding: 12px; border: 1px solid rgba(177,153,255,.28); border-radius: 11px; background: rgba(145,120,255,.06); }
+.member-career-podiums span { color: var(--text,#eef0ff); font-size: .9rem; }
