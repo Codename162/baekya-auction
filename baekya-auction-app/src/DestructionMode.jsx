@@ -132,6 +132,21 @@ export default function DestructionMode({ supabase, session, profile }) {
   const current = events.find(event => event.id === selected);
   const mine = registrations.find(row => row.user_id === session?.user?.id);
   const approved = registrations.filter(row => row.verification_status === 'approved').length;
+  const waitingApproval = registrations.filter(row => row.verification_status === 'pending').length;
+  const myApproved = mine?.verification_status === 'approved';
+  const participantNextStep = !mine
+    ? (current?.status === 'recruiting' ? 'Riot ID와 희망 포지션을 등록해 참가 신청을 완료하세요.' : '현재 참가 신청을 받고 있지 않습니다.')
+    : mine.verification_status === 'pending' ? '운영진이 신청 정보와 Riot 전적을 확인하고 있습니다.'
+      : mine.verification_status === 'rejected' ? '신청이 반려되었습니다. 운영진에게 사유를 확인해 주세요.'
+        : mine.attendance_status === 'checked_in' ? '출석 확인 완료! 파티 모집과 팀 편성 안내를 확인하세요.'
+          : current?.status === 'recruiting' ? '참가 승인 완료! 팀 편성·경기 탭에서 파티를 만들거나 가입할 수 있습니다.'
+            : '팀 편성과 경기 진행 상황을 팀 편성·경기 탭에서 확인하세요.';
+  const adminNextStep = waitingApproval > 0
+    ? `확인 대기 ${waitingApproval}명의 참가 신청을 검토하세요.`
+    : current?.status === 'recruiting' ? '참가 신청을 모으고 파티 구성을 진행하세요.'
+      : current?.status === 'closed' ? 'AI 팀 밸런스를 확인하고 팀 편성을 확정하세요.'
+        : current?.status === 'ongoing' ? '체크인과 경기 결과를 확인하세요.'
+          : '대회 진행 현황과 기록을 확인하세요.';
   const filteredRows = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return registrations.filter(row => {
@@ -280,6 +295,21 @@ export default function DestructionMode({ supabase, session, profile }) {
         <span><ShieldCheck size={15}/> 승인 {approved}명</span>
       </div>}
     </div>
+
+    {current && <section className="destruction-user-guide" aria-label="멸망전 진행 안내">
+      <div className="destruction-guide-heading">
+        <div><span className="destruction-guide-kicker">HOW TO PLAY</span><strong>멸망전 진행 안내</strong></div>
+        <span className="destruction-guide-status">{current.status === 'recruiting' ? '참가 모집 중' : current.status === 'closed' ? '모집 마감' : current.status === 'ongoing' ? '대회 진행 중' : current.status === 'finished' ? '대회 종료' : current.status}</span>
+      </div>
+      <ol className="destruction-guide-steps">
+        <li className={mine ? 'complete' : 'current'}><span>1</span><strong>참가 신청</strong><small>Riot ID · 희망 포지션</small></li>
+        <li className={myApproved ? 'complete' : mine ? 'current' : ''}><span>2</span><strong>승인·파티</strong><small>신청 확인 · 5인 파티</small></li>
+        <li className={['closed','ongoing','finished'].includes(current.status) ? 'current' : ''}><span>3</span><strong>AI 팀 편성</strong><small>점수·포지션 자동 균형</small></li>
+        <li className={current.status === 'finished' ? 'complete' : ''}><span>4</span><strong>경기·결과</strong><small>결과 확인 · 자동 진출</small></li>
+      </ol>
+      <p className="destruction-guide-next"><strong>{isAdmin ? '운영진 다음 할 일' : '내 다음 단계'}</strong>{isAdmin ? adminNextStep : participantNextStep}</p>
+      {isAdmin && <div className="destruction-guide-counts"><span>신청 <b>{registrations.length}</b></span><span>승인 <b>{approved}</b></span><span>확인 대기 <b>{waitingApproval}</b></span></div>}
+    </section>}
 
     {current && <nav className="destruction-workspace-tabs" aria-label="멸망전 메뉴">
       <button type="button" className={activeTab === 'participants' ? 'active' : ''} aria-pressed={activeTab === 'participants'} onClick={() => setActiveTab('participants')}><Users size={15}/> 참가 신청·관리</button>
