@@ -1,20 +1,33 @@
-# 롤 멸망전 알림 자동화
+# 멸망전 자동 알림 설정
 
 ## 사이트 내부 알림
-알림은 로그인한 본인 계정에만 표시됩니다. 데이터베이스 트리거가 상태 변경을 감지해 생성하며, 알림 중복은 고유 dedupe key로 차단합니다.
+알림은 로그인한 본인 계정에만 표시됩니다. DB 트리거가 상태 변경을 감지해 생성하며, dedupe key로 중복을 방지합니다.
 
 자동 알림:
-- 참가 신청 접수, 승인, 반려
-- 파티 가입 요청(파티장), 가입 승인·거절(신청자)
-- AI 팀 배정 완료
-- 출석 확인 및 노쇼 처리
-- 참가 모집 마감, 대회 시작, 대회 종료
-- 경기 일정 등록·변경, 경기 시작
-- 상대 팀 결과 확인 요청, 이의 제기, 결과 확정
-- 체크인 시작 15분 전 및 체크인 시작 시점
-- 경기 시작 30분 전 및 5분 전
+- 참가 신청 접수, 승인, 반려 (관리자에게 신규 신청 도착 알림 포함)
+- 파티 가입 요청, 승인, 거절
+- AI 팀 배정, 출석 확인, 노쇼 처리
+- 모집 마감, 대회 시작, 대회 종료
+- 경기 일정 등록·변경, 경기 시작, 결과 확인 요청·이의·확정
+- 체크인 15분 전·시작 시점, 경기 30분 전·5분 전
 
-알림은 읽음/안 읽음 상태를 지원하며, Supabase Realtime으로 새 알림을 갱신합니다.
+## Discord 공개 채널 알림
+공개 채널에는 개인 정보나 참가자별 승인·출석 상태를 전송하지 않습니다. 다음 공용 정보만 발송합니다.
+- 참가 모집 마감 / 대회 시작 / 대회 종료
+- 경기 일정 등록·변경 / 경기 시작 / 경기 결과 확정
 
-## Discord
-기존 `/api/discord-notify`는 관리자가 직접 보내는 공지용 엔드포인트입니다. 자동 Discord 전송은 webhook 설정 상태를 확인하지 못해 이번 변경에서 켜지지 않았습니다. webhook URL을 브라우저나 저장소에 넣지 말고 Vercel 서버 환경 변수 `DISCORD_WEBHOOK_URL`에만 보관해야 합니다.
+DB 트리거가 Discord outbox에 이벤트를 적재하고, Vercel Cron이 1분마다 서버 API를 호출합니다. 전송 실패는 지수형 대기 시간으로 재시도하며, 8회 실패하면 failed 상태로 보관합니다. Discord 멘션은 기본 차단됩니다.
+
+### Vercel 환경변수 (Production)
+Vercel 프로젝트 Settings → Environment Variables에 다음 값을 등록하세요.
+
+- `CRON_SECRET`: Vercel Cron 요청 인증용 긴 무작위 문자열
+- `SUPABASE_SERVICE_ROLE_KEY`: 운영 Supabase 프로젝트의 service_role 비밀 키
+- `DISCORD_EVENT_WEBHOOK_URL`: 멸망전 공지 전용 Discord 채널 Webhook URL
+
+기존 `VITE_SUPABASE_URL`은 Supabase URL로 재사용합니다. `SUPABASE_SERVICE_ROLE_KEY`와 webhook URL은 반드시 Sensitive/Encrypted로 저장하고 브라우저에 노출되는 `VITE_` 접두사를 붙이지 마세요. `DISCORD_TEAM_WEBHOOK_URL`은 기존 내전 팀 결과 채널용이므로 별도로 유지합니다.
+
+Cron endpoint는 `Authorization: Bearer $CRON_SECRET` 요청만 처리합니다. 필요한 환경변수를 모두 등록한 뒤 Production 재배포해야 자동 발송이 시작됩니다. 환경변수가 누락된 상태에서는 발송하지 않고 503을 반환합니다.
+
+## 수동 관리자 공지
+기존 `/api/discord-notify` 엔드포인트는 관리자가 직접 보내는 공지용으로 유지합니다. 자동 이벤트 전송과 별개입니다.
