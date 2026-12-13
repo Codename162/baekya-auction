@@ -67,7 +67,7 @@ begin
   select claimed.id, claimed.title, claimed.content, claimed.kind, claimed.attempts
   from claimed;
 end;
-$;
+$$;
 revoke all on function public.claim_lol_destruction_discord_notifications(integer)
   from public, anon, authenticated;
 grant execute on function public.claim_lol_destruction_discord_notifications(integer)
