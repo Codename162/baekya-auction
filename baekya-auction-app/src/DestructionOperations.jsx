@@ -135,6 +135,17 @@ export default function DestructionOperations({ supabase, session, profile, even
     return { ...party, activeMembers: active, evaluation };
   }), [partyGroups, registrations, activeMember]);
   const readyParties = teamEvaluations.filter(p => p.evaluation.eligible);
+  const pendingPartyRequests = parties.filter(row => row.membership_status === 'pending').length;
+  const checkedInCount = registrations.filter(row => row.verification_status === 'approved' && row.attendance_status === 'checked_in').length;
+  const eligibleApprovedCount = registrations.filter(row => row.verification_status === 'approved' && ['registered','checked_in'].includes(row.attendance_status || 'registered')).length;
+  const finishedMatchCount = matches.filter(match => match.status === 'finished').length;
+  const liveMatchCount = matches.filter(match => match.status === 'live').length;
+  const nextOperation = event.status === 'recruiting'
+    ? (isAdmin && registrations.some(row => row.verification_status === 'pending') ? '참가 신청 검토' : '5인 파티 구성')
+    : event.status === 'closed' && !matches.length ? 'AI 팀 편성 확정 및 대진표 생성'
+      : liveMatchCount ? '경기 결과 제출·상대 팀 확인'
+        : matches.length && finishedMatchCount === matches.length ? '대회 결과 확인 완료'
+          : '체크인 및 경기 일정 확인';
 
   const runRpc = async (name, args, successText) => {
     setBusy(true); setError(''); setNotice('');
@@ -473,6 +484,22 @@ export default function DestructionOperations({ supabase, session, profile, even
   return <div className="destruction-operations">
     {error && <div className="alert">{error}</div>}
     {notice && <div className="success">{notice}</div>}
+    <section className="destruction-flow-overview" aria-label="운영 진행 현황">
+      <div className="destruction-flow-top"><div><span className="destruction-guide-kicker">EVENT WORKFLOW</span><strong>진행 현황</strong></div><span className="destruction-flow-next">다음 단계 · {nextOperation}</span></div>
+      <div className="destruction-flow-metrics">
+        <div><strong>{registrations.length}</strong><span>전체 신청</span></div>
+        <div><strong>{eligibleApprovedCount}</strong><span>참가 가능</span></div>
+        <div><strong>{partyGroups.length}</strong><span>생성 파티</span></div>
+        <div><strong>{readyParties.length}</strong><span>팀 기준 통과</span></div>
+        <div><strong>{checkedInCount}/{eligibleApprovedCount}</strong><span>출석 확인</span></div>
+        <div><strong>{finishedMatchCount}/{matches.length}</strong><span>경기 완료</span></div>
+      </div>
+      {(pendingPartyRequests > 0 || (isAdmin && registrations.some(row => row.verification_status === 'pending'))) && <p className="destruction-flow-alert">
+        {pendingPartyRequests > 0 ? `파티 가입 승인 대기 ${pendingPartyRequests}건` : ''}
+        {pendingPartyRequests > 0 && isAdmin && registrations.some(row => row.verification_status === 'pending') ? ' · ' : ''}
+        {isAdmin && registrations.some(row => row.verification_status === 'pending') ? `참가 신청 검토 대기 ${registrations.filter(row => row.verification_status === 'pending').length}명` : ''}
+      </p>}
+    </section>
 
     <section className="destruction-create destruction-parties">
       <div className="destruction-section-heading"><div><strong><Users size={17}/> 회원 파티 모집</strong><p className="tiny">참가 승인된 회원이 직접 파티를 만들고, 다른 회원의 가입 신청을 승인합니다. 파티 정원은 파티장 포함 5명입니다.</p></div><span className="pill">{partyGroups.length}개 파티</span></div>
