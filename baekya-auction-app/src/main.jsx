@@ -20,6 +20,7 @@ import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './parti
 import { getDiscordAvatarUrl } from './discordAvatar.js';
 import { getAuctionSecondsLeft } from './auctionClock.js';
 import { isNewAuctionHistoryInsert } from './auctionEvents.js';
+import './layout-scale.css';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
