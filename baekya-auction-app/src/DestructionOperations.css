@@ -162,3 +162,13 @@
   .destruction-game-penalties { padding: 10px; }
   .destruction-penalty-grid { margin-right: -2px; }
 }
+
+/* At-a-glance event operations dashboard */
+.destruction-flow-overview{display:grid;gap:12px;padding:15px;border:1px solid rgba(165,151,255,.2);border-radius:14px;background:linear-gradient(145deg,rgba(91,77,170,.12),rgba(7,12,24,.45))}
+.destruction-flow-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.destruction-flow-metrics>div{display:grid;gap:3px;padding:10px;border:1px solid rgba(190,198,230,.1);border-radius:10px;background:rgba(255,255,255,.025)}
+.destruction-flow-metrics strong{font-size:20px;font-variant-numeric:tabular-nums}
+.destruction-flow-metrics span{font-size:10px;color:var(--muted)}
+.destruction-flow-alert{margin:0;padding:9px 11px;border-radius:9px;background:rgba(226,170,75,.09);color:#e9c98f;font-size:11px}
+@media(max-width:760px){.destruction-flow-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.destruction-flow-top{align-items:flex-start;flex-direction:column}}
+@media(max-width:420px){.destruction-flow-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
