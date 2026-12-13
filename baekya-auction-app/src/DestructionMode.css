@@ -131,3 +131,36 @@
 .destruction-panel .alert,.destruction-panel .success{margin:0}
 @media(max-width:760px){.destruction-overview{grid-template-columns:1fr}.destruction-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.destruction-panel{gap:13px;padding:13px}.destruction-panel>.panelhead{align-items:flex-start}.destruction-panel>.panelhead>.btn{flex:none;padding:8px}.destruction-stats{grid-template-columns:1fr}.destruction-stats span{min-height:36px}.destruction-workspace-tabs{grid-template-columns:1fr}.destruction-workspace-tabs button{justify-content:flex-start;min-height:42px}.destruction-apply,.destruction-mine,.destruction-list{padding:13px}.destruction-filters>select{min-height:42px}.destruction-detail{margin-left:0}}
+
+/* Guided, step-by-step participant experience */
+.destruction-user-guide{display:grid;gap:13px;padding:16px;border:1px solid rgba(165,151,255,.2);border-radius:15px;background:linear-gradient(145deg,rgba(91,77,170,.14),rgba(10,17,32,.5))}
+.destruction-guide-heading,.destruction-flow-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.destruction-guide-heading>div,.destruction-flow-top>div{display:grid;gap:3px}
+.destruction-guide-kicker{font-size:9px;letter-spacing:.14em;font-weight:800;color:#a99cff}
+.destruction-guide-heading strong,.destruction-flow-top strong{font-size:15px}
+.destruction-guide-status,.destruction-flow-next{padding:6px 9px;border:1px solid rgba(165,151,255,.2);border-radius:999px;color:#d8d1ff;font-size:11px;font-weight:700}
+.destruction-guide-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.destruction-guide-steps li{display:grid;grid-template-columns:25px 1fr;column-gap:7px;align-items:center;min-width:0;padding:10px;border:1px solid var(--d-line);border-radius:11px;background:rgba(5,10,22,.28)}
+.destruction-guide-steps li>span{grid-row:span 2;display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:rgba(255,255,255,.07);font-size:11px;font-weight:800}
+.destruction-guide-steps li strong{font-size:11px}
+.destruction-guide-steps li small{grid-column:2;color:var(--muted);font-size:9px;line-height:1.4}
+.destruction-guide-steps li.complete{border-color:rgba(84,190,145,.28)}
+.destruction-guide-steps li.complete>span{background:rgba(84,190,145,.18);color:#91e2bc}
+.destruction-guide-steps li.current{border-color:rgba(165,151,255,.4);background:rgba(122,103,221,.1)}
+.destruction-guide-steps li.current>span{background:rgba(139,120,237,.25);color:#d8d1ff}
+.destruction-guide-next{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:10px 12px;border-radius:10px;background:rgba(5,10,22,.35);font-size:12px;color:#dce1f4}
+.destruction-guide-next strong{color:#c7bcff}
+.destruction-guide-counts{display:flex;flex-wrap:wrap;gap:8px}
+.destruction-guide-counts span{padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.045);font-size:11px;color:var(--muted)}
+.destruction-guide-counts b{margin-left:4px;color:#fff}
+@media(max-width:650px){.destruction-guide-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.destruction-guide-heading{align-items:flex-start}.destruction-guide-next{display:grid;gap:4px}}
+
+/* Faster admin review and controlled Riot profile refresh */
+.destruction-bulk-refresh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:10px 0;padding:12px;border:1px solid rgba(165,151,255,.2);border-radius:11px;background:rgba(111,96,190,.07)}
+.destruction-bulk-refresh>div{display:grid;gap:3px}
+.destruction-bulk-refresh strong{font-size:12px}
+.destruction-bulk-refresh small{font-size:10px;color:var(--muted)}
+.destruction-bulk-refresh>.tiny{flex-basis:100%}
+.destruction-quick-review{display:flex;gap:5px;flex-wrap:wrap}
+.destruction-quick-review .btn{padding:6px 9px;font-size:11px}
+@media(max-width:600px){.destruction-bulk-refresh{align-items:stretch}.destruction-bulk-refresh .btn{width:100%;justify-content:center}.destruction-quick-review{width:100%}.destruction-quick-review .btn{flex:1;justify-content:center}}

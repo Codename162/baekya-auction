@@ -162,3 +162,21 @@
   .destruction-game-penalties { padding: 10px; }
   .destruction-penalty-grid { margin-right: -2px; }
 }
+
+/* At-a-glance event operations dashboard */
+.destruction-flow-overview{display:grid;gap:12px;padding:15px;border:1px solid rgba(165,151,255,.2);border-radius:14px;background:linear-gradient(145deg,rgba(91,77,170,.12),rgba(7,12,24,.45))}
+.destruction-flow-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.destruction-flow-metrics>div{display:grid;gap:3px;padding:10px;border:1px solid rgba(190,198,230,.1);border-radius:10px;background:rgba(255,255,255,.025)}
+.destruction-flow-metrics strong{font-size:20px;font-variant-numeric:tabular-nums}
+.destruction-flow-metrics span{font-size:10px;color:var(--muted)}
+.destruction-flow-alert{margin:0;padding:9px 11px;border-radius:9px;background:rgba(226,170,75,.09);color:#e9c98f;font-size:11px}
+@media(max-width:760px){.destruction-flow-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.destruction-flow-top{align-items:flex-start;flex-direction:column}}
+@media(max-width:420px){.destruction-flow-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Task-focused navigation keeps the operations page short and predictable */
+.destruction-ops-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:5px;border:1px solid rgba(190,198,230,.12);border-radius:12px;background:rgba(7,12,24,.5)}
+.destruction-ops-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:42px;padding:8px;border:1px solid transparent;border-radius:9px;background:transparent;color:#aeb8d0;font-size:12px;font-weight:700}
+.destruction-ops-tabs button.active{border-color:rgba(167,153,255,.28);background:rgba(122,103,221,.17);color:#f2efff}
+.destruction-ops-tabs button small{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.08);font-size:10px}
+.destruction-ops-tab-content{display:grid;gap:14px}
+@media(max-width:680px){.destruction-ops-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.destruction-ops-tabs button{justify-content:flex-start}}
