@@ -8,6 +8,16 @@ create index if not exists tournament_results_mvp_user_id_idx
 create index if not exists tournament_results_mvp_player_id_idx
   on public.tournament_results (mvp_player_id) where mvp_player_id is not null;
 
+-- Link legacy MVP text to the matching room member when the name is unambiguous.
+update public.tournament_results tr
+set mvp_player_id = matched.id,
+    mvp_user_id = matched.discord_user_id
+from public.players matched
+where matched.room_id = tr.room_id
+  and lower(trim(matched.name)) = lower(trim(tr.mvp))
+  and nullif(trim(tr.mvp), '') is not null
+  and tr.mvp_player_id is null;
+
 create table if not exists public.tournament_result_participants (
   id uuid primary key default gen_random_uuid(),
   result_id uuid not null references public.tournament_results(id) on delete cascade,
