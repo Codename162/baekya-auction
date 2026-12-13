@@ -11,8 +11,11 @@ const localDateTime = (value) => {
 const emptyResult = () => ({ title: '백야 내전', event_date: dateOnly(), team_a: '', team_b: '', score_a: '0', score_b: '0', mvp: '', notes: '' });
 const emptyAnnouncement = () => ({ title: '', content: '', event_date: '', signup_deadline: '', status: 'draft' });
 
-export default function AdminRecords({ supabase, roomId, room, session, mode, readOnly = false }) {
+export default function AdminRecords({ supabase, roomId, room, rooms = [], session, mode, readOnly = false }) {
   const [results, setResults] = useState([]);
+  const [tournamentRoomId, setTournamentRoomId] = useState(roomId || '');
+  const [mvpMembers, setMvpMembers] = useState([]);
+  const [mvpMembersLoading, setMvpMembersLoading] = useState(false);
   const [announcements, setAnnouncements] = useState([]);
   const [resultForm, setResultForm] = useState(emptyResult());
   const [announcementForm, setAnnouncementForm] = useState(emptyAnnouncement());
@@ -24,12 +27,14 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
   const [notice, setNotice] = useState('');
 
   async function load() {
-    if (!supabase || (!roomId && mode !== 'events')) return;
+    const activeRoomId = mode === 'tournament' ? tournamentRoomId : roomId;
+    if (!activeRoomId && mode === 'tournament') { setResults([]); return; }
+    if (!supabase || (!activeRoomId && mode !== 'events')) return;
     setLoading(true); setError('');
     try {
       const table = mode === 'tournament' ? 'tournament_results' : mode === 'events' ? 'community_announcements' : 'event_announcements';
       let query = supabase.from(table).select('*');
-      if (mode !== 'events') query = query.eq('room_id', roomId);
+      if (mode !== 'events') query = query.eq('room_id', activeRoomId);
       else if (readOnly) query = query.in('status', ['published', 'closed']);
       const { data, error: queryError } = await query.order(mode === 'tournament' ? 'event_date' : 'created_at', { ascending: false });
       if (queryError) throw queryError;
@@ -42,7 +47,33 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
   useEffect(() => {
     setError(''); setNotice(''); setEditingResult(null); setEditingAnnouncement(null);
     setResultForm(emptyResult()); setAnnouncementForm(emptyAnnouncement()); load();
+  }, [roomId, tournamentRoomId, mode]);
+
+  useEffect(() => {
+    if (mode === 'tournament') setTournamentRoomId(roomId || '');
   }, [roomId, mode]);
+
+  useEffect(() => {
+    if (mode !== 'tournament' || !tournamentRoomId || !supabase) {
+      setMvpMembers([]);
+      return;
+    }
+    let cancelled = false;
+    setMvpMembersLoading(true);
+    supabase.from('players').select('*').eq('room_id', tournamentRoomId).order('created_at', { ascending: true })
+      .then(({ data, error: memberError }) => {
+        if (cancelled) return;
+        if (memberError) {
+          setError('선택한 방의 멤버를 불러오지 못했습니다: ' + memberError.message);
+          setMvpMembers([]);
+          return;
+        }
+        setMvpMembers((data || []).filter(member => !['withdrawn', 'removed'].includes(String(member.status || '').toLowerCase())));
+      })
+      .finally(() => { if (!cancelled) setMvpMembersLoading(false); });
+    return () => { cancelled = true; };
+  }, [supabase, mode, tournamentRoomId]);
+
 
   useEffect(() => {
     const watchedTable = mode === 'tournament' ? 'tournament_results' : mode === 'events' ? 'community_announcements' : 'event_announcements';
@@ -51,7 +82,7 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
     };
     window.addEventListener('baekya:data-changed', handleRealtime);
     return () => window.removeEventListener('baekya:data-changed', handleRealtime);
-  }, [supabase, roomId, mode, readOnly]);
+  }, [supabase, roomId, tournamentRoomId, mode, readOnly]);
 
   function resetResult() { setResultForm(emptyResult()); setEditingResult(null); }
   function resetAnnouncement() { setAnnouncementForm(emptyAnnouncement()); setEditingAnnouncement(null); }
@@ -61,10 +92,10 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
     if (!resultForm.team_a.trim() || !resultForm.team_b.trim()) { setError('두 팀 이름을 모두 입력해 주세요.'); return; }
     const a = Number(resultForm.score_a), b = Number(resultForm.score_b);
     if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) { setError('점수는 0 이상의 정수로 입력해 주세요.'); return; }
-    const payload = { room_id: roomId, title: resultForm.title.trim() || '대회 전적', event_date: resultForm.event_date || dateOnly(), team_a: resultForm.team_a.trim(), team_b: resultForm.team_b.trim(), score_a: a, score_b: b, winner: a === b ? '무승부' : a > b ? resultForm.team_a.trim() : resultForm.team_b.trim(), mvp: resultForm.mvp.trim(), notes: resultForm.notes.trim(), created_by: session?.user?.id || null, updated_at: new Date().toISOString() };
+    const payload = { room_id: tournamentRoomId, title: resultForm.title.trim() || '대회 전적', event_date: resultForm.event_date || dateOnly(), team_a: resultForm.team_a.trim(), team_b: resultForm.team_b.trim(), score_a: a, score_b: b, winner: a === b ? '무승부' : a > b ? resultForm.team_a.trim() : resultForm.team_b.trim(), mvp: resultForm.mvp.trim(), notes: resultForm.notes.trim(), created_by: session?.user?.id || null, updated_at: new Date().toISOString() };
     setSaving(true); setError(''); setNotice('');
     try {
-      const query = editingResult ? supabase.from('tournament_results').update(payload).eq('id', editingResult).eq('room_id', roomId) : supabase.from('tournament_results').insert(payload);
+      const query = editingResult ? supabase.from('tournament_results').update(payload).eq('id', editingResult).eq('room_id', tournamentRoomId) : supabase.from('tournament_results').insert(payload);
       const { error: saveError } = await query;
       if (saveError) throw saveError;
       if (session?.access_token) fetch('/api/discord-notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ kind: 'match', title: '대회 전적 업데이트: ' + payload.title, content: payload.team_a + ' ' + payload.score_a + ' : ' + payload.score_b + ' ' + payload.team_b + (payload.mvp ? '\\nMVP: ' + payload.mvp : '') }) }).catch(() => {});
@@ -82,7 +113,7 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
   async function deleteResult(item) {
     if (!window.confirm('「' + item.title + '」 전적을 삭제할까요?')) return;
     setSaving(true); setError(''); setNotice('');
-    const { error: deleteError } = await supabase.from('tournament_results').delete().eq('id', item.id).eq('room_id', roomId);
+    const { error: deleteError } = await supabase.from('tournament_results').delete().eq('id', item.id).eq('room_id', tournamentRoomId);
     setSaving(false);
     if (deleteError) setError('삭제하지 못했습니다: ' + deleteError.message);
     else { setNotice('전적을 삭제했습니다.'); await load(); if (editingResult === item.id) resetResult(); }
@@ -127,6 +158,7 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
 
 
   const isTournament = mode === 'tournament';
+  const tournamentRoom = rooms.find(item => item.id === tournamentRoomId) || room;
   const standings = isTournament ? Object.values(results.reduce((acc, item) => {
     [item.team_a, item.team_b].filter(Boolean).forEach(name => {
       if (!acc[name]) acc[name] = { name, played: 0, wins: 0, draws: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, mvps: 0 };
@@ -142,7 +174,7 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
   }, {})).filter(team => !team.name.startsWith('__mvp__')).sort((a,b) => b.wins-a.wins || b.draws-a.draws || (b.pointsFor-b.pointsAgainst)-(a.pointsFor-a.pointsAgainst)) : [];
   const mvpLeaders = isTournament ? Object.entries(results.reduce((acc, item) => { const name=(item.mvp||'').trim(); if(name) acc[name]=(acc[name]||0)+1; return acc; }, {})).sort((a,b)=>b[1]-a[1]).slice(0,5) : [];
   return <section className="admin-records">
-    <div className="admin-records-heading"><div className="admin-records-icon">{isTournament ? <Trophy size={22}/> : <Megaphone size={22}/>}</div><div><h3>{isTournament ? '대회 전적 관리' : '이벤트 공지 관리'}</h3><p className="tiny">{mode === 'events' ? '전체 서버 공용 게시판 · 경매방/점수방과 독립' : `관리 대상 방: ${room?.name || '미선택'}`} · {readOnly ? '멤버 열람' : '관리자 전용'}</p></div><span className="pill">{isTournament ? results.length + '개 기록' : announcements.length + '개 공지'}</span></div>
+    <div className="admin-records-heading"><div className="admin-records-icon">{isTournament ? <Trophy size={22}/> : <Megaphone size={22}/>}</div><div><h3>{isTournament ? '대회 전적 관리' : '이벤트 공지 관리'}</h3><p className="tiny">{mode === 'events' ? '전체 서버 공용 게시판 · 경매방/점수방과 독립' : `관리 대상 방: ${tournamentRoom?.name || '미선택'}`} · {readOnly ? '멤버 열람' : '관리자 전용'}</p></div><span className="pill">{isTournament ? results.length + '개 기록' : announcements.length + '개 공지'}</span></div>
     {isTournament && results.length > 0 && <div className="tournament-overview">
       <div className="tournament-summary-grid">
         <div className="stat"><small>등록 경기</small><strong>{results.length}</strong><span>현재 방 기준</span></div>
@@ -159,6 +191,15 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
       </div>
     </div>}
     {isTournament ? <>
+      <div className="panel tournament-room-picker">
+        <label>대회 기록 방 선택
+          <select value={tournamentRoomId} onChange={event => { setTournamentRoomId(event.target.value); setEditingResult(null); setResultForm(emptyResult()); setError(''); setNotice(''); }}>
+            <option value="">방을 선택해 주세요</option>
+            {rooms.map(item => <option key={item.id} value={item.id}>{item.name} · {item.room_type === 'balance' ? '점수 팀배정' : '선수 경매'}</option>)}
+          </select>
+        </label>
+        <p className="tiny">선택한 방의 전적만 표시되며, MVP는 해당 방에 등록된 멤버 중에서 선택할 수 있습니다.</p>
+      </div>
       {!readOnly && <form className="panel admin-record-form" onSubmit={saveResult}>
         <div className="panelhead"><div><h3>{editingResult ? '전적 수정' : '전적 등록'}</h3><p className="tiny">경기 결과와 MVP를 저장하면 아래 기록에 반영됩니다.</p></div>{editingResult && <button className="btn ghost" type="button" onClick={resetResult}><X size={15}/> 취소</button>}</div>
         <div className="admin-form-grid">
@@ -168,10 +209,20 @@ export default function AdminRecords({ supabase, roomId, room, session, mode, re
           <label>1팀 점수<input type="number" min="0" step="1" value={resultForm.score_a} onChange={e=>setResultForm(v=>({...v,score_a:e.target.value}))} required/></label>
           <label>2팀 이름<input value={resultForm.team_b} onChange={e=>setResultForm(v=>({...v,team_b:e.target.value}))} placeholder="예: 2팀" maxLength={80} required/></label>
           <label>2팀 점수<input type="number" min="0" step="1" value={resultForm.score_b} onChange={e=>setResultForm(v=>({...v,score_b:e.target.value}))} required/></label>
-          <label className="admin-form-wide">MVP<input value={resultForm.mvp} onChange={e=>setResultForm(v=>({...v,mvp:e.target.value}))} placeholder="MVP 닉네임 (선택)" maxLength={100}/></label>
+          <label className="admin-form-wide">MVP
+            <select value={resultForm.mvp} onChange={e=>setResultForm(v=>({...v,mvp:e.target.value}))} disabled={!tournamentRoomId || mvpMembersLoading || mvpMembers.length === 0}>
+              <option value="">MVP 선택 안 함</option>
+              {resultForm.mvp && !mvpMembers.some(member => String(member.name || member.discord_username || member.riot_id || '').trim() === resultForm.mvp) && <option value={resultForm.mvp}>{resultForm.mvp} · 기존 기록</option>}
+              {mvpMembers.map((member,index) => {
+                const name = String(member.name || member.discord_username || member.riot_id || (member.user_id ? '멤버 ' + member.user_id.slice(0,8) : '이름 없는 멤버')).trim();
+                return <option key={member.id || member.user_id || index} value={name}>{name}</option>;
+              })}
+            </select>
+            <small className="tiny">{!tournamentRoomId ? '먼저 대회 기록 방을 선택해 주세요.' : mvpMembersLoading ? '멤버 목록을 불러오는 중…' : mvpMembers.length ? '선택한 방의 참가 멤버 ' + mvpMembers.length + '명' : '선택한 방에 등록된 멤버가 없습니다.'}</small>
+          </label>
           <label className="admin-form-wide">비고<textarea value={resultForm.notes} onChange={e=>setResultForm(v=>({...v,notes:e.target.value}))} placeholder="세트 결과, 특이사항 등" rows="2" maxLength={1000}/></label>
         </div>
-        <div className="admin-form-actions"><button className="btn primary" type="submit" disabled={saving}><Save size={16}/>{saving ? '저장 중…' : editingResult ? '수정 저장' : '전적 저장'}</button></div>
+        <div className="admin-form-actions"><button className="btn primary" type="submit" disabled={saving || !tournamentRoomId}><Save size={16}/>{saving ? '저장 중…' : editingResult ? '수정 저장' : '전적 저장'}</button></div>
       </form>}
       <div className="panel"><div className="panelhead"><h3>등록된 전적</h3><button type="button" className="btn ghost" onClick={load} disabled={loading}><CalendarDays size={15}/> 새로고침</button></div>
         {loading ? <p className="muted">불러오는 중…</p> : results.length ? <div className="admin-record-list">{results.map(item=><article className="admin-record-card" key={item.id}><div className="admin-record-card-top"><span className="pill">{item.event_date}</span><span className="tiny">{item.title}</span></div><div className="admin-match-score"><strong>{item.team_a}</strong><b>{item.score_a} : {item.score_b}</b><strong>{item.team_b}</strong></div><p className="admin-record-winner">{item.winner === '무승부' ? '무승부' : '승리: ' + (item.winner || '미정')}{item.mvp ? ' · MVP ' + item.mvp : ''}</p>{item.notes && <p className="admin-record-notes">{item.notes}</p>}{!readOnly && <div className="admin-form-actions"><button className="btn ghost" type="button" disabled={saving} onClick={()=>editResult(item)}><Edit3 size={15}/> 수정</button><button className="btn danger" type="button" disabled={saving} onClick={()=>deleteResult(item)}><Trash2 size={15}/> 삭제</button></div>}</article>)}</div> : <div className="empty">아직 전적이 없습니다.</div>}
