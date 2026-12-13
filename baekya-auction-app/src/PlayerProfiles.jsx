@@ -239,6 +239,8 @@ function DiscordAvatar({ profile, authUser = null, name = '', className = 'profi
 export default function PlayerProfiles({ supabase, roomId, room, players = [], teams = [], history = [], isAdmin = false, session = null, onRefresh }) {
   const [tournamentResults, setTournamentResults] = useState([]);
   const [search, setSearch] = useState('');
+  const [gameFilter, setGameFilter] = useState('전체');
+  const [selectedMember, setSelectedMember] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -400,6 +402,27 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   }, [supabase, roomId]);
 
   const filteredAdminProfiles = useMemo(() => adminProfiles.filter(member => (member.discord_username || '').toLowerCase().includes(adminSearch.trim().toLowerCase())), [adminProfiles, adminSearch]);
+  const directoryMembers = useMemo(() => {
+    const grouped = new Map();
+    roomGroups.forEach(roomItem => roomItem.players.forEach(player => {
+      const key = player.discord_user_id || 'player:' + player.id;
+      const account = globalProfiles[player.discord_user_id] || null;
+      const current = grouped.get(key) || { id:key, discord_user_id:player.discord_user_id || '', name:account?.discord_username || player.name || '이름 없는 멤버', avatar:account, games:profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles}), rooms:[], isCaptain:false };
+      current.rooms.push({id:roomItem.id,name:roomItem.name,game:roomItem.game || '게임 미지정',status:player.status || 'unknown',isCaptain:!!player.is_captain});
+      current.isCaptain = current.isCaptain || !!player.is_captain;
+      if (!current.avatar && account) current.avatar = account;
+      if (!current.games.length) current.games = profileGames({game_profiles:player.game_profiles});
+      grouped.set(key,current);
+    }));
+    return [...grouped.values()].filter(member => member.name.toLowerCase().includes(search.trim().toLowerCase()))
+      .filter(member => gameFilter === '전체' || member.games.some(game => game.game === gameFilter))
+      .sort((a,b) => a.name.localeCompare(b.name,'ko'));
+  }, [roomGroups,globalProfiles,search,gameFilter]);
+  const directoryGameOptions = useMemo(() => ['전체',...new Set(roomGroups.flatMap(group => group.players.flatMap(player => {
+    const account=globalProfiles[player.discord_user_id];
+    return profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles}).map(game=>game.game);
+  })))], [roomGroups,globalProfiles]);
+
   const adminPageCount = Math.max(1, Math.ceil(filteredAdminProfiles.length / ADMIN_PAGE_SIZE));
   const visibleAdminProfiles = filteredAdminProfiles.slice((adminPage - 1) * ADMIN_PAGE_SIZE, adminPage * ADMIN_PAGE_SIZE);
 
@@ -501,6 +524,28 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
         <GameProfileEditor games={myGames} onChange={next => { myProfileDirtyRef.current = true; setMyGames(next); setMySaveNotice(''); }} busy={busyId === 'me'} onSave={saveMyProfile} saveNotice={mySaveNotice} allowGradeEdit={isAdmin} editorTitle="내 게임 프로필 편집" editorDescription="게임을 선택해 티어와 포지션을 입력하세요. 수정 후 변경사항 저장을 누르면 완료됩니다." saveLabel="내 프로필 저장"/>
       </> : <p className="muted">저장된 프로필을 불러오는 중…</p>}
     </div>
+    <section className="member-directory">
+      <div className="member-directory-heading"><div><p className="eyebrow">BAEKYA MEMBER DIRECTORY</p><h3>멤버 프로필 둘러보기</h3><p className="tiny">멤버를 선택하면 게임별 정보와 백야 활동 내역을 자세히 볼 수 있습니다.</p></div><span className="pill">{directoryMembers.length}명</span></div>
+      <div className="member-game-filters" role="group" aria-label="게임별 프로필 필터">{directoryGameOptions.map(game=><button type="button" key={game} className={'profile-filter '+(gameFilter===game?'active':'')} onClick={()=>setGameFilter(game)}>{game}</button>)}</div>
+      {directoryMembers.length ? <div className="member-directory-grid">{directoryMembers.map(member=><button type="button" className="member-directory-card" key={member.id} onClick={()=>setSelectedMember(member)}>
+        <span className="member-directory-card-top"><DiscordAvatar profile={member.avatar} name={member.name}/><span className="member-detail-arrow">↗</span></span>
+        <strong>{member.name}</strong><span className="member-directory-meta">{member.isCaptain?'팀장 경험 있음':'백야 멤버'} · {member.rooms.length}개 방 참여</span>
+        <span className="member-directory-game-tags">{member.games.length?member.games.slice(0,3).map(game=><i key={game.game}>{game.game}</i>):<i>프로필 준비 중</i>}</span>
+        <span className="member-directory-card-foot">상세 프로필 보기 <b>→</b></span>
+      </button>)}</div>:<div className="empty">조건에 맞는 멤버가 없습니다.</div>}
+    </section>
+    {selectedMember && <div className="member-detail-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setSelectedMember(null);}}>
+      <section className="member-detail-panel" role="dialog" aria-modal="true" aria-label={selectedMember.name+' 상세 프로필'}>
+        <div className="member-detail-header"><div className="member-detail-identity"><DiscordAvatar profile={selectedMember.avatar} name={selectedMember.name} className="member-detail-avatar"/><div><p className="eyebrow">BAEKYA PLAYER PROFILE</p><h3>{selectedMember.name}</h3><span>{selectedMember.discord_user_id?'백야 계정 연동 멤버':'경매 참가 기록 기반 멤버'}</span></div></div><button type="button" className="btn ghost" onClick={()=>setSelectedMember(null)}>닫기 ✕</button></div>
+        <div className="member-detail-summary"><div><small>참여한 방</small><strong>{selectedMember.rooms.length}</strong></div><div><small>등록 게임</small><strong>{selectedMember.games.length}</strong></div><div><small>팀장 참여</small><strong>{selectedMember.rooms.filter(room=>room.isCaptain).length}</strong></div></div>
+        <div className="member-detail-section"><div className="member-detail-section-title"><h4>게임별 프로필</h4><span>{selectedMember.games.length}개</span></div>
+          {selectedMember.games.length?<div className="member-detail-game-grid">{selectedMember.games.map(game=><article className="member-detail-game" key={game.game}><div className="member-detail-game-top"><strong>{game.game}</strong>{game.grade&&<span className={'profile-admin-grade grade-'+game.grade}>{game.grade==='GOD'?'GOD':game.grade+' 등급'}</span>}</div><div className="member-detail-rank">{gameTier(game)||'티어 미등록'}</div><dl>
+            {game.position&&<div><dt>주 포지션</dt><dd>{game.position}</dd></div>}{game.secondaryPosition&&<div><dt>부 포지션</dt><dd>{game.secondaryPosition}</dd></div>}{game.riotId&&<div><dt>Riot ID</dt><dd>{game.riotId}</dd></div>}{game.favorites&&<div><dt>{FAVORITE_LABEL[game.game]||'선호 항목'}</dt><dd>{Array.isArray(game.favorites)?game.favorites.join(' · '):game.favorites}</dd></div>}{game.notes&&<div><dt>소개</dt><dd>{game.notes}</dd></div>}
+          </dl></article>)}</div>:<div className="empty">아직 공개할 게임 프로필이 등록되지 않았습니다.</div>}
+        </div>
+        <div className="member-detail-section"><div className="member-detail-section-title"><h4>백야 활동 기록</h4><span>{selectedMember.rooms.length}개 방</span></div><div className="member-detail-room-list">{selectedMember.rooms.map((room,index)=><div className="member-detail-room" key={room.id+'-'+index}><div><strong>{room.name}</strong><span>{room.game} · {room.isCaptain?'팀장':'선수'}</span></div><span className={'room-participant-status status-'+room.status}>{({available:'대기',pending:'승인 대기',auctioning:'경매 중',sold:'낙찰',passed:'유찰',withdrawn:'취소'})[room.status]||'참가'}</span></div>)}</div></div>
+      </section>
+    </div>}
     <div className="profile-tools panel">
       <label className="profile-search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="선수 닉네임 검색" aria-label="선수 닉네임 검색"/></label>
     </div>
