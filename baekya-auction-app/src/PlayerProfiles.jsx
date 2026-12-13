@@ -240,6 +240,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   const [tournamentResults, setTournamentResults] = useState([]);
   const [careerResults, setCareerResults] = useState([]);
   const [careerParticipants, setCareerParticipants] = useState([]);
+  const [careerPodiums, setCareerPodiums] = useState([]);
   const [search, setSearch] = useState('');
   const [gameFilter, setGameFilter] = useState('전체');
   const [selectedMember, setSelectedMember] = useState(null);
@@ -385,21 +386,23 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     let cancelled = false;
     async function loadCareerRecords() {
       if (!supabase) return;
-      const [{ data: resultRows, error: resultError }, { data: participantRows, error: participantError }] = await Promise.all([
+      const [{ data: resultRows, error: resultError }, { data: participantRows, error: participantError }, { data: podiumRows, error: podiumError }] = await Promise.all([
         supabase.from('tournament_results').select('id,room_id,title,event_date,team_a,team_b,winner,mvp,mvp_user_id,mvp_player_id').order('event_date', { ascending: false }),
-        supabase.from('tournament_result_participants').select('result_id,room_id,player_id,user_id,member_name,team_name,outcome,created_at').order('created_at', { ascending: false })
+        supabase.from('tournament_result_participants').select('result_id,room_id,player_id,user_id,member_name,team_name,outcome,created_at').order('created_at', { ascending: false }),
+        supabase.from('tournament_podiums').select('id,room_id,tournament_name,event_date,first_team,second_team,third_team').order('event_date', { ascending: false })
       ]);
       if (cancelled) return;
-      if (resultError || participantError) {
-        setError('개인 대회 기록을 불러오지 못했습니다: ' + (resultError || participantError).message);
+      if (resultError || participantError || podiumError) {
+        setError('개인 대회 기록을 불러오지 못했습니다: ' + (resultError || participantError || podiumError).message);
         return;
       }
       setCareerResults(resultRows || []);
       setCareerParticipants(participantRows || []);
+      setCareerPodiums(podiumRows || []);
     }
     loadCareerRecords();
     const handleRealtime = event => {
-      if (['tournament_results', 'tournament_result_participants'].includes(event.detail?.table)) loadCareerRecords();
+      if (['tournament_results', 'tournament_result_participants', 'tournament_podiums'].includes(event.detail?.table)) loadCareerRecords();
     };
     window.addEventListener('baekya:data-changed', handleRealtime);
     return () => { cancelled = true; window.removeEventListener('baekya:data-changed', handleRealtime); };
@@ -461,12 +464,18 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     const mvpHistory = careerResults.filter(result => selectedMember.discord_user_id
       ? result.mvp_user_id === selectedMember.discord_user_id
       : playerIds.includes(result.mvp_player_id));
+    const memberPodiums = careerPodiums.filter(podium => memberRows.some(row => {
+      if (row.room_id !== podium.room_id) return false;
+      const match = resultById.get(row.result_id);
+      const sameEvent = match && (match.title === podium.tournament_name || match.title.includes(podium.tournament_name) || podium.tournament_name.includes(match.title));
+      return sameEvent && [podium.first_team, podium.second_team, podium.third_team].filter(Boolean).includes(row.team_name);
+    })).map(podium => ({ ...podium, place: memberRows.some(row => row.room_id === podium.room_id && row.team_name === podium.first_team) ? 1 : memberRows.some(row => row.room_id === podium.room_id && row.team_name === podium.second_team) ? 2 : 3 }));
     const wins = memberRows.filter(row => row.outcome === 'win').length;
     const losses = memberRows.filter(row => row.outcome === 'loss').length;
     const draws = memberRows.filter(row => row.outcome === 'draw').length;
     const total = wins + losses + draws;
-    return { total, wins, losses, draws, winRate: total ? Math.round(wins / total * 100) : 0, mvps: mvpHistory.length, matchHistory: matchHistory.slice(0, 8), mvpHistory: mvpHistory.slice(0, 8) };
-  }, [selectedMember, careerParticipants, careerResults]);
+    return { total, wins, losses, draws, winRate: total ? Math.round(wins / total * 100) : 0, mvps: mvpHistory.length, matchHistory: matchHistory.slice(0, 8), mvpHistory: mvpHistory.slice(0, 8), podiumHistory: memberPodiums.slice(0, 8) };
+  }, [selectedMember, careerParticipants, careerResults, careerPodiums]);
 
   const adminPageCount = Math.max(1, Math.ceil(filteredAdminProfiles.length / ADMIN_PAGE_SIZE));
   const visibleAdminProfiles = filteredAdminProfiles.slice((adminPage - 1) * ADMIN_PAGE_SIZE, adminPage * ADMIN_PAGE_SIZE);
@@ -592,6 +601,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
             <div><small>승률</small><strong>{selectedMemberCareer?.winRate || 0}%</strong></div>
             <div className="member-career-mvp"><small>MVP 수상</small><strong>{selectedMemberCareer?.mvps || 0}회</strong></div>
           </div>
+          {selectedMemberCareer?.podiumHistory.length > 0 && <div className="member-career-podiums"><strong>대회 입상 기록</strong>{selectedMemberCareer.podiumHistory.map(item=><span key={item.id}>{item.place===1?'🥇 우승':item.place===2?'🥈 준우승':'🥉 3위'} · {item.tournament_name} · {item.event_date}</span>)}</div>}
           <div className="member-career-history-grid">
             <div><strong>최근 참가 경기</strong>{selectedMemberCareer?.matchHistory.length ? selectedMemberCareer.matchHistory.map(row=><article key={row.result_id}><span>{row.result.title}</span><small>{row.result.event_date} · {row.team_name} · {row.outcome==='win'?'승리':row.outcome==='draw'?'무승부':'패배'}</small></article>) : <p className="tiny">연결된 참가 기록이 아직 없습니다.</p>}</div>
             <div><strong>MVP 수상 이력</strong>{selectedMemberCareer?.mvpHistory.length ? selectedMemberCareer.mvpHistory.map(row=><article key={row.id}><span>{row.title}</span><small>{row.event_date} · {row.mvp}</small></article>) : <p className="tiny">아직 MVP 수상 기록이 없습니다.</p>}</div>
