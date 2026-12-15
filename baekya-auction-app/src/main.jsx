@@ -83,6 +83,7 @@ function App() {
   const [celebration, setCelebration] = useState(false);
   const loadAllRequestRef = useRef(0);
   const realtimeRefreshTimerRef = useRef(null);
+  const roomDirectoryRefreshTimerRef = useRef(null);
   const realtimePendingTablesRef = useRef(new Set());
   const handledAuctionHistoryIdsRef = useRef(new Set());
   const celebrationTimerRef = useRef(null);
@@ -483,9 +484,9 @@ function App() {
     // created/renamed rooms, but changes to another room only refresh this small list.
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, payload => {
       const changedRoomId = payload.new?.id || payload.old?.id;
-      if (changedRoomId && changedRoomId !== roomId && !realtimeRefreshTimerRef.current) {
-        realtimeRefreshTimerRef.current = window.setTimeout(() => {
-          realtimeRefreshTimerRef.current = null;
+      if (changedRoomId && changedRoomId !== roomId && !roomDirectoryRefreshTimerRef.current) {
+        roomDirectoryRefreshTimerRef.current = window.setTimeout(() => {
+          roomDirectoryRefreshTimerRef.current = null;
           refreshRooms().catch(refreshError => {
             setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
           });
@@ -534,10 +535,12 @@ function App() {
     channel.subscribe();
     return () => {
       if (realtimeRefreshTimerRef.current) window.clearTimeout(realtimeRefreshTimerRef.current);
+      if (roomDirectoryRefreshTimerRef.current) window.clearTimeout(roomDirectoryRefreshTimerRef.current);
       if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
       celebrationTimerRef.current = null;
       setCelebration(false);
       realtimeRefreshTimerRef.current = null;
+      roomDirectoryRefreshTimerRef.current = null;
       realtimePendingTablesRef.current.clear();
       supabase.removeChannel(channel);
     };
