@@ -28,7 +28,7 @@ const errorMessage = (code) => ({
   event_not_open: '현재 참가 신청을 받지 않는 대회입니다.',
   riot_api_unavailable: 'Riot API에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
   registration_save_failed: '조회는 완료했지만 참가 신청 저장에 실패했습니다.',
-  preferred_positions_required: '희망 포지션을 최소 1개 선택해 주세요.',
+  preferred_positions_required: '참가 포지션을 하나 선택해 주세요.',
   riot_account_linked_to_other_user: '이 Riot 계정은 이미 다른 Discord 계정에 연결되어 있습니다.',
   riot_account_change_requires_admin: '연결된 Riot 계정이 있습니다. 계정 변경은 운영진에게 요청해 주세요.',
   riot_account_already_registered: '같은 Riot 계정이 이미 이 대회에 등록되어 있습니다.',
@@ -55,8 +55,6 @@ export default function DestructionMode({ supabase, session, profile }) {
   const [season, setSeason] = useState('현재 시즌');
   const [riotId, setRiotId] = useState('');
   const [preferredPositions, setPreferredPositions] = useState([]);
-  const [positionDraft, setPositionDraft] = useState([]);
-  const [editingPositions, setEditingPositions] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [expanded, setExpanded] = useState({});
@@ -185,33 +183,9 @@ export default function DestructionMode({ supabase, session, profile }) {
     setBusy(false);
   };
 
-  const savePreferredPositions = async () => {
-    if (!mine?.id || positionDraft.length < 1 || positionDraft.length > 2) {
-      setError('희망 포지션을 1개 이상, 최대 2개 선택해 주세요.');
-      return;
-    }
-    setBusy(true); setError(''); setNotice('');
-    const { error: saveError } = await supabase.rpc('update_lol_destruction_preferred_positions', {
-      p_registration_id: mine.id,
-      p_positions: positionDraft,
-    });
-    if (saveError) {
-      setError(saveError.message.includes('position_edit_closed')
-        ? '팀 편성이 시작되어 희망 포지션을 변경할 수 없습니다.'
-        : saveError.message.includes('invalid_positions')
-          ? '희망 포지션은 1~2개 선택해 주세요.'
-          : '희망 포지션 저장에 실패했습니다: ' + saveError.message);
-    } else {
-      setNotice('희망 포지션을 저장했습니다. AI 팀 편성에 변경 내용이 반영됩니다.');
-      setEditingPositions(false);
-      await load(selected);
-    }
-    setBusy(false);
-  };
-
   const apply = async event => {
     event.preventDefault();
-    if (!selected || !riotId.trim() || preferredPositions.length === 0) return;
+    if (!selected || !riotId.trim() || preferredPositions.length !== 1) return;
     setBusy(true); setError(''); setNotice('');
     const { data, error: invokeError } = await supabase.functions.invoke('riot-profile-sync', {
       body: { action: 'register', eventId: selected, riotId: riotId.trim(), preferredPositions },
@@ -373,16 +347,16 @@ export default function DestructionMode({ supabase, session, profile }) {
       <strong><UserPlus size={17}/> Riot 계정 연결 및 참가 신청</strong>
       <label className="field">라이엇 ID<input value={riotId} onChange={e => setRiotId(e.target.value)} placeholder="게임이름#태그" minLength={3} maxLength={80} required/></label>
       <div className="field">
-        <span>희망 포지션 (최대 2개)</span>
+        <span>참가 포지션 (1개 필수)</span>
         <div className="destruction-position-options">
           {['TOP','JUNGLE','MID','ADC','SUPPORT'].map(position => (
-            <button key={position} type="button" className={preferredPositions.includes(position) ? 'selected' : ''} onClick={() => setPreferredPositions(prev => prev.includes(position) ? prev.filter(item => item !== position) : prev.length < 2 ? [...prev, position] : prev)}>
+            <button key={position} type="button" className={preferredPositions[0] === position ? 'selected' : ''} aria-pressed={preferredPositions[0] === position} onClick={() => setPreferredPositions([position])}>
               {({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position]}
-              {preferredPositions.includes(position) && <Check size={13}/>}
+              {preferredPositions[0] === position && <Check size={13}/>}
             </button>
           ))}
         </div>
-        <small className="tiny">선택한 순서대로 1지망·2지망으로 반영합니다. AI 팀 편성 시 파티는 유지하면서 포지션과 팀 점수를 균형 있게 배정합니다.</small>
+        <small className="tiny">선택한 한 포지션을 기준으로 AI가 팀을 편성합니다.</small>
       </div>
       <p className="tiny">신청하면 Riot API에서 현재 티어·LP·이번 시즌 솔로 랭크 판수와 누적 승패를 조회합니다. 시즌 최고 티어는 연동 후 조회 때마다 기록해 누적하며, 판수는 솔로 랭크만 계산합니다. Riot 계정은 현재 로그인한 Discord 계정에 연결됩니다.</p>
       <button className="btn primary" disabled={busy || !riotId.trim() || preferredPositions.length === 0}>{busy ? 'Riot 정보 조회 중…' : '정보 조회 후 참가 신청'}</button>
@@ -391,27 +365,7 @@ export default function DestructionMode({ supabase, session, profile }) {
     {mine && <div className="destruction-mine">
       <strong>내 참가 신청</strong>
       <span>{mine.riot_id} · 현재 {mine.tier} · 시즌 최고 {mine.peak_tier || mine.tier}</span>
-      <span>희망 포지션: {(mine.preferred_positions || []).map(position => ({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position] || position).join(' · ') || '미설정'}</span>
-      {current?.status === 'recruiting' && <>
-        {!editingPositions
-          ? <button className="btn ghost" type="button" onClick={() => { setPositionDraft(mine.preferred_positions || []); setEditingPositions(true); }}>희망 포지션 변경</button>
-          : <div className="field">
-              <span>희망 포지션 변경 (최대 2개)</span>
-              <div className="destruction-position-options">
-                {['TOP','JUNGLE','MID','ADC','SUPPORT'].map(position => (
-                  <button key={position} type="button" className={positionDraft.includes(position) ? 'selected' : ''} onClick={() => setPositionDraft(prev => prev.includes(position) ? prev.filter(item => item !== position) : prev.length < 2 ? [...prev, position] : prev)}>
-                    {({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position]}
-                    {positionDraft.includes(position) && <Check size={13}/>}
-                  </button>
-                ))}
-              </div>
-              <small className="tiny">선택 순서가 1지망·2지망으로 적용됩니다. 모집 마감 전까지 변경할 수 있습니다.</small>
-              <div className="destruction-inline-actions">
-                <button className="btn primary" type="button" disabled={busy || positionDraft.length === 0} onClick={savePreferredPositions}>포지션 저장</button>
-                <button className="btn ghost" type="button" disabled={busy} onClick={() => setEditingPositions(false)}>취소</button>
-              </div>
-            </div>}
-      </>}
+      <span>참가 포지션: {({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[(mine.preferred_positions || [])[0]] || '미설정'}</span>
       <span>랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
       <span className={'event-status ' + mine.verification_status}>{STATUS_LABELS[mine.verification_status]}</span>
       <span className="tiny">Riot 공개 API로 조회한 계정 정보이며, 계정 소유 여부를 별도로 인증한 것은 아닙니다.</span>
