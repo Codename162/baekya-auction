@@ -57,9 +57,21 @@ begin
   from ranked_teams
   where t.id = ranked_teams.id;
 
+  select v_result || jsonb_build_object(
+    'teams',
+    coalesce(
+      jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) order by t.created_at, t.id),
+      '[]'::jsonb
+    )
+  )
+  into v_result
+  from public.lol_destruction_teams t
+  where t.event_id = p_event_id;
+
   return v_result || jsonb_build_object('assignment_mode', 'random');
 end;
-$$;
+$;
 
+revoke all on function public.apply_lol_destruction_ai_teams(uuid, jsonb) from public, authenticated;
 revoke all on function public.apply_lol_destruction_random_teams(uuid, jsonb) from public;
 grant execute on function public.apply_lol_destruction_random_teams(uuid, jsonb) to authenticated;
