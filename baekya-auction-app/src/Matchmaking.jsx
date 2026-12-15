@@ -190,7 +190,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     }),'방장 포지션을 저장했습니다.');
     setApplyRoomId(null);
   };
-n  const apply = roomId => {
+  const apply = roomId => {
     const room=rooms.find(item=>item.id===roomId);
     const positions=positionChoices[roomId] || {};
     if(POSITION_OPTIONS[room?.game]?.length && !positions.primary) {
