@@ -10,7 +10,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $random_team_function$
 declare
   v_result jsonb;
   v_party_captains jsonb := '{}'::jsonb;
@@ -70,7 +70,7 @@ begin
 
   return v_result || jsonb_build_object('assignment_mode', 'random');
 end;
-$;
+$random_team_function$;
 
 revoke all on function public.apply_lol_destruction_ai_teams(uuid, jsonb) from public, authenticated;
 revoke all on function public.apply_lol_destruction_random_teams(uuid, jsonb) from public;
