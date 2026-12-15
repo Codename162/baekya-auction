@@ -598,7 +598,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     </section>
 
     <section className="destruction-create destruction-bracket">
-      <div className="destruction-section-heading"><div><strong><Trophy size={17}/> 대진표 및 경기 결과</strong><p className="tiny">AI 편성 팀으로 단판 토너먼트를 생성합니다. 참가자는 결과를 제출하고 상대 팀이 확인하면 승리팀이 자동 진출합니다.</p></div>
+      <div className="destruction-section-heading"><div><strong><Trophy size={17}/> 대진표 및 경기 결과</strong><p className="tiny">확정된 팀으로 단판 토너먼트를 생성합니다. 참가자는 결과를 제출하고 상대 팀이 확인하면 승리팀이 자동 진출합니다.</p></div>
         {isAdmin && <div className="destruction-inline-actions">
           {event.status === 'recruiting' && <button className="btn ghost" type="button" disabled={busy} onClick={() => setEventStatus('closed')}>모집 마감</button>}
           {event.status === 'closed' && <button className="btn ghost" type="button" disabled={busy} onClick={() => setEventStatus('ongoing')}>대회 시작</button>}
