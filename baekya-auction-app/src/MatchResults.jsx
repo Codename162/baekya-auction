@@ -21,6 +21,7 @@ function getStreaks(results) {
 
 export default function MatchResults({ supabase, room, canManage, onSaved }) {
   const [results, setResults] = useState([]);
+  const [auditHistory, setAuditHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
@@ -37,13 +38,20 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
   const loadResults = useCallback(async () => {
     setLoading(true);
     setError('');
-    const { data, error: loadError } = await supabase.from('community_match_round_results')
+    const resultQuery = supabase.from('community_match_round_results')
       .select('id,round_number,round_label,played_at,team_a_number,team_b_number,winner_team_number,created_at')
       .eq('match_room_id', room.id).order('round_number', { ascending: true });
-    if (loadError) setError('경기 기록을 불러오지 못했습니다: ' + loadError.message);
-    else setResults(data || []);
+    const auditQuery = canManage
+      ? supabase.from('community_match_round_result_audit')
+          .select('id,result_id,action,old_values,new_values,created_at')
+          .eq('match_room_id', room.id).order('created_at', { ascending: false }).limit(20)
+      : Promise.resolve({ data: [], error: null });
+    const [resultResponse, auditResponse] = await Promise.all([resultQuery, auditQuery]);
+    if (resultResponse.error) setError('경기 기록을 불러오지 못했습니다: ' + resultResponse.error.message);
+    else setResults(resultResponse.data || []);
+    if (!auditResponse.error) setAuditHistory(auditResponse.data || []);
     setLoading(false);
-  }, [supabase, room.id]);
+  }, [supabase, room.id, canManage]);
 
   useEffect(() => { loadResults(); }, [loadResults]);
 
@@ -169,14 +177,12 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
       <div className="match-result-heading">
         <h4><Trophy size={16} /> 내전 경기 기록</h4><span className="tiny">총 {results.length}경기 등록</span>
       </div>
-
       <div className="match-result-standings">
         <h5>팀별 누적 전적</h5>
         <div className="match-result-standings-grid">
           {standings.map(row => <div className="match-result-standing" key={row.team}>
             <div className="match-result-standing-title">
-              <strong>{row.rank}위{row.tied ? ' · 공동' : ''} {row.team}팀</strong>
-              <span>{row.wins}승 {row.losses}패</span>
+              <strong>{row.rank}위{row.tied ? ' · 공동' : ''} {row.team}팀</strong><span>{row.wins}승 {row.losses}패</span>
             </div>
             <small>{row.games ? (row.wins / row.games * 100).toFixed(1) : '0.0'}% 승률 · {row.games}경기</small>
             <small className={row.streak?.type === '승' ? 'match-result-streak win' : 'match-result-streak'}>
@@ -185,7 +191,6 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
           </div>)}
         </div>
       </div>
-
       {headToHead.length > 0 && <div className="match-result-head-to-head">
         <h5><Swords size={14} /> 팀 간 상대 전적</h5>
         <div className="match-result-head-to-head-list">
@@ -195,7 +200,6 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
           </div>)}
         </div>
       </div>}
-
       {results.length > 0 && <div className="match-result-history">
         <div className="match-result-history-heading">
           <h5><History size={14} /> 경기 기록</h5>
@@ -243,7 +247,21 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
           </form>}
         </div>)}
       </div>}
-
+      {canManage && auditHistory.length > 0 && <div className="match-result-audit">
+        <h5><History size={14} /> 변경 이력 (최근 20건)</h5>
+        {auditHistory.map(entry => {
+          const old = entry.old_values || {};
+          const current = entry.new_values || {};
+          return <div className="match-result-audit-row" key={entry.id}>
+            <strong>{old.round_label || '경기 기록'}</strong>
+            <span>{entry.action === 'updated' ? '수정됨' : '삭제됨'}</span>
+            <small>{entry.action === 'updated'
+              ? old.team_a_number + '팀 vs ' + old.team_b_number + '팀 → ' + current.team_a_number + '팀 vs ' + current.team_b_number + '팀 · ' + current.winner_team_number + '팀 승리'
+              : old.team_a_number + '팀 vs ' + old.team_b_number + '팀 · ' + old.winner_team_number + '팀 승리'}</small>
+            <small>{new Date(entry.created_at).toLocaleString('ko-KR')}</small>
+          </div>;
+        })}
+      </div>}
       {canEditResults && <form onSubmit={saveResult} className="match-result-form">
         <h5>새 경기 결과 등록 · {nextRound}회차</h5>
         <label className="field">경기 날짜 및 시간
@@ -272,7 +290,6 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
         </div>
         <button className="btn primary" type="submit" disabled={saving}><Save size={15} /> {saving ? '저장 중…' : '경기 결과 저장'}</button>
       </form>}
-
       {error && <p className="match-result-error">{error}</p>}
       {notice && <p className="match-result-notice" role="status">{notice}</p>}
       {!canEditResults && !results.length && <p className="tiny">경기 결과는 내전 시작 후 확인할 수 있습니다.</p>}
