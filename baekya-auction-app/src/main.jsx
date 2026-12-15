@@ -459,19 +459,31 @@ function App() {
   ]);
 
   useEffect(() => {
-    if (!supabase || !session) return;
-    const tables = [
-      'rooms', 'teams', 'players', 'bids', 'auction_history', 'profiles',
-      'community_announcements', 'event_announcements', 'tournament_results',
-      'tournament_matches', 'spectator_events', 'spectator_predictions',
-      'spectator_point_awards', 'room_access_requests', 'room_backups',
-      'room_audit_logs', 'tournament_applications', 'tournaments',
-      'auction_settings_history'
+    if (!supabase || !session?.user?.id) return;
+    // Room-owned rows are filtered at the Realtime server so activity in
+    // unrelated rooms does not fan out into this browser or trigger full reloads.
+    const subscriptions = [
+      ['rooms', 'id', roomId],
+      ['teams', 'room_id', roomId],
+      ['players', 'room_id', roomId],
+      ['bids', 'room_id', roomId],
+      ['auction_history', 'room_id', roomId],
+      ['room_access_requests', 'room_id', roomId],
+      ['profiles', 'id', session.user.id],
+      ['community_announcements'], ['event_announcements'],
+      ['tournament_results'], ['tournament_matches'],
+      ['spectator_events'], ['spectator_predictions'],
+      ['spectator_point_awards'], ['room_backups'],
+      ['room_audit_logs'], ['tournament_applications'],
+      ['tournaments'], ['auction_settings_history']
     ];
-    const coreTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'profiles', 'room_access_requests']);
-    const channel = supabase.channel('baekya-app-live-data');
-    tables.forEach(table => {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table }, payload => {
+    const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'room_access_requests', 'profiles']);
+    const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
+    subscriptions.forEach(([table, filterColumn, filterValue]) => {
+      if (filterColumn && !filterValue) return;
+      const config = { event: '*', schema: 'public', table };
+      if (filterColumn) config.filter = filterColumn + '=eq.' + filterValue;
+      channel.on('postgres_changes', config, payload => {
         if (payload.table === 'auction_history' && isNewAuctionHistoryInsert(payload, roomId)) {
           const historyId = String(payload.new.id);
           if (!handledAuctionHistoryIdsRef.current.has(historyId)) {
@@ -486,7 +498,8 @@ function App() {
           }
         }
         realtimePendingTablesRef.current.add(payload.table);
-        if (realtimeRefreshTimerRef.current) window.clearTimeout(realtimeRefreshTimerRef.current);
+        // Fixed-window batching: a busy room cannot keep postponing refresh forever.
+        if (realtimeRefreshTimerRef.current) return;
         realtimeRefreshTimerRef.current = window.setTimeout(() => {
           const changedTables = [...realtimePendingTablesRef.current];
           realtimePendingTablesRef.current.clear();
@@ -494,14 +507,15 @@ function App() {
           changedTables.forEach(changedTable => {
             window.dispatchEvent(new CustomEvent('baekya:data-changed', { detail: { table: changedTable } }));
           });
-          if (changedTables.some(changedTable => coreTables.has(changedTable))) loadAll();
-          if (changedTables.some(changedTable => ['teams', 'players', 'room_access_requests'].includes(changedTable))) loadGlobalOverview();
-          if (changedTables.some(changedTable => ['rooms', 'teams', 'players'].includes(changedTable))) {
+          if (changedTables.some(changedTable => roomRefreshTables.has(changedTable))) loadAll();
+          if (changedTables.some(changedTable => ['teams', 'players', 'room_access_requests'].includes(changedTable))
+            && ['dashboard', 'members', 'ops'].includes(activeSection)) loadGlobalOverview();
+          if (changedTables.some(changedTable => ['rooms', 'teams'].includes(changedTable))) {
             refreshRooms().catch(refreshError => {
               setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
             });
           }
-        }, 120);
+        }, 70);
       });
     });
     channel.subscribe();
@@ -514,7 +528,7 @@ function App() {
       realtimePendingTablesRef.current.clear();
       supabase.removeChannel(channel);
     };
-  }, [session, roomId]);
+  }, [session?.user?.id, roomId, activeSection]);
 
   async function login() {
     setError('');
