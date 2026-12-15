@@ -1,21 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { Orbit, Zap, ContactRound, Gem, Shield, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2, MoonStar, Swords } from 'lucide-react';
 import './style.css';
-import SpectatorEvents from './SpectatorEvents.jsx';
-import TeamBalance from './TeamBalance.jsx';
-import DiscordTeamResults from './DiscordTeamResults.jsx';
-import AdminRecords from './AdminRecords.jsx';
-import OperationsCenter from './OperationsCenter.jsx';
-import PlayerProfiles from './PlayerProfiles.jsx';
-import RoomTools from './RoomTools.jsx';
-import LiveOperationsHub from './LiveOperationsHub.jsx';
-import AccountSettings from './AccountSettings.jsx';
-import RoomAccess from './RoomAccess.jsx';
-import ParticipantPanel from './ParticipantPanel.jsx';
-import DestructionMode from './DestructionMode.jsx';
-import Matchmaking from './Matchmaking.jsx';
+const SpectatorEvents = React.lazy(() => import('./SpectatorEvents.jsx'));
+const TeamBalance = React.lazy(() => import('./TeamBalance.jsx'));
+const DiscordTeamResults = React.lazy(() => import('./DiscordTeamResults.jsx'));
+const AdminRecords = React.lazy(() => import('./AdminRecords.jsx'));
+const OperationsCenter = React.lazy(() => import('./OperationsCenter.jsx'));
+const PlayerProfiles = React.lazy(() => import('./PlayerProfiles.jsx'));
+const RoomTools = React.lazy(() => import('./RoomTools.jsx'));
+const LiveOperationsHub = React.lazy(() => import('./LiveOperationsHub.jsx'));
+const AccountSettings = React.lazy(() => import('./AccountSettings.jsx'));
+const RoomAccess = React.lazy(() => import('./RoomAccess.jsx'));
+const ParticipantPanel = React.lazy(() => import('./ParticipantPanel.jsx'));
+const DestructionMode = React.lazy(() => import('./DestructionMode.jsx'));
+const Matchmaking = React.lazy(() => import('./Matchmaking.jsx'));
 import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './participants.js';
 import { getDiscordAvatarUrl } from './discordAvatar.js';
 import { getAuctionSecondsLeft } from './auctionClock.js';
@@ -83,6 +83,7 @@ function App() {
   const [celebration, setCelebration] = useState(false);
   const loadAllRequestRef = useRef(0);
   const realtimeRefreshTimerRef = useRef(null);
+  const roomDirectoryRefreshTimerRef = useRef(null);
   const realtimePendingTablesRef = useRef(new Set());
   const handledAuctionHistoryIdsRef = useRef(new Set());
   const celebrationTimerRef = useRef(null);
@@ -459,19 +460,49 @@ function App() {
   ]);
 
   useEffect(() => {
-    if (!supabase || !session) return;
-    const tables = [
-      'rooms', 'teams', 'players', 'bids', 'auction_history', 'profiles',
-      'community_announcements', 'event_announcements', 'tournament_results',
-      'tournament_matches', 'spectator_events', 'spectator_predictions',
-      'spectator_point_awards', 'room_access_requests', 'room_backups',
-      'room_audit_logs', 'tournament_applications', 'tournaments',
-      'auction_settings_history'
+    if (!supabase || !session?.user?.id) return;
+    // Room-owned rows are filtered at the Realtime server so activity in
+    // unrelated rooms does not fan out into this browser or trigger full reloads.
+    const subscriptions = [
+      ['rooms', 'id', roomId],
+      ['teams', 'room_id', roomId],
+      ['players', 'room_id', roomId],
+      ['bids', 'room_id', roomId],
+      ['auction_history', 'room_id', roomId],
+      ['room_access_requests', 'room_id', roomId],
+      ['profiles', 'id', session.user.id],
+      ['community_announcements'], ['event_announcements'],
+      ['tournament_results'], ['tournament_matches'],
+      ['spectator_events'], ['spectator_predictions'],
+      ['spectator_point_awards'], ['room_backups'],
+      ['room_audit_logs'], ['tournament_applications'],
+      ['tournaments'], ['auction_settings_history'],
+      ['lol_destruction_events'], ['lol_destruction_registrations'],
+      ['lol_destruction_riot_accounts'], ['lol_destruction_teams'],
+      ['lol_destruction_team_members'], ['lol_destruction_matches'],
+      ['lol_destruction_notifications'], ['lol_destruction_participant_history'],
+      ['lol_destruction_disciplinary_actions'], ['lol_destruction_discord_outbox']
     ];
-    const coreTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'profiles', 'room_access_requests']);
-    const channel = supabase.channel('baekya-app-live-data');
-    tables.forEach(table => {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table }, payload => {
+    const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'room_access_requests', 'profiles']);
+    const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
+    // Room directory changes are intentionally global: everyone must see newly
+    // created/renamed rooms, but changes to another room only refresh this small list.
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, payload => {
+      const changedRoomId = payload.new?.id || payload.old?.id;
+      if (changedRoomId && changedRoomId !== roomId && !roomDirectoryRefreshTimerRef.current) {
+        roomDirectoryRefreshTimerRef.current = window.setTimeout(() => {
+          roomDirectoryRefreshTimerRef.current = null;
+          refreshRooms().catch(refreshError => {
+            setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
+          });
+        }, 100);
+      }
+    });
+    subscriptions.forEach(([table, filterColumn, filterValue]) => {
+      if (filterColumn && !filterValue) return;
+      const config = { event: '*', schema: 'public', table };
+      if (filterColumn) config.filter = filterColumn + '=eq.' + filterValue;
+      channel.on('postgres_changes', config, payload => {
         if (payload.table === 'auction_history' && isNewAuctionHistoryInsert(payload, roomId)) {
           const historyId = String(payload.new.id);
           if (!handledAuctionHistoryIdsRef.current.has(historyId)) {
@@ -486,7 +517,8 @@ function App() {
           }
         }
         realtimePendingTablesRef.current.add(payload.table);
-        if (realtimeRefreshTimerRef.current) window.clearTimeout(realtimeRefreshTimerRef.current);
+        // Fixed-window batching: a busy room cannot keep postponing refresh forever.
+        if (realtimeRefreshTimerRef.current) return;
         realtimeRefreshTimerRef.current = window.setTimeout(() => {
           const changedTables = [...realtimePendingTablesRef.current];
           realtimePendingTablesRef.current.clear();
@@ -494,27 +526,30 @@ function App() {
           changedTables.forEach(changedTable => {
             window.dispatchEvent(new CustomEvent('baekya:data-changed', { detail: { table: changedTable } }));
           });
-          if (changedTables.some(changedTable => coreTables.has(changedTable))) loadAll();
-          if (changedTables.some(changedTable => ['teams', 'players', 'room_access_requests'].includes(changedTable))) loadGlobalOverview();
-          if (changedTables.some(changedTable => ['rooms', 'teams', 'players'].includes(changedTable))) {
+          if (changedTables.some(changedTable => roomRefreshTables.has(changedTable))) loadAll();
+          if (changedTables.some(changedTable => ['teams', 'players', 'room_access_requests'].includes(changedTable))
+            && ['dashboard', 'members', 'ops'].includes(activeSection)) loadGlobalOverview();
+          if (changedTables.some(changedTable => ['rooms', 'teams'].includes(changedTable))) {
             refreshRooms().catch(refreshError => {
               setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
             });
           }
-        }, 120);
+        }, 70);
       });
     });
     channel.subscribe();
     return () => {
       if (realtimeRefreshTimerRef.current) window.clearTimeout(realtimeRefreshTimerRef.current);
+      if (roomDirectoryRefreshTimerRef.current) window.clearTimeout(roomDirectoryRefreshTimerRef.current);
       if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
       celebrationTimerRef.current = null;
       setCelebration(false);
       realtimeRefreshTimerRef.current = null;
+      roomDirectoryRefreshTimerRef.current = null;
       realtimePendingTablesRef.current.clear();
       supabase.removeChannel(channel);
     };
-  }, [session, roomId]);
+  }, [session?.user?.id, roomId, activeSection]);
 
   async function login() {
     setError('');
@@ -1019,4 +1054,4 @@ class AppErrorBoundary extends React.Component {
   }
 }
 
-createRoot(document.getElementById('root')).render(<AppErrorBoundary><App/></AppErrorBoundary>);
+createRoot(document.getElementById('root')).render(<AppErrorBoundary><Suspense fallback={<main className="setup"><p className="eyebrow">BAEKYA COMMUNITY</p><h2>기능을 불러오는 중입니다…</h2></main>}><App/></Suspense></AppErrorBoundary>);

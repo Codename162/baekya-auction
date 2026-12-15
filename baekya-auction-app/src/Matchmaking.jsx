@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Shuffle, Users, X } from 'lucide-react';
 import './Matchmaking.css';
 import MatchReplays from './MatchReplays.jsx';
@@ -46,21 +46,34 @@ export default function Matchmaking({ supabase, session, profile }) {
   const [applyRoomId,setApplyRoomId] = useState(null);
   const [positionChoices,setPositionChoices] = useState({});
   const [form,setForm] = useState({ game:'리그 오브 레전드', title:'', scheduledAt:defaultSchedule(), teamSize:5, teamCount:2, description:'' });
+  const loadSequence = useRef(0);
+  const realtimeRefreshTimer = useRef(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ silent = false } = {}) => {
     if (!supabase) return;
-    setLoading(true);
+    const requestId = ++loadSequence.current;
+    if (!silent) setLoading(true);
     setError('');
-    const [roomResult,memberResult] = await Promise.all([
-      supabase.from('community_match_rooms').select('*').order('created_at',{ascending:false}).limit(100),
-      supabase.from('community_match_members').select('*').order('joined_at')
-    ]);
-    if (roomResult.error || memberResult.error) {
-      setError('내전 매칭 정보를 불러오지 못했습니다: '+(roomResult.error || memberResult.error).message);
+    const roomResult = await supabase.from('community_match_rooms')
+      .select('id,host_user_id,game,title,scheduled_at,team_size,team_count,description,status,created_at')
+      .order('created_at',{ascending:false}).limit(100);
+    if (requestId !== loadSequence.current) return;
+    if (roomResult.error) {
+      setError('내전 매칭 방을 불러오지 못했습니다: '+roomResult.error.message);
       setLoading(false);
       return;
     }
     const nextRooms = roomResult.data || [];
+    const roomIds = nextRooms.map(room => room.id);
+    const memberResult = roomIds.length
+      ? await supabase.from('community_match_members').select('*').in('match_room_id',roomIds).order('joined_at')
+      : { data: [], error: null };
+    if (requestId !== loadSequence.current) return;
+    if (memberResult.error) {
+      setError('내전 참가자 목록을 불러오지 못했습니다: '+memberResult.error.message);
+      setLoading(false);
+      return;
+    }
     const nextMembers = memberResult.data || [];
     const ids = [...new Set([...nextMembers.map(member=>member.user_id),session?.user?.id].filter(Boolean))];
     let nextProfiles = [];
@@ -72,6 +85,7 @@ export default function Matchmaking({ supabase, session, profile }) {
         supabase.from('community_match_player_profiles').select('*').in('user_id',ids),
         supabase.from('community_match_game_player_profiles').select('*').in('user_id',ids)
       ]);
+      if (requestId !== loadSequence.current) return;
       if (profileResult.error) {
         setError('참가자 프로필을 불러오지 못했습니다: '+profileResult.error.message);
         setLoading(false);
@@ -86,6 +100,7 @@ export default function Matchmaking({ supabase, session, profile }) {
       nextRiotProfiles = riotProfileResult.data || [];
       nextMatchProfiles = matchProfileResult.data || [];
     }
+    if (requestId !== loadSequence.current) return;
     setRooms(nextRooms);
     setMembers(nextMembers);
     setProfiles(nextProfiles);
@@ -97,15 +112,26 @@ export default function Matchmaking({ supabase, session, profile }) {
   useEffect(()=>{ load(); },[load]);
   useEffect(()=>{
     if (!supabase) return undefined;
-    const channel = supabase.channel('baekya-community-matchmaking')
-      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_rooms'},load)
-      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_members'},load)
-      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_player_profiles'},load)
-      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_game_player_profiles'},load)
-      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_results'},load)
+    const scheduleRefresh = () => {
+      if (realtimeRefreshTimer.current) return;
+      realtimeRefreshTimer.current = window.setTimeout(() => {
+        realtimeRefreshTimer.current = null;
+        load({ silent: true });
+      }, 80);
+    };
+    const channel = supabase.channel('baekya-community-matchmaking-' + (session?.user?.id || 'guest'))
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_rooms'},scheduleRefresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_members'},scheduleRefresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_player_profiles'},scheduleRefresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_game_player_profiles'},scheduleRefresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_results'},scheduleRefresh)
       .subscribe();
-    return ()=>{ supabase.removeChannel(channel); };
-  },[supabase,load]);
+    return ()=>{
+      if (realtimeRefreshTimer.current) window.clearTimeout(realtimeRefreshTimer.current);
+      realtimeRefreshTimer.current = null;
+      supabase.removeChannel(channel);
+    };
+  },[supabase,load,session?.user?.id]);
 
   const profileById = useMemo(()=>Object.fromEntries(profiles.map(item=>[item.id,item])),[profiles]);
   const matchProfileById = useMemo(()=>Object.fromEntries(matchProfiles.map(item=>[`${item.user_id}:${item.game}`,item])),[matchProfiles]);
