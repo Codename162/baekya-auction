@@ -120,7 +120,7 @@ export default function DestructionOperations({ supabase, session, profile, even
   const myPartyMembership = parties.find(row => row.member_user_id === session?.user?.id &&
     ['pending','approved'].includes(row.membership_status));
   const myRegistration = registrations.find(row => row.user_id === session?.user?.id);
-  const approvedRegistration = myRegistration?.verification_status === 'approved' && myRegistration.attendance_status === 'registered';
+  const approvedRegistration = myRegistration?.verification_status === 'approved' && ['registered', 'checked_in'].includes(myRegistration.attendance_status || 'registered');
   const activeMember = m => m.membership_status === 'approved' && ['registered','checked_in'].includes(m.attendance_status || 'registered');
   const teamEvaluations = useMemo(() => partyGroups.map(party => {
     const active = party.members.filter(activeMember);
