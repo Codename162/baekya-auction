@@ -108,7 +108,7 @@ begin
         )
       end as primary_role_population,
       case
-        when m.primary_position is null and m.secondary_position is null then 0
+        when m.primary_position is null and m.secondary_position is null then 99
         when m.secondary_position is null then 1
         else 2
       end as role_choice_count
