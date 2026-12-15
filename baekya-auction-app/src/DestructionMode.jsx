@@ -356,7 +356,7 @@ export default function DestructionMode({ supabase, session, profile }) {
             </button>
           ))}
         </div>
-        <small className="tiny">선택한 한 포지션을 기준으로 AI가 팀을 편성합니다.</small>
+        <small className="tiny">참가 포지션을 선택하면 희망 포지션으로 등록됩니다. 팀은 회원 파티를 우선 유지하고 나머지는 무작위로 배정합니다.</small>
       </div>
       <p className="tiny">신청하면 Riot API에서 현재 티어·LP·이번 시즌 솔로 랭크 판수와 누적 승패를 조회합니다. 시즌 최고 티어는 연동 후 조회 때마다 기록해 누적하며, 판수는 솔로 랭크만 계산합니다. Riot 계정은 현재 로그인한 Discord 계정에 연결됩니다.</p>
       <button className="btn primary" disabled={busy || !riotId.trim() || preferredPositions.length === 0}>{busy ? 'Riot 정보 조회 중…' : '정보 조회 후 참가 신청'}</button>
