@@ -39,7 +39,7 @@ export function buildPersonalActivity({ userId, members = [], roundResults = [],
       id: 'mvp-' + row.id,
       type: 'mvp',
       title: 'MVP 선정',
-      detail: row.tournament_name || row.winner || '대회 MVP',
+      detail: row.title || row.winner || '대회 MVP',
       created_at: row.created_at,
       outcome: 'mvp'
     });
