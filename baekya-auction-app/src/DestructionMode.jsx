@@ -55,6 +55,8 @@ export default function DestructionMode({ supabase, session, profile }) {
   const [season, setSeason] = useState('현재 시즌');
   const [riotId, setRiotId] = useState('');
   const [preferredPositions, setPreferredPositions] = useState([]);
+  const [positionDraft, setPositionDraft] = useState([]);
+  const [editingPositions, setEditingPositions] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [expanded, setExpanded] = useState({});
@@ -179,6 +181,30 @@ export default function DestructionMode({ supabase, session, profile }) {
       setNotice('멸망전 대회를 생성했습니다.');
       setTitle('백야 롤 멸망전');
       await load(data.id);
+    }
+    setBusy(false);
+  };
+
+  const savePreferredPositions = async () => {
+    if (!mine?.id || positionDraft.length < 1 || positionDraft.length > 2) {
+      setError('희망 포지션을 1개 이상, 최대 2개 선택해 주세요.');
+      return;
+    }
+    setBusy(true); setError(''); setNotice('');
+    const { error: saveError } = await supabase.rpc('update_lol_destruction_preferred_positions', {
+      p_registration_id: mine.id,
+      p_positions: positionDraft,
+    });
+    if (saveError) {
+      setError(saveError.message.includes('position_edit_closed')
+        ? '팀 편성이 시작되어 희망 포지션을 변경할 수 없습니다.'
+        : saveError.message.includes('invalid_positions')
+          ? '희망 포지션은 1~2개 선택해 주세요.'
+          : '희망 포지션 저장에 실패했습니다: ' + saveError.message);
+    } else {
+      setNotice('희망 포지션을 저장했습니다. AI 팀 편성에 변경 내용이 반영됩니다.');
+      setEditingPositions(false);
+      await load(selected);
     }
     setBusy(false);
   };
@@ -365,7 +391,27 @@ export default function DestructionMode({ supabase, session, profile }) {
     {mine && <div className="destruction-mine">
       <strong>내 참가 신청</strong>
       <span>{mine.riot_id} · 현재 {mine.tier} · 시즌 최고 {mine.peak_tier || mine.tier}</span>
-      <span>희망 포지션: {(mine.preferred_positions || []).map(position => ({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position] || position).join(' · ') || '자유 포지션'}</span>
+      <span>희망 포지션: {(mine.preferred_positions || []).map(position => ({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position] || position).join(' · ') || '미설정'}</span>
+      {current?.status === 'recruiting' && <>
+        {!editingPositions
+          ? <button className="btn ghost" type="button" onClick={() => { setPositionDraft(mine.preferred_positions || []); setEditingPositions(true); }}>희망 포지션 변경</button>
+          : <div className="field">
+              <span>희망 포지션 변경 (최대 2개)</span>
+              <div className="destruction-position-options">
+                {['TOP','JUNGLE','MID','ADC','SUPPORT'].map(position => (
+                  <button key={position} type="button" className={positionDraft.includes(position) ? 'selected' : ''} onClick={() => setPositionDraft(prev => prev.includes(position) ? prev.filter(item => item !== position) : prev.length < 2 ? [...prev, position] : prev)}>
+                    {({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position]}
+                    {positionDraft.includes(position) && <Check size={13}/>}
+                  </button>
+                ))}
+              </div>
+              <small className="tiny">선택 순서가 1지망·2지망으로 적용됩니다. 모집 마감 전까지 변경할 수 있습니다.</small>
+              <div className="destruction-inline-actions">
+                <button className="btn primary" type="button" disabled={busy || positionDraft.length === 0} onClick={savePreferredPositions}>포지션 저장</button>
+                <button className="btn ghost" type="button" disabled={busy} onClick={() => setEditingPositions(false)}>취소</button>
+              </div>
+            </div>}
+      </>}
       <span>랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
       <span className={'event-status ' + mine.verification_status}>{STATUS_LABELS[mine.verification_status]}</span>
       <span className="tiny">Riot 공개 API로 조회한 계정 정보이며, 계정 소유 여부를 별도로 인증한 것은 아닙니다.</span>
