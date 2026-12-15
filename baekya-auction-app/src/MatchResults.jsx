@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatDateTimeLocal, getHeadToHead, getNextRoundNumber, getTeamStandings } from './matchResultsStats.js';
 import { CalendarDays, History, Pencil, Save, Swords, Trash2, Trophy } from 'lucide-react';
 import './MatchResults.css';
 
@@ -8,23 +9,14 @@ const todayLocal = () => {
 };
 const teamOptions = count => Array.from({ length: Number(count) || 0 }, (_, i) => i + 1);
 
-function getStreaks(results) {
-  const streaks = new Map();
-  [...results].sort((a, b) => new Date(a.played_at) - new Date(b.played_at) || a.round_number - b.round_number)
-    .forEach(result => [result.team_a_number, result.team_b_number].forEach(team => {
-      const won = team === result.winner_team_number;
-      const previous = streaks.get(team);
-      streaks.set(team, { type: won ? '승' : '패', count: previous?.type === (won ? '승' : '패') ? previous.count + 1 : 1 });
-    }));
-  return streaks;
-}
-
 export default function MatchResults({ supabase, room, canManage, onSaved }) {
   const [results, setResults] = useState([]);
   const [auditHistory, setAuditHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const loadSequence = useRef(0);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [playedAt, setPlayedAt] = useState(todayLocal);
@@ -36,10 +28,11 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
   const [editForm, setEditForm] = useState(null);
 
   const loadResults = useCallback(async () => {
+    const requestId = ++loadSequence.current;
     setLoading(true);
     setError('');
     const resultQuery = supabase.from('community_match_round_results')
-      .select('id,round_number,round_label,played_at,team_a_number,team_b_number,winner_team_number,created_at')
+      .select('id,round_number,round_label,played_at,team_a_number,team_b_number,winner_team_number')
       .eq('match_room_id', room.id).order('round_number', { ascending: true });
     const auditQuery = canManage
       ? supabase.from('community_match_round_result_audit')
@@ -47,6 +40,7 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
           .eq('match_room_id', room.id).order('created_at', { ascending: false }).limit(20)
       : Promise.resolve({ data: [], error: null });
     const [resultResponse, auditResponse] = await Promise.all([resultQuery, auditQuery]);
+    if (requestId !== loadSequence.current) return;
     if (resultResponse.error) setError('경기 기록을 불러오지 못했습니다: ' + resultResponse.error.message);
     else setResults(resultResponse.data || []);
     if (!auditResponse.error) setAuditHistory(auditResponse.data || []);
@@ -55,48 +49,9 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
 
   useEffect(() => { loadResults(); }, [loadResults]);
 
-  const nextRound = useMemo(() => results.reduce((max, row) => Math.max(max, row.round_number), 0) + 1, [results]);
-  const standings = useMemo(() => {
-    const rows = teamOptions(room.team_count).map(team => ({ team, games: 0, wins: 0, losses: 0 }));
-    results.forEach(result => [result.team_a_number, result.team_b_number].forEach(team => {
-      const row = rows[team - 1];
-      if (!row) return;
-      row.games += 1;
-      if (team === result.winner_team_number) row.wins += 1;
-      else row.losses += 1;
-    }));
-    const streaks = getStreaks(results);
-    rows.forEach(row => { row.streak = streaks.get(row.team) || null; });
-    rows.sort((a, b) => b.wins - a.wins ||
-      (b.games ? b.wins / b.games : 0) - (a.games ? a.wins / a.games : 0) || a.team - b.team);
-    let previousKey = null;
-    let rank = 0;
-    rows.forEach((row, index) => {
-      const rate = Math.round((row.games ? row.wins / row.games : 0) * 10000);
-      const key = row.wins + ':' + rate;
-      if (key !== previousKey) rank = index + 1;
-      row.rank = rank;
-      row.tied = rows.filter(other => other.wins === row.wins &&
-        Math.round((other.games ? other.wins / other.games : 0) * 10000) === rate).length > 1;
-      previousKey = key;
-    });
-    return rows;
-  }, [results, room.team_count]);
-
-  const headToHead = useMemo(() => {
-    const pairs = new Map();
-    results.forEach(result => {
-      const a = Math.min(result.team_a_number, result.team_b_number);
-      const b = Math.max(result.team_a_number, result.team_b_number);
-      const key = a + '-' + b;
-      const pair = pairs.get(key) || { teamA: a, teamB: b, games: 0, teamAWins: 0, teamBWins: 0 };
-      pair.games += 1;
-      if (result.winner_team_number === a) pair.teamAWins += 1;
-      else pair.teamBWins += 1;
-      pairs.set(key, pair);
-    });
-    return [...pairs.values()].sort((a, b) => a.teamA - b.teamA || a.teamB - b.teamB);
-  }, [results]);
+  const nextRound = useMemo(() => getNextRoundNumber(results), [results]);
+  const standings = useMemo(() => getTeamStandings(results, room.team_count), [results, room.team_count]);
+  const headToHead = useMemo(() => getHeadToHead(results), [results]);
 
   const visibleResults = useMemo(() => roundFilter === 'all' ? results :
     results.filter(row => String(row.round_number) === roundFilter), [results, roundFilter]);
@@ -120,7 +75,7 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
   function beginEdit(row) {
     setError(''); setNotice(''); setEditingId(row.id);
     setEditForm({
-      playedAt: new Date(row.played_at).toISOString().slice(0, 16),
+      playedAt: formatDateTimeLocal(row.played_at),
       teamA: String(row.team_a_number), teamB: String(row.team_b_number), winner: String(row.winner_team_number)
     });
   }
@@ -156,8 +111,9 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
   }
 
   async function deleteResult(row) {
+    if (deletingId) return;
     if (!window.confirm(row.round_label + ' 기록을 삭제할까요? 삭제 전 내용은 변경 이력에 보관됩니다.')) return;
-    setError(''); setNotice('');
+    setDeletingId(row.id); setError(''); setNotice('');
     try {
       const { data, error: deleteError } = await supabase.rpc('manage_community_match_round_result', {
         p_result_id: row.id, p_action: 'delete', p_played_at: null,
@@ -168,6 +124,7 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
       if (editingId === row.id) { setEditingId(null); setEditForm(null); }
       await loadResults(); await onSaved?.();
     } catch (e) { setError(e.message || '경기 기록을 삭제하지 못했습니다.'); }
+    finally { setDeletingId(null); }
   }
 
   if (loading) return <section className="match-result-panel"><p className="tiny">팀 전적을 불러오는 중입니다…</p></section>;
@@ -182,7 +139,7 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
         <div className="match-result-standings-grid">
           {standings.map(row => <div className="match-result-standing" key={row.team}>
             <div className="match-result-standing-title">
-              <strong>{row.rank}위{row.tied ? ' · 공동' : ''} {row.team}팀</strong><span>{row.wins}승 {row.losses}패</span>
+              <strong>{row.rank ? row.rank + '위' + (row.tied ? ' · 공동' : '') : '순위 없음'} {row.team}팀</strong><span>{row.wins}승 {row.losses}패</span>
             </div>
             <small>{row.games ? (row.wins / row.games * 100).toFixed(1) : '0.0'}% 승률 · {row.games}경기</small>
             <small className={row.streak?.type === '승' ? 'match-result-streak win' : 'match-result-streak'}>
@@ -214,8 +171,8 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
             <span className="match-result-winner">{row.winner_team_number}팀 승리</span>
             <small><CalendarDays size={12} /> {new Date(row.played_at).toLocaleString('ko-KR')}</small>
             {canEditResults && <div className="match-result-actions">
-              <button type="button" className="btn ghost" onClick={() => beginEdit(row)} aria-label={row.round_label + ' 수정'}><Pencil size={13} /> 수정</button>
-              <button type="button" className="btn ghost danger" onClick={() => deleteResult(row)} aria-label={row.round_label + ' 삭제'}><Trash2 size={13} /> 삭제</button>
+              <button type="button" className="btn ghost" disabled={Boolean(deletingId)} onClick={() => beginEdit(row)} aria-label={row.round_label + ' 수정'}><Pencil size={13} /> 수정</button>
+              <button type="button" className="btn ghost danger" disabled={Boolean(deletingId)} onClick={() => deleteResult(row)} aria-label={row.round_label + ' 삭제'}><Trash2 size={13} /> {deletingId === row.id ? '삭제 중…' : '삭제'}</button>
             </div>}
           </div>
           {editingId === row.id && editForm && <form className="match-result-edit-form" onSubmit={saveEdit}>
