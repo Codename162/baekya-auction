@@ -72,6 +72,5 @@ begin
 end;
 $random_team_function$;
 
-revoke all on function public.apply_lol_destruction_ai_teams(uuid, jsonb) from public, authenticated;
 revoke all on function public.apply_lol_destruction_random_teams(uuid, jsonb) from public;
 grant execute on function public.apply_lol_destruction_random_teams(uuid, jsonb) to authenticated;
