@@ -26,8 +26,7 @@ create policy "community match result audit readable by room managers"
   for select to authenticated
   using (
     exists (
-      select 1
-      from public.community_match_rooms r
+      select 1 from public.community_match_rooms r
       where r.id = match_room_id
         and (
           r.host_user_id = (select auth.uid())
@@ -58,57 +57,38 @@ declare
   v_new jsonb;
   v_member_count integer;
 begin
-  if auth.uid() is null then
-    raise exception '로그인이 필요합니다.';
-  end if;
-
-  if p_action not in ('update', 'delete') then
+  if auth.uid() is null then raise exception '로그인이 필요합니다.'; end if;
+  if p_action is null or p_action not in ('update', 'delete') then
     raise exception '지원하지 않는 작업입니다.';
   end if;
 
-  select * into v_result
-  from public.community_match_round_results
-  where id = p_result_id
-  for update;
+  select * into v_result from public.community_match_round_results
+  where id = p_result_id for update;
+  if not found then raise exception '경기 기록을 찾을 수 없습니다.'; end if;
 
-  if not found then
-    raise exception '경기 기록을 찾을 수 없습니다.';
-  end if;
-
-  select * into v_room
-  from public.community_match_rooms
-  where id = v_result.match_room_id
-  for update;
-
-  if not found then
-    raise exception '내전 방을 찾을 수 없습니다.';
-  end if;
+  select * into v_room from public.community_match_rooms
+  where id = v_result.match_room_id for update;
+  if not found then raise exception '내전 방을 찾을 수 없습니다.'; end if;
 
   if v_room.host_user_id <> auth.uid()
-     and not exists (
-       select 1 from public.profiles
-       where id = auth.uid() and role = 'admin'
-     ) then
+     and not exists (select 1 from public.profiles where id = auth.uid() and role = 'admin') then
     raise exception '방장 또는 운영진만 경기 기록을 수정할 수 있습니다.';
+  end if;
+  if v_room.status not in ('started', 'finished') then
+    raise exception '진행 중이거나 종료된 내전의 기록만 관리할 수 있습니다.';
   end if;
 
   v_old := jsonb_build_object(
-    'round_number', v_result.round_number,
-    'round_label', v_result.round_label,
-    'played_at', v_result.played_at,
-    'team_a_number', v_result.team_a_number,
-    'team_b_number', v_result.team_b_number,
-    'winner_team_number', v_result.winner_team_number,
+    'round_number', v_result.round_number, 'round_label', v_result.round_label,
+    'played_at', v_result.played_at, 'team_a_number', v_result.team_a_number,
+    'team_b_number', v_result.team_b_number, 'winner_team_number', v_result.winner_team_number,
     'recorded_by', v_result.recorded_by
   );
 
   if p_action = 'delete' then
     insert into public.community_match_round_result_audit(
       result_id, match_room_id, action, changed_by, old_values, new_values
-    ) values (
-      v_result.id, v_result.match_room_id, 'deleted', auth.uid(), v_old, null
-    );
-
+    ) values (v_result.id, v_result.match_room_id, 'deleted', auth.uid(), v_old, null);
     delete from public.community_match_round_results where id = v_result.id;
     return '경기 기록을 삭제하고 변경 이력에 보관했습니다.';
   end if;
@@ -116,50 +96,38 @@ begin
   if p_played_at is null or p_played_at > now() + interval '1 day' then
     raise exception '경기 날짜를 확인해 주세요.';
   end if;
-
   if p_team_a_number is null or p_team_b_number is null
      or p_team_a_number = p_team_b_number
      or p_team_a_number not between 1 and v_room.team_count
      or p_team_b_number not between 1 and v_room.team_count then
     raise exception '서로 다른 두 팀을 선택해 주세요.';
   end if;
-
-  if p_winner_team_number not in (p_team_a_number, p_team_b_number) then
+  if p_winner_team_number is null or p_winner_team_number not in (p_team_a_number, p_team_b_number) then
     raise exception '승리 팀은 대결한 두 팀 중에서 선택해 주세요.';
   end if;
 
   select count(distinct team_number) into v_member_count
   from public.community_match_members
-  where match_room_id = v_room.id
-    and status = 'approved'
+  where match_room_id = v_room.id and status = 'approved'
     and team_number in (p_team_a_number, p_team_b_number);
-
   if v_member_count <> 2 then
     raise exception '선택한 두 팀의 참가자 배정 정보를 확인할 수 없습니다.';
   end if;
 
   update public.community_match_round_results
-  set played_at = p_played_at,
-      team_a_number = p_team_a_number,
-      team_b_number = p_team_b_number,
-      winner_team_number = p_winner_team_number
+  set played_at = p_played_at, team_a_number = p_team_a_number,
+      team_b_number = p_team_b_number, winner_team_number = p_winner_team_number
   where id = v_result.id;
 
   v_new := jsonb_build_object(
-    'round_number', v_result.round_number,
-    'round_label', v_result.round_label,
-    'played_at', p_played_at,
-    'team_a_number', p_team_a_number,
-    'team_b_number', p_team_b_number,
-    'winner_team_number', p_winner_team_number,
+    'round_number', v_result.round_number, 'round_label', v_result.round_label,
+    'played_at', p_played_at, 'team_a_number', p_team_a_number,
+    'team_b_number', p_team_b_number, 'winner_team_number', p_winner_team_number,
     'recorded_by', v_result.recorded_by
   );
-
   insert into public.community_match_round_result_audit(
     result_id, match_room_id, action, changed_by, old_values, new_values
-  ) values (
-    v_result.id, v_result.match_room_id, 'updated', auth.uid(), v_old, v_new
-  );
+  ) values (v_result.id, v_result.match_room_id, 'updated', auth.uid(), v_old, v_new);
 
   return '경기 기록을 수정하고 변경 이력을 저장했습니다.';
 end;
