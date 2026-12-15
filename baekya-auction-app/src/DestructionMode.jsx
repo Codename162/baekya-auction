@@ -147,7 +147,7 @@ export default function DestructionMode({ supabase, session, profile }) {
   const adminNextStep = waitingApproval > 0
     ? `확인 대기 ${waitingApproval}명의 참가 신청을 검토하세요.`
     : current?.status === 'recruiting' ? '참가 신청을 모으고 파티 구성을 진행하세요.'
-      : current?.status === 'closed' ? 'AI 팀 밸런스를 확인하고 팀 편성을 확정하세요.'
+      : current?.status === 'closed' ? '회원 파티를 유지하고 남은 참가자를 랜덤 배정해 팀을 확정하세요.'
         : current?.status === 'ongoing' ? '체크인과 경기 결과를 확인하세요.'
           : '대회 진행 현황과 기록을 확인하세요.';
   const filteredRows = useMemo(() => {
@@ -329,7 +329,7 @@ export default function DestructionMode({ supabase, session, profile }) {
       <ol className="destruction-guide-steps">
         <li className={mine ? 'complete' : 'current'}><span>1</span><strong>참가 신청</strong><small>Riot ID · 희망 포지션</small></li>
         <li className={myApproved ? 'complete' : mine ? 'current' : ''}><span>2</span><strong>승인·파티</strong><small>신청 확인 · 5인 파티</small></li>
-        <li className={['closed','ongoing','finished'].includes(current.status) ? 'current' : ''}><span>3</span><strong>AI 팀 편성</strong><small>점수·포지션 자동 균형</small></li>
+        <li className={['closed','ongoing','finished'].includes(current.status) ? 'current' : ''}><span>3</span><strong>팀 편성</strong><small>회원 파티 유지 · 나머지 랜덤 배정</small></li>
         <li className={current.status === 'finished' ? 'complete' : ''}><span>4</span><strong>경기·결과</strong><small>결과 확인 · 자동 진출</small></li>
       </ol>
       <p className="destruction-guide-next"><strong>{isAdmin ? '운영진 다음 할 일' : '내 다음 단계'}</strong>{isAdmin ? adminNextStep : participantNextStep}</p>
