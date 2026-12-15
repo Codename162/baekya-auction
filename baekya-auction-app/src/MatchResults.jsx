@@ -49,6 +49,19 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
 
   useEffect(() => { loadResults(); }, [loadResults]);
 
+  useEffect(() => {
+    const channel = supabase.channel('community-match-results-' + room.id)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'community_match_round_results',
+        filter: 'match_room_id=eq.' + room.id,
+      }, loadResults)
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [supabase, room.id, loadResults]);
+
   const nextRound = useMemo(() => getNextRoundNumber(results), [results]);
   const standings = useMemo(() => getTeamStandings(results, room.team_count), [results, room.team_count]);
   const headToHead = useMemo(() => getHeadToHead(results), [results]);
