@@ -103,6 +103,7 @@ export default function Matchmaking({ supabase, session, profile }) {
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_player_profiles'},load)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_game_player_profiles'},load)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_results'},load)
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_round_results'},load)
       .subscribe();
     return ()=>{ supabase.removeChannel(channel); };
   },[supabase,load]);
@@ -340,7 +341,7 @@ export default function Matchmaking({ supabase, session, profile }) {
               {canManage && ['recruiting','closed'].includes(room.status) && pending.length>0 && <small className="tiny">팀 배정 전 승인 대기 신청 {pending.length}건을 먼저 처리해 주세요.</small>}
             </div>
           </div>
-          {['started','finished'].includes(room.status) && <MatchResults supabase={supabase} room={room} members={approved} displayName={displayName} canManage={canManage} onSaved={load}/>}
+          {['started','finished'].includes(room.status) && <MatchResults supabase={supabase} room={room} canManage={canManage} onSaved={load}/>}
           {['started','finished'].includes(room.status) && <MatchReplays supabase={supabase} session={session} room={room} canManage={canManage} canUpload={canManage || approved.some(member=>member.user_id===myId)} />}
         </article>;
       })}
