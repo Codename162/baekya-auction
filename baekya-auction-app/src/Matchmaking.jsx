@@ -227,14 +227,17 @@ export default function Matchmaking({ supabase, session, profile }) {
     const selectedGame=(account?.game_profiles || []).find(item=>item.game===room.game);
     const tier=(rating?.tier && rating.tier!=='언랭크' ? rating.tier : '') || riot?.tier || selectedGame?.rank || selectedGame?.tier || '';
     const initialTier=selectedGame?.rank || selectedGame?.tier || '';
-    const hasStoredRating=rating && (rating.tier!=='언랭크' || Number(rating.inhouse_games || 0)>=5);
+    const playedGames=Number(rating?.inhouse_games || 0);
+    const hasStoredRating=rating && (rating.tier!=='언랭크' || playedGames>=5);
     const grade=(hasStoredRating ? visibleMatchGrade(rating) : null) || (initialTier ? {grade:gradeFromScore(estimateGameRankScore(room.game,initialTier,selectedGame?.division,selectedGame?.grade)),source:'tier'} : null);
+    const provisionalText=playedGames<5 ? `임시 등급 · ${playedGames}/5경기` : `내전 성적 · ${playedGames}경기`;
     const position=member.assigned_position || member.primary_position || member.secondary_position || selectedGame?.position || '';
     return <div className="match-member" key={member.id}>
       <div className="match-member-avatar">{account?.avatar_url ? <img src={account.avatar_url} alt="" onError={event=>{event.currentTarget.style.display='none';}}/> : displayName(member.user_id).slice(0,1)}</div>
       <div className="match-member-info">
         <strong>{displayName(member.user_id)}{member.member_role==='host'?' · 방장':''}</strong>
         <small>{tier || '티어 미등록'}{position ? ' · '+position : ''}{member.secondary_position && member.secondary_position!==position ? ' (부 '+member.secondary_position+')' : ''}</small>
+        <small className="match-rating-progress">{provisionalText}</small>
       </div>
       {grade && <span className={'match-grade grade-'+grade.grade.toLowerCase()} title={grade.source==='match'?'내전 성적 기반 등급':'라이엇 티어 기반 초기 등급'}>{gradeLabel(grade.grade)}</span>}
       {member.team_number && <span className="match-team-pill">{member.team_number}팀</span>}
@@ -259,11 +262,12 @@ export default function Matchmaking({ supabase, session, profile }) {
       </form>
       {riotError && <p className="match-riot-error">{riotError}</p>}
       {riotMessage && <p className="match-riot-success" role="status">{riotMessage}</p>}
+      <p className="tiny match-riot-footnote">신규 참가자는 개인별 첫 5경기까지 라이엇 티어를 기준으로 임시 등급을 산정합니다. 매 경기 결과가 등록되면 내전 점수가 누적되고, 5경기 완료 후부터 내전 성적 기반 등급으로 전환됩니다.</p>
       {myRiotProfile ? <div className="match-riot-stats">
         <div><small>현재 솔로 랭크</small><strong>{myRiotProfile.tier}</strong></div>
         <div><small>이번 시즌 솔랭</small><strong>{Number(myRiotProfile.current_season_solo_games).toLocaleString('ko-KR')}판</strong></div>
         <div><small>랭크 승률</small><strong>{myRiotProfile.ranked_wins+myRiotProfile.ranked_losses ? Math.round(myRiotProfile.ranked_wins/(myRiotProfile.ranked_wins+myRiotProfile.ranked_losses)*100)+'%' : '기록 없음'}</strong></div>
-        <div><small>백야 내전 등급</small><strong>{gradeLabel(myGrade?.grade)}</strong><small>{Number(myGameRating?.inhouse_games || 0)>=5?'내전 성적 반영':'초기 티어 기준 · 내전 '+Number(myGameRating?.inhouse_games || 0)+'경기'}</small></div>
+        <div><small>백야 내전 등급</small><strong>{gradeLabel(myGrade?.grade)}</strong><small>{Number(myGameRating?.inhouse_games || 0)>=5?'내전 성적 반영 · '+Number(myGameRating.inhouse_games)+'경기':'임시 등급 · '+Number(myGameRating?.inhouse_games || 0)+'/5경기'}</small></div>
       </div> : <p className="tiny match-riot-footnote">Riot ID 공개 API 조회로 초기 티어를 확인합니다. Riot Sign On 본인 인증은 포함되지 않으며, 내전 5경기 이상부터 자체 등급이 실적을 반영합니다.</p>}
     </section>
 
