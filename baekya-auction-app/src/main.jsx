@@ -476,7 +476,12 @@ function App() {
       ['spectator_events'], ['spectator_predictions'],
       ['spectator_point_awards'], ['room_backups'],
       ['room_audit_logs'], ['tournament_applications'],
-      ['tournaments'], ['auction_settings_history']
+      ['tournaments'], ['auction_settings_history'],
+      ['lol_destruction_events'], ['lol_destruction_registrations'],
+      ['lol_destruction_riot_accounts'], ['lol_destruction_teams'],
+      ['lol_destruction_team_members'], ['lol_destruction_matches'],
+      ['lol_destruction_notifications'], ['lol_destruction_participant_history'],
+      ['lol_destruction_disciplinary_actions'], ['lol_destruction_discord_outbox']
     ];
     const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'room_access_requests', 'profiles']);
     const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
