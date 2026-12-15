@@ -1,109 +1,190 @@
-import React, { useEffect, useState } from 'react';
-import { Award, Save, Trophy } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CalendarDays, Save, Trophy } from 'lucide-react';
 import './MatchResults.css';
 
-const emptyStats = () => ({ kills: 0, deaths: 0, assists: 0, damage: 0, vision_score: 0 });
+const todayLocal = () => {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+};
 
 export default function MatchResults({ supabase, room, members, displayName, canManage, onSaved }) {
-  const [winner,setWinner] = useState('1');
-  const [stats,setStats] = useState({});
-  const [result,setResult] = useState(null);
-  const [performances,setPerformances] = useState([]);
-  const [loading,setLoading] = useState(true);
-  const [saving,setSaving] = useState(false);
-  const [error,setError] = useState('');
-  const [notice,setNotice] = useState('');
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [playedAt, setPlayedAt] = useState(todayLocal);
+  const [teamA, setTeamA] = useState('1');
+  const [teamB, setTeamB] = useState(String(Math.min(2, room.team_count)));
+  const [winner, setWinner] = useState('1');
 
-  useEffect(()=>{
-    let active=true;
-    async function loadResult(){
-      setLoading(true);setError('');
-      const {data,error:resultError}=await supabase.from('community_match_results')
-        .select('id,winner_team_number,created_at').eq('match_room_id',room.id).maybeSingle();
-      if(!active)return;
-      if(resultError){setError('경기 결과를 불러오지 못했습니다: '+resultError.message);setLoading(false);return;}
-      setResult(data || null);
-      if(data){
-        const {data:rows,error:rowsError}=await supabase.from('community_match_performances')
-          .select('*').eq('result_id',data.id);
-        if(!active)return;
-        if(rowsError)setError('선수별 기록을 불러오지 못했습니다: '+rowsError.message);
-        else setPerformances(rows || []);
+  async function loadResults() {
+    setLoading(true);
+    setError('');
+    const { data, error: loadError } = await supabase
+      .from('community_match_round_results')
+      .select('id,round_number,round_label,played_at,team_a_number,team_b_number,winner_team_number,created_at')
+      .eq('match_room_id', room.id)
+      .order('round_number', { ascending: true });
+    if (loadError) setError('경기 기록을 불러오지 못했습니다: ' + loadError.message);
+    else {
+      const rows = data || [];
+      setResults(rows);
+      const nextRound = rows.reduce((max, row) => Math.max(max, row.round_number), 0) + 1;
+      setWinner(teamA);
+      if (nextRound > 1) {
+        // Keep the next round number derived from saved records.
       }
-      setLoading(false);
     }
-    loadResult();
-    return ()=>{active=false;};
-  },[supabase,room.id,room.status]);
+    setLoading(false);
+  }
 
-  const updateStat=(userId,key,value)=>setStats(current=>({
-    ...current,[userId]:{...emptyStats(),...(current[userId]||{}),[key]:Math.max(0,Math.min(key==='damage'?999999:999,Number(value)||0))}
-  }));
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      const { data, error: loadError } = await supabase
+        .from('community_match_round_results')
+        .select('id,round_number,round_label,played_at,team_a_number,team_b_number,winner_team_number,created_at')
+        .eq('match_room_id', room.id)
+        .order('round_number', { ascending: true });
+      if (!active) return;
+      if (loadError) setError('경기 기록을 불러오지 못했습니다: ' + loadError.message);
+      else setResults(data || []);
+      setLoading(false);
+    })();
+    return () => { active = false; };
+  }, [supabase, room.id]);
 
-  async function saveResult(event){
-    event.preventDefault();
-    setSaving(true);setError('');setNotice('');
-    try{
-      const payload=members.map(member=>({user_id:member.user_id,...emptyStats(),...(stats[member.user_id]||{})}));
-      const {data,error:saveError}=await supabase.rpc('record_community_match_result',{
-        p_room_id:room.id,p_winner_team_number:Number(winner),p_performances:payload
+  const nextRound = useMemo(
+    () => results.reduce((max, row) => Math.max(max, row.round_number), 0) + 1,
+    [results]
+  );
+  const standings = useMemo(() => {
+    const rows = Array.from({ length: room.team_count }, (_, index) => ({
+      team: index + 1, games: 0, wins: 0, losses: 0
+    }));
+    results.forEach(result => {
+      [result.team_a_number, result.team_b_number].forEach(teamNumber => {
+        const row = rows[teamNumber - 1];
+        if (!row) return;
+        row.games += 1;
+        if (teamNumber === result.winner_team_number) row.wins += 1;
+        else row.losses += 1;
       });
-      if(saveError)throw saveError;
-      setNotice(typeof data==='string'?data:'경기 결과를 저장했습니다.');
+    });
+    return rows.sort((a, b) =>
+      (b.wins - a.wins) ||
+      ((b.games ? b.wins / b.games : 0) - (a.games ? a.wins / a.games : 0)) ||
+      (a.team - b.team)
+    );
+  }, [results, room.team_count]);
+
+  async function saveResult(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const { data, error: saveError } = await supabase.rpc('record_community_match_round_result', {
+        p_room_id: room.id,
+        p_round_number: nextRound,
+        p_round_label: nextRound + '회차',
+        p_played_at: new Date(playedAt).toISOString(),
+        p_team_a_number: Number(teamA),
+        p_team_b_number: Number(teamB),
+        p_winner_team_number: Number(winner)
+      });
+      if (saveError) throw saveError;
+      setNotice(typeof data === 'string' ? data : '경기 결과를 저장했습니다.');
+      await loadResults();
       await onSaved?.();
-      const {data:next}=await supabase.from('community_match_results')
-        .select('id,winner_team_number,created_at').eq('match_room_id',room.id).maybeSingle();
-      if(next){
-        setResult(next);
-        const {data:rows}=await supabase.from('community_match_performances').select('*').eq('result_id',next.id);
-        setPerformances(rows || []);
-      }
-    }catch(e){setError(e.message || '경기 결과를 저장하지 못했습니다.');}
-    finally{setSaving(false);}
+    } catch (e) {
+      setError(e.message || '경기 결과를 저장하지 못했습니다.');
+    } finally {
+      setSaving(false);
+    }
   }
 
-  if(loading)return <section className="match-result-panel"><p className="tiny">경기 결과를 확인하는 중입니다…</p></section>;
-  if(room.status==='finished' && result){
-    const winnerPlayers=members.filter(member=>member.team_number===result.winner_team_number);
-    return <section className="match-result-panel">
-      <div className="match-result-heading"><h4><Trophy size={16}/> 경기 결과</h4><span className="match-result-winner">{result.winner_team_number}팀 승리</span></div>
-      <p className="tiny">{new Date(result.created_at).toLocaleString('ko-KR')} · 내전 등급 자동 반영 완료</p>
-      <div className="match-result-performances">
-        {performances.map(row=>{
-          return <div className="match-result-row" key={row.user_id}>
-            <strong>{displayName(row.user_id)} <small>{row.team_number}팀</small></strong>
-            <span>{row.kills}/{row.deaths}/{row.assists}</span>
-            <span>딜 {Number(row.damage).toLocaleString('ko-KR')}</span>
-            <span>시야 {row.vision_score}</span>
-          </div>;
-        })}
+  if (loading) return <section className="match-result-panel"><p className="tiny">팀 전적을 불러오는 중입니다…</p></section>;
+
+  return (
+    <section className="match-result-panel">
+      <div className="match-result-heading">
+        <h4><Trophy size={16} /> 내전 경기 기록</h4>
+        <span className="tiny">총 {results.length}경기 등록</span>
       </div>
-      {winnerPlayers.length===0 && <p className="tiny">승리 팀 정보가 없습니다.</p>}
-    </section>;
-  }
-  if(room.status!=='started' || !canManage)return null;
 
-  return <section className="match-result-panel">
-    <div className="match-result-heading"><h4><Award size={16}/> 경기 결과 및 성적 등록</h4><span className="tiny">내전 성적을 개인 등급에 반영합니다.</span></div>
-    <form onSubmit={saveResult} className="match-result-form">
-      <label className="field">승리 팀<select value={winner} onChange={event=>setWinner(event.target.value)}>{Array.from({length:room.team_count},(_,index)=><option key={index+1} value={index+1}>{index+1}팀</option>)}</select></label>
-      <div className="match-result-player-list">
-        {members.map(member=>{
-          const current={...emptyStats(),...(stats[member.user_id]||{})};
-          return <details className="match-result-player" key={member.user_id}>
-            <summary><strong>{displayName(member.user_id)}</strong><span>{member.team_number}팀 · {member.assigned_position || member.primary_position || '포지션 미지정'}</span></summary>
-            <div className="match-result-stat-grid">
-              {[
-                ['kills','킬',999],['deaths','데스',999],['assists','어시스트',999],
-                ['damage','챔피언 피해량',999999],['vision_score','시야 점수',999]
-              ].map(([key,label,max])=><label className="field" key={key}>{label}<input type="number" min="0" max={max} value={current[key]} onChange={event=>updateStat(member.user_id,key,event.target.value)}/></label>)}
+      <div className="match-result-standings">
+        <h5>팀별 누적 전적</h5>
+        <div className="match-result-standings-grid">
+          {standings.map(row => (
+            <div className="match-result-standing" key={row.team}>
+              <strong>{row.team}팀</strong>
+              <span>{row.wins}승 {row.losses}패</span>
+              <small>{row.games ? Math.round(row.wins / row.games * 100) : 0}% 승률 · {row.games}경기</small>
             </div>
-          </details>;
-        })}
+          ))}
+        </div>
       </div>
-      {error && <p className="match-result-error">{error}</p>}
-      {notice && <p className="tiny" role="status">{notice}</p>}
-      <button className="btn primary" type="submit" disabled={saving}><Save size={15}/>{saving?'저장 중…':'경기 결과 저장 및 등급 반영'}</button>
-    </form>
-  </section>;
+
+      {results.length > 0 && (
+        <div className="match-result-history">
+          <h5>경기 기록</h5>
+          {results.map(row => (
+            <div className="match-result-history-row" key={row.id}>
+              <strong>{row.round_label}</strong>
+              <span>{row.team_a_number}팀 vs {row.team_b_number}팀</span>
+              <span className="match-result-winner">{row.winner_team_number}팀 승리</span>
+              <small><CalendarDays size={12} /> {new Date(row.played_at).toLocaleString('ko-KR')}</small>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {canManage && room.status === 'started' && (
+        <form onSubmit={saveResult} className="match-result-form">
+          <h5>새 경기 결과 등록 · {nextRound}회차</h5>
+          <label className="field">경기 날짜 및 시간
+            <input type="datetime-local" value={playedAt} onChange={event => setPlayedAt(event.target.value)} required />
+          </label>
+          <div className="match-result-entry-grid">
+            <label className="field">대결 팀 A
+              <select value={teamA} onChange={event => {
+                const value = event.target.value;
+                setTeamA(value);
+                if (value === teamB) setTeamB(String(value === '1' ? 2 : 1));
+                if (winner === teamB && value === teamB) setWinner(value);
+              }}>
+                {Array.from({ length: room.team_count }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}팀</option>)}
+              </select>
+            </label>
+            <label className="field">대결 팀 B
+              <select value={teamB} onChange={event => {
+                const value = event.target.value;
+                setTeamB(value);
+                if (value === teamA) setTeamA(String(value === '1' ? 2 : 1));
+                if (winner !== teamA && winner !== value) setWinner(teamA);
+              }}>
+                {Array.from({ length: room.team_count }, (_, index) => <option key={index + 1} value={index + 1} disabled={String(index + 1) === teamA}>{index + 1}팀</option>)}
+              </select>
+            </label>
+            <label className="field">승리 팀
+              <select value={winner} onChange={event => setWinner(event.target.value)}>
+                <option value={teamA}>{teamA}팀</option>
+                <option value={teamB}>{teamB}팀</option>
+              </select>
+            </label>
+          </div>
+          {error && <p className="match-result-error">{error}</p>}
+          {notice && <p className="tiny" role="status">{notice}</p>}
+          <button className="btn primary" type="submit" disabled={saving}>
+            <Save size={15} /> {saving ? '저장 중…' : '경기 결과 저장'}
+          </button>
+        </form>
+      )}
+      {error && !canManage && <p className="match-result-error">{error}</p>}
+    </section>
+  );
 }
