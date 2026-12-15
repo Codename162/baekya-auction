@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
 import { calculateTeamScore, SCORING_RULES, positionScore, gameCountPenalty } from './destructionScoring.js';
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
-import { balanceDestructionTeams } from './destructionTeamBalancer.js';
+import { randomizeDestructionTeams } from './destructionRandomTeams.js';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
 
 const toLocalDateTimeInput = value => {
@@ -23,7 +23,7 @@ const messageFor = error => ({
   party_request_exists: '이미 이 파티에 가입 신청한 상태입니다.',
   event_not_recruiting: '현재 파티 모집 기간이 아닙니다.',
   party_in_bracket: '대진표에 포함된 파티는 해산할 수 없습니다.',
-  event_must_be_closed: '모집을 마감한 뒤 AI 팀 편성을 확정할 수 있습니다.',
+  event_must_be_closed: '모집을 마감한 뒤 랜덤 팀 배정을 확정할 수 있습니다.',
   pending_party_requests: '아직 처리되지 않은 파티 가입 신청이 있습니다. 먼저 승인 또는 거절해 주세요.',
   each_team_must_have_five_members: '모든 팀은 정확히 5명이어야 합니다.',
   duplicate_or_invalid_registration_assignment: '참가자가 중복 배정되었거나 팀 구성이 올바르지 않습니다.',
@@ -31,7 +31,7 @@ const messageFor = error => ({
   approved_participant_missing: '승인된 참가자 중 팀에 배정되지 않은 회원이 있습니다.',
   party_member_missing: '기존 파티원이 편성안에서 누락되었습니다.',
   party_would_be_split: '기존 파티원이 서로 다른 팀으로 나뉘었습니다.',
-  matches_already_created: '대진표가 생성된 뒤에는 AI 팀 편성을 변경할 수 없습니다.',
+  matches_already_created: '대진표가 생성된 뒤에는 팀 편성을 변경할 수 없습니다.',
   team_score_exceeds_limit: '100점을 초과하는 팀이 포함되어 있어 편성을 확정할 수 없습니다.',
   unverified_player_score: '티어 또는 포지션 점수를 확인할 수 없는 참가자가 있습니다.',
   checkin_not_available: '현재 체크인을 진행할 수 없는 대회 상태입니다.',
@@ -145,7 +145,7 @@ export default function DestructionOperations({ supabase, session, profile, even
   const liveMatchCount = matches.filter(match => match.status === 'live').length;
   const nextOperation = event.status === 'recruiting'
     ? (isAdmin && registrations.some(row => row.verification_status === 'pending') ? '참가 신청 검토' : '5인 파티 구성')
-    : event.status === 'closed' && !matches.length ? 'AI 팀 편성 확정 및 대진표 생성'
+    : event.status === 'closed' && !matches.length ? '랜덤 팀 배정 확정 및 대진표 생성'
       : liveMatchCount ? '경기 결과 제출·상대 팀 확인'
         : matches.length && finishedMatchCount === matches.length ? '대회 결과 확인 완료'
           : '체크인 및 경기 일정 확인';
@@ -181,16 +181,16 @@ export default function DestructionOperations({ supabase, session, profile, even
   const applyAutoBalance = async () => {
     if (!balanceDraft) return;
     if (event.status !== 'closed') {
-      setError('참가 모집을 마감한 뒤 AI 팀 편성을 확정할 수 있습니다.');
+      setError('참가 모집을 마감한 뒤 랜덤 팀 배정을 확정할 수 있습니다.');
       return;
     }
     if (balanceDraft.unverifiedCount > 0 || balanceDraft.eligibleTeams !== balanceDraft.teamCount) {
       setError('모든 참가자의 티어를 확인하고 모든 팀이 100점 이하일 때 확정할 수 있습니다.');
       return;
     }
-    if (!window.confirm(`AI가 구성한 ${balanceDraft.teamCount}개 팀을 확정할까요? 기존 파티원은 같은 팀에 유지되며, 파티 구성은 새 AI 팀으로 전환됩니다.`)) return;
+    if (!window.confirm(`기존 회원 파티는 유지하고, 남은 참가자를 무작위로 배정한 ${balanceDraft.teamCount}개 팀을 확정할까요?`)) return;
     setBusy(true); setError(''); setNotice('');
-    const { data, error: applyError } = await supabase.rpc('apply_lol_destruction_ai_teams', {
+    const { data, error: applyError } = await supabase.rpc('apply_lol_destruction_random_teams', {
       p_event_id: event.id,
       p_teams: balanceDraft.teams.map(team => ({
         registration_ids: team.members.map(member => member.id),
@@ -200,7 +200,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     if (applyError) {
       setError(messageFor(applyError));
     } else {
-      setNotice(`AI 팀 편성 확정 완료 · ${data?.team_count ?? balanceDraft.teamCount}팀 · ${data?.member_count ?? balanceDraft.totalPlayers}명`);
+      setNotice(`랜덤 팀 배정 완료 · ${data?.team_count ?? balanceDraft.teamCount}팀 · ${data?.member_count ?? balanceDraft.totalPlayers}명`);
       setBalanceDraft(null);
       await load();
       onRefresh?.();
@@ -251,7 +251,7 @@ export default function DestructionOperations({ supabase, session, profile, even
         partyName: party?.partyName || '',
       });
     });
-    const result = balanceDestructionTeams({ players, teamLimit: SCORING_RULES.teamLimit });
+    const result = randomizeDestructionTeams({ players, teamLimit: SCORING_RULES.teamLimit });
     if (!result.ok) {
       setBalanceDraft(null);
       setError(result.reason);
@@ -259,7 +259,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     }
     setError('');
     setBalanceDraft({ ...result, unverifiedCount: unverified.length, candidateCount: candidates.length });
-    setNotice(`AI 팀 편성 미리보기 완료 · ${result.teamCount}팀 · 파티 유지 ${result.teams.reduce((sum, team) => sum + team.partyIds.length, 0)}개${unverified.length ? ` · 정보 확인 필요 ${unverified.length}명 제외` : ''}`);
+    setNotice(`랜덤 팀 배정 미리보기 완료 · ${result.teamCount}팀 · 기존 파티 유지 ${result.teams.reduce((sum, team) => sum + team.partyIds.length, 0)}개${unverified.length ? ` · 정보 확인 필요 ${unverified.length}명 제외` : ''}`);
   };
 
   const generateBracket = async () => {
@@ -489,7 +489,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     {notice && <div className="success">{notice}</div>}
     <nav className="destruction-ops-tabs" aria-label="운영 단계">
       <button type="button" className={activeOpsTab === 'party' ? 'active' : ''} aria-pressed={activeOpsTab === 'party'} onClick={() => setActiveOpsTab('party')}><Users size={14}/> 파티 구성 <small>{partyGroups.length}</small></button>
-      {isAdmin && <button type="button" className={activeOpsTab === 'teams' ? 'active' : ''} aria-pressed={activeOpsTab === 'teams'} onClick={() => setActiveOpsTab('teams')}><Swords size={14}/> AI 팀 편성 <small>{readyParties.length}</small></button>}
+      {isAdmin && <button type="button" className={activeOpsTab === 'teams' ? 'active' : ''} aria-pressed={activeOpsTab === 'teams'} onClick={() => setActiveOpsTab('teams')}><Swords size={14}/> 랜덤 팀 배정 <small>{readyParties.length}</small></button>}
       <button type="button" className={activeOpsTab === 'matches' ? 'active' : ''} aria-pressed={activeOpsTab === 'matches'} onClick={() => setActiveOpsTab('matches')}><Trophy size={14}/> 출석·경기 <small>{finishedMatchCount}/{matches.length}</small></button>
       {isAdmin && <button type="button" className={activeOpsTab === 'admin' ? 'active' : ''} aria-pressed={activeOpsTab === 'admin'} onClick={() => setActiveOpsTab('admin')}><ShieldAlert size={14}/> 운영 관리</button>}
     </nav>
@@ -551,11 +551,11 @@ export default function DestructionOperations({ supabase, session, profile, even
 
     {activeOpsTab === 'teams' && <>
     {isAdmin && !matches.length && <section className="destruction-create destruction-ai-balance">
-      <div className="destruction-section-heading"><div><strong><Users size={17}/> AI 자동 팀 편성</strong><p className="tiny">승인된 참가자를 대상으로 티어별 포지션 점수와 희망 포지션을 반영합니다. 미리보기에서는 기존 파티를 해체하지 않고 같은 파티원을 한 팀으로 유지합니다.</p></div><span className="pill">5명 × 팀 수</span></div>
+      <div className="destruction-section-heading"><div><strong><Users size={17}/> 회원 파티 유지 · 나머지 랜덤 배정</strong><p className="tiny">회원들이 직접 만든 파티는 같은 팀으로 유지하고, 파티에 속하지 않은 참가자만 무작위로 배정합니다. AI 티어 밸런싱은 사용하지 않습니다.</p></div><span className="pill">5명 × 팀 수</span></div>
       <div className="destruction-inline-actions">
-        <button className="btn primary" type="button" disabled={busy} onClick={previewAutoBalance}><Swords size={15}/> AI 팀 밸런스 미리보기</button>
+        <button className="btn primary" type="button" disabled={busy} onClick={previewAutoBalance}><Swords size={15}/> 랜덤 배정 미리보기 / 다시 섞기</button>
         {balanceDraft && <button className="btn ghost" type="button" onClick={() => setBalanceDraft(null)}>미리보기 닫기</button>}
-        {balanceDraft && <button className="btn primary" type="button" disabled={busy || event.status !== 'closed' || balanceDraft.unverifiedCount > 0 || balanceDraft.eligibleTeams !== balanceDraft.teamCount} onClick={applyAutoBalance}>AI 팀 편성 확정</button>}
+        {balanceDraft && <button className="btn primary" type="button" disabled={busy || event.status !== 'closed' || balanceDraft.unverifiedCount > 0 || balanceDraft.eligibleTeams !== balanceDraft.teamCount} onClick={applyAutoBalance}>랜덤 팀 배정 확정</button>}
       </div>
       {balanceDraft && <>
         <div className="destruction-balance-summary">
@@ -567,15 +567,15 @@ export default function DestructionOperations({ supabase, session, profile, even
         </div>
         <div className="destruction-ai-team-grid">
           {balanceDraft.teams.map(team => <article className="destruction-ai-team" key={team.teamNumber}>
-            <div className="destruction-section-heading"><strong>AI {team.teamNumber}팀</strong><span className={'event-status ' + (team.eligible ? 'approved' : 'rejected')}>{team.totalScore}/100점 · {team.eligible ? '기준 통과' : '점수 초과'}</span></div>
+            <div className="destruction-section-heading"><strong>랜덤 {team.teamNumber}팀</strong><span className={'event-status ' + (team.eligible ? 'approved' : 'rejected')}>{team.totalScore}/100점 · {team.eligible ? '기준 통과' : '점수 초과'}</span></div>
             {team.members.map(member => <div className="destruction-ai-member" key={member.id}>
               <span className="destruction-ai-role">{({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서폿' })[member.assignedPosition]}</span>
-              <span className="grow"><strong>{member.name}</strong><small>{member.partyName ? `파티 · ${member.partyName}` : '개인 참가'}{member.positionPreferenceMatched ? ' · 희망 포지션 반영' : ' · 포지션 조정'}</small></span>
+              <span className="grow"><strong>{member.name}</strong><small>{member.partyName ? `기존 파티 유지 · ${member.partyName}` : '무작위 배정'}{member.positionPreferenceMatched ? ' · 희망 포지션 반영' : ' · 포지션 조정'}</small></span>
               <strong>{member.baseScore} + {member.gamePenalty} = {member.score}점</strong><small>{member.games}판 · 티어 점수 + 판수 패널티</small>
             </div>)}
           </article>)}
         </div>
-        <p className="tiny">모집 마감 후 모든 팀이 100점 이하이고 참가 정보가 확인되면 확정할 수 있습니다. 기존 파티원은 함께 유지되며, 확정 시 파티 명단이 AI 팀으로 전환됩니다. 개인 점수는 시즌 최고 티어·배정 포지션 점수에 이번 시즌 솔로 랭크 판수 패널티를 더해 계산합니다.</p>
+        <p className="tiny">모집 마감 후 모든 팀이 100점 이하이고 참가 정보가 확인되면 확정할 수 있습니다. 기존 파티원은 함께 유지되며, 나머지 참가자만 무작위로 배정합니다. 개인 점수는 시즌 최고 티어·배정 포지션 점수에 이번 시즌 솔로 랭크 판수 패널티를 더해 계산합니다.</p>
       </>}
     </section>}
 
