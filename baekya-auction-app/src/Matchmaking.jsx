@@ -174,6 +174,22 @@ export default function Matchmaking({ supabase, session, profile }) {
   const updatePosition = (roomId,key,value) => setPositionChoices(current=>({
     ...current,[roomId]:{primary:'',secondary:'',...(current[roomId]||{}),[key]:value}
   }));
+  const saveHostPosition = roomId => {
+    const room=rooms.find(item=>item.id===roomId);
+    const positions=positionChoices[roomId] || {};
+    if(POSITION_OPTIONS[room?.game]?.length && !positions.primary) {
+      setError('원하는 주 포지션을 선택해 주세요.');
+      return;
+    }
+    if(positions.primary && positions.primary===positions.secondary) {
+      setError('주 포지션과 부 포지션은 다르게 선택해 주세요.');
+      return;
+    }
+    runAction(()=>supabase.rpc('update_community_match_host_positions',{
+      p_room_id:roomId,p_primary_position:positions.primary || null,p_secondary_position:positions.secondary || null
+    }),'방장 포지션을 저장했습니다.');
+    setApplyRoomId(null);
+  };
   const apply = roomId => {
     const room=rooms.find(item=>item.id===roomId);
     const positions=positionChoices[roomId] || {};
@@ -301,17 +317,18 @@ export default function Matchmaking({ supabase, session, profile }) {
             {approved.map(member=>renderMember(member,room))}
             {pending.length>0 && <div className="match-pending-list"><strong>참가 신청 대기</strong>{pending.map(member=><div className="match-pending-row" key={member.id}>{renderMember(member,room)}{canManage && <div className="match-review-actions"><button type="button" className="btn primary" disabled={busy} onClick={()=>review(member.id,'approved')}><Check size={14}/> 승인</button><button type="button" className="btn danger" disabled={busy} onClick={()=>review(member.id,'rejected')}><X size={14}/> 반려</button></div>}</div>)}</div>}
           </div>}
-          {applyRoomId===room.id && !mine && room.status==='recruiting' && <div className="match-apply-panel">
+          {applyRoomId===room.id && (isHost || !mine) && room.status==='recruiting' && <div className="match-apply-panel">
             <strong>희망 포지션 선택</strong>
             {roleOptions.length ? <div className="match-position-grid">
               <label className="field">주 포지션<select value={selected.primary} onChange={event=>updatePosition(room.id,'primary',event.target.value)}><option value="">선택해 주세요</option>{roleOptions.map(role=><option key={role}>{role}</option>)}</select></label>
               <label className="field">부 포지션 (선택)<select value={selected.secondary} onChange={event=>updatePosition(room.id,'secondary',event.target.value)}><option value="">선택 안 함</option>{roleOptions.filter(role=>role!==selected.primary).map(role=><option key={role}>{role}</option>)}</select></label>
             </div> : <p className="tiny">이 게임은 별도 포지션을 선택하지 않아도 참가 신청할 수 있습니다.</p>}
-            <div className="match-apply-actions"><button className="btn primary" type="button" disabled={busy} onClick={()=>apply(room.id)}>포지션 확정 후 신청</button><button className="btn ghost" type="button" onClick={()=>setApplyRoomId(null)}>취소</button></div>
+            <div className="match-apply-actions"><button className="btn primary" type="button" disabled={busy} onClick={()=>isHost?saveHostPosition(room.id):apply(room.id)}>{isHost?'방장 포지션 저장':'포지션 확정 후 신청'}</button><button className="btn ghost" type="button" onClick={()=>setApplyRoomId(null)}>취소</button></div>
           </div>}
           <div className="match-room-footer">
             <span className="tiny">방장: {displayName(room.host_user_id)}</span>
             <div className="match-room-actions">
+              {isHost && room.status==='recruiting' && <button className="btn ghost" type="button" disabled={busy} onClick={()=>{setError('');setPositionChoices(current=>({...current,[room.id]:{primary:mine?.primary_position || '',secondary:mine?.secondary_position || ''}}));setApplyRoomId(applyRoomId===room.id?null:room.id);}}>{applyRoomId===room.id?'포지션 닫기':mine?.primary_position?'포지션 변경':'내 포지션 선택'}</button>}
               {!isHost && !mine && room.status==='recruiting' && <button className="btn primary" type="button" disabled={busy || full} onClick={()=>{setError('');setApplyRoomId(applyRoomId===room.id?null:room.id);}}>{full?'인원 마감':applyRoomId===room.id?'신청 닫기':'참가 신청'}</button>}
               {!isHost && mine && room.status==='recruiting' && <><span className="match-my-status">{memberStatusText(mine.status)}</span><button className="btn ghost" type="button" disabled={busy} onClick={()=>leave(room.id)}>나가기</button></>}
               {canManage && room.status==='recruiting' && <><button className="btn ghost" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'closed')}>모집 마감</button><button className="btn danger" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'cancelled')}>방 취소</button></>}
