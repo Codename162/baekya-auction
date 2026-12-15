@@ -1,21 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { Orbit, Zap, ContactRound, Gem, Shield, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2, MoonStar, Swords } from 'lucide-react';
 import './style.css';
-import SpectatorEvents from './SpectatorEvents.jsx';
-import TeamBalance from './TeamBalance.jsx';
-import DiscordTeamResults from './DiscordTeamResults.jsx';
-import AdminRecords from './AdminRecords.jsx';
-import OperationsCenter from './OperationsCenter.jsx';
-import PlayerProfiles from './PlayerProfiles.jsx';
-import RoomTools from './RoomTools.jsx';
-import LiveOperationsHub from './LiveOperationsHub.jsx';
-import AccountSettings from './AccountSettings.jsx';
-import RoomAccess from './RoomAccess.jsx';
-import ParticipantPanel from './ParticipantPanel.jsx';
-import DestructionMode from './DestructionMode.jsx';
-import Matchmaking from './Matchmaking.jsx';
+const SpectatorEvents = React.lazy(() => import('./SpectatorEvents.jsx'));
+const TeamBalance = React.lazy(() => import('./TeamBalance.jsx'));
+const DiscordTeamResults = React.lazy(() => import('./DiscordTeamResults.jsx'));
+const AdminRecords = React.lazy(() => import('./AdminRecords.jsx'));
+const OperationsCenter = React.lazy(() => import('./OperationsCenter.jsx'));
+const PlayerProfiles = React.lazy(() => import('./PlayerProfiles.jsx'));
+const RoomTools = React.lazy(() => import('./RoomTools.jsx'));
+const LiveOperationsHub = React.lazy(() => import('./LiveOperationsHub.jsx'));
+const AccountSettings = React.lazy(() => import('./AccountSettings.jsx'));
+const RoomAccess = React.lazy(() => import('./RoomAccess.jsx'));
+const ParticipantPanel = React.lazy(() => import('./ParticipantPanel.jsx'));
+const DestructionMode = React.lazy(() => import('./DestructionMode.jsx'));
+const Matchmaking = React.lazy(() => import('./Matchmaking.jsx'));
 import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './participants.js';
 import { getDiscordAvatarUrl } from './discordAvatar.js';
 import { getAuctionSecondsLeft } from './auctionClock.js';
@@ -1033,4 +1033,4 @@ class AppErrorBoundary extends React.Component {
   }
 }
 
-createRoot(document.getElementById('root')).render(<AppErrorBoundary><App/></AppErrorBoundary>);
+createRoot(document.getElementById('root')).render(<AppErrorBoundary><Suspense fallback={<main className="setup"><p className="eyebrow">BAEKYA COMMUNITY</p><h2>기능을 불러오는 중입니다…</h2></main>}><App/></Suspense></AppErrorBoundary>);
