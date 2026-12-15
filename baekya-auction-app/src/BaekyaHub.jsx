@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, Bell, CalendarClock, Check, CheckCheck, ChevronRight, Crown, Database, Gauge, Medal, RefreshCw, ShieldCheck, Swords, Trophy, Users, WandSparkles, Zap } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, Bell, CalendarClock, Check, CheckCheck, ChevronRight, Crown, Database, Gauge, Medal, RefreshCw, ShieldCheck, Swords, Trophy, Users, WandSparkles } from 'lucide-react';
 import { buildDestructionStandings, buildPersonalActivity, buildTeamBalance, buildUpcomingSchedule } from './baekyaHubStats.js';
 import './BaekyaHub.css';
 
@@ -29,16 +29,20 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const [notifications, setNotifications] = useState([]);
   const [backups, setBackups] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const loadSequence = useRef(0);
+  const realtimeTimer = useRef(null);
   const userId = session?.user?.id;
 
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!supabase || !userId) return;
+    const requestId = ++loadSequence.current;
     if (silent) setRefreshing(true); else setLoading(true);
     setError('');
     try {
       const roomResponse = await supabase.from('community_match_rooms')
         .select('id,game,title,scheduled_at,team_size,team_count,status,created_at')
         .order('created_at', { ascending:false }).limit(100);
+      if (requestId !== loadSequence.current) return;
       if (roomResponse.error) throw roomResponse.error;
       const nextMatchRooms = roomResponse.data || [];
       const roomIds = nextMatchRooms.map(row => row.id);
@@ -61,6 +65,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
           .select('id,tournament_name,winner,mvp,mvp_user_id,created_at')
           .eq('mvp_user_id', userId).order('created_at', { ascending:false }).limit(50)
       ]);
+      if (requestId !== loadSequence.current) return;
       const softErrors = [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse]
         .filter(result => result?.error);
       if (softErrors.length) throw softErrors[0].error;
@@ -75,6 +80,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
           .in('player_id', playerResponse.data.map(row => row.id))
           .order('created_at', { ascending:false }).limit(100) : Promise.resolve({ data:[], error:null })
       ]);
+      if (requestId !== loadSequence.current) return;
       if (ratingResponse.error) throw ratingResponse.error;
       if (auctionResponse.error) throw auctionResponse.error;
       const eventIds = (eventResponse.data || []).map(row => row.id);
@@ -85,6 +91,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
           .select('id,event_id,round_number,match_number,team_a_id,team_b_id,score_a,score_b,status,winner_team_id,scheduled_at,result_status')
           .in('event_id', eventIds).order('scheduled_at', { ascending:true }).limit(200) : Promise.resolve({ data:[], error:null })
       ]);
+      if (requestId !== loadSequence.current) return;
       if (teamResponse.error) throw teamResponse.error;
       if (matchResponse.error) throw matchResponse.error;
 
@@ -102,6 +109,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
         }
       }
 
+      if (requestId !== loadSequence.current) return;
       setMatchRooms(nextMatchRooms);
       setMembers(nextMembers);
       setRoundResults(roundResponse.data || []);
@@ -116,17 +124,25 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       setBackups(nextBackups);
       setAuditLogs(nextAudit);
     } catch (e) {
-      setError(e?.message || '통합 데이터를 불러오지 못했습니다.');
+      if (requestId === loadSequence.current) setError(e?.message || '통합 데이터를 불러오지 못했습니다.');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === loadSequence.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [supabase, userId, isAdmin, rooms]);
 
   useEffect(() => {
     load();
     if (!supabase || !userId) return undefined;
-    const schedule = () => load({ silent:true });
+    const schedule = () => {
+      if (realtimeTimer.current) return;
+      realtimeTimer.current = window.setTimeout(() => {
+        realtimeTimer.current = null;
+        load({ silent:true });
+      }, 120);
+    };
     const channel = supabase.channel('baekya-hub-' + userId)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_rooms' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_members' }, schedule)
@@ -134,7 +150,11 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       .on('postgres_changes', { event:'*', schema:'public', table:'lol_destruction_notifications', filter:'user_id=eq.' + userId }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'lol_destruction_matches' }, schedule)
       .subscribe();
-    return () => supabase.removeChannel(channel);
+    return () => {
+      if (realtimeTimer.current) window.clearTimeout(realtimeTimer.current);
+      realtimeTimer.current = null;
+      supabase.removeChannel(channel);
+    };
   }, [supabase, userId, load]);
 
   const activity = useMemo(() => buildPersonalActivity({
@@ -144,7 +164,6 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const balances = useMemo(() => buildTeamBalance(matchRooms, members, matchProfiles), [matchRooms, members, matchProfiles]);
   const schedule = useMemo(() => buildUpcomingSchedule({ matchRooms, destructionEvents, destructionMatches }), [matchRooms, destructionEvents, destructionMatches]);
   const unread = notifications.filter(item => !item.read_at).length;
-  const pendingApplications = members.filter(item => item.user_id === userId && item.status === 'pending').length;
   const completedMatches = destructionMatches.filter(item => item.status === 'finished' || item.result_status === 'confirmed').length;
   const pendingResults = destructionMatches.filter(item => item.result_status === 'pending' || item.result_status === 'disputed').length;
 
