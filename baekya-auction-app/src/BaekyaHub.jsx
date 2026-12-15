@@ -62,7 +62,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
           .select('id,result_id,room_id,user_id,member_name,team_name,outcome,created_at')
           .eq('user_id', userId).order('created_at', { ascending:false }).limit(100),
         supabase.from('tournament_results')
-          .select('id,tournament_name,winner,mvp,mvp_user_id,created_at')
+          .select('id,title,winner,mvp,mvp_user_id,created_at')
           .eq('mvp_user_id', userId).order('created_at', { ascending:false }).limit(50)
       ]);
       if (requestId !== loadSequence.current) return;
