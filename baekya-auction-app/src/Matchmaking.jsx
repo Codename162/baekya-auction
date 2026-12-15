@@ -103,7 +103,6 @@ export default function Matchmaking({ supabase, session, profile }) {
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_player_profiles'},load)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_game_player_profiles'},load)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_results'},load)
-      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_round_results'},load)
       .subscribe();
     return ()=>{ supabase.removeChannel(channel); };
   },[supabase,load]);
