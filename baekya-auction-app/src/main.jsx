@@ -479,6 +479,19 @@ function App() {
     ];
     const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'room_access_requests', 'profiles']);
     const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
+    // Room directory changes are intentionally global: everyone must see newly
+    // created/renamed rooms, but changes to another room only refresh this small list.
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, payload => {
+      const changedRoomId = payload.new?.id || payload.old?.id;
+      if (changedRoomId && changedRoomId !== roomId && !realtimeRefreshTimerRef.current) {
+        realtimeRefreshTimerRef.current = window.setTimeout(() => {
+          realtimeRefreshTimerRef.current = null;
+          refreshRooms().catch(refreshError => {
+            setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
+          });
+        }, 100);
+      }
+    });
     subscriptions.forEach(([table, filterColumn, filterValue]) => {
       if (filterColumn && !filterValue) return;
       const config = { event: '*', schema: 'public', table };
