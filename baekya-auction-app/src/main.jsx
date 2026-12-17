@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { Orbit, Zap, ContactRound, Gem, Shield, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2, MoonStar, Swords } from 'lucide-react';
 import './style.css';
+import './baekya-remodel.css';
 const SpectatorEvents = React.lazy(() => import('./SpectatorEvents.jsx'));
 const TeamBalance = React.lazy(() => import('./TeamBalance.jsx'));
 const DiscordTeamResults = React.lazy(() => import('./DiscordTeamResults.jsx'));
