@@ -471,7 +471,9 @@ function App() {
       ['players', 'room_id', roomId],
       ['bids', 'room_id', roomId],
       ['auction_history', 'room_id', roomId],
-      ['room_access_requests', 'room_id', roomId],
+      // Access applications are subscribed globally so admins see a new request
+      // immediately even when they are viewing a different room or the dashboard.
+      ['room_access_requests'],
       ['profiles', 'id', session.user.id],
       ['community_announcements'], ['event_announcements'],
       ['tournament_results'], ['tournament_matches'],
