@@ -78,3 +78,35 @@ SELECT id, discord_username, avatar_url, role, created_at, points, grade
 FROM public.profiles;
 
 GRANT SELECT ON public.profile_directory TO authenticated;
+
+
+CREATE OR REPLACE FUNCTION public.get_room_member_game_profiles(
+  p_room_id uuid,
+  p_user_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_profiles jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_room_admin(p_room_id) THEN
+    RAISE EXCEPTION '해당 경매방 관리자만 멤버 게임 프로필을 조회할 수 있습니다.';
+  END IF;
+
+  SELECT p.game_profiles INTO v_profiles
+  FROM public.profiles p
+  WHERE p.id = p_user_id;
+
+  IF NOT FOUND THEN
+    RETURN '[]'::jsonb;
+  END IF;
+  RETURN coalesce(v_profiles, '[]'::jsonb);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_room_member_game_profiles(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_room_member_game_profiles(uuid, uuid) TO authenticated;
