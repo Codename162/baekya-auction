@@ -273,18 +273,16 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
         return;
       }
       const { data, error: profileError } = await supabase
-        .from('profiles')
-        .select('id,discord_username,avatar_url,game_profiles')
-        .eq('id', myUserId)
-        .maybeSingle();
+        .rpc('get_accessible_game_profiles', { p_user_ids: [myUserId] });
+      const ownProfile = Array.isArray(data) ? data[0] : null;
       if (cancelled) return;
       if (profileError) {
         setError('저장된 선수 프로필을 불러오지 못했습니다: ' + profileError.message);
         setMyProfileLoaded(true);
         return;
       }
-      const ownGames = data ? profileGames(data) : [];
-      setGlobalProfiles(prev => ({ ...prev, ...(data ? { [myUserId]: data } : {}) }));
+      const ownGames = ownProfile ? profileGames(ownProfile) : [];
+      setGlobalProfiles(prev => ({ ...prev, ...(ownProfile ? { [myUserId]: ownProfile } : {}) }));
       if (!myProfileDirtyRef.current) setMyGames(ownGames);
       setSavedMyGames(ownGames);
       setMyProfileLoaded(true);
@@ -317,7 +315,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       setRoomGroups((roomRows || []).map(roomItem => ({ ...roomItem, players: activeRows.filter(player => player.room_id === roomItem.id) })).filter(group => group.players.length));
       const ids = [...new Set(activeRows.map(player => player.discord_user_id).filter(Boolean))];
       if (ids.length) {
-        const { data: profileRows, error: profilesError } = await supabase.from('profiles').select('id,discord_username,avatar_url,game_profiles').in('id', ids);
+        const { data: profileRows, error: profilesError } = await supabase.rpc('get_accessible_game_profiles', { p_user_ids: ids });
         if (!cancelled && !profilesError) setGlobalProfiles(prev => ({ ...prev, ...Object.fromEntries((profileRows || []).map(row => [row.id, row])) }));
       }
     }
@@ -335,9 +333,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
       if (!supabase || !myUserId) return;
       const ids = [...new Set([myUserId, ...playerProfileIdsKey.split(',').filter(Boolean)])];
       const { data, error: profileError } = await supabase
-        .from('profiles')
-        .select('id,discord_username,avatar_url,game_profiles')
-        .in('id', ids);
+        .rpc('get_accessible_game_profiles', { p_user_ids: ids });
       if (cancelled) return;
       if (profileError) {
         setError('선수 프로필 정보를 불러오지 못했습니다: ' + profileError.message);
@@ -360,9 +356,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
     let cancelled = false;
     async function loadAllMemberProfiles() {
       if (!isAdmin || !supabase) { setAdminProfiles([]); return; }
-      const { data, error: queryError } = await supabase.from('profiles')
-        .select('id,discord_username,avatar_url,game_profiles')
-        .order('discord_username', { ascending: true });
+      const { data, error: queryError } = await supabase.rpc('get_accessible_game_profiles', { p_user_ids: null });
       if (cancelled) return;
       if (queryError) {
         setError('전체 멤버 프로필을 불러오지 못했습니다: ' + queryError.message);
