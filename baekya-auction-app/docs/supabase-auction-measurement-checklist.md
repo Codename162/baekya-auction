@@ -141,3 +141,14 @@ order by version, name;
 6. 프론트의 `profiles.select('*')` 사용처를 명시 컬럼으로 바꾼 뒤 권한을 축소한다. Postgres view는 기본적으로 RLS를 우회할 수 있으므로 PG15+에서는 `security_invoker = true`를 명시한다.
 
 이 PR에서는 운영 RLS를 변경하지 않았다. profiles 컬럼 권한 축소는 기존 UI/Discord OAuth/관리자 프로필 편집 경로를 함께 수정하고, 두 계정 이상의 권한 테스트 후 별도 마이그레이션으로 적용해야 한다.
+
+
+## 10. Discord API endpoint audit
+
+- `api/discord-event-notifications.js`: GET only; requires exact `Bearer CRON_SECRET`; processes a claimed outbox batch capped at 10; title/content are stripped of control characters and length-limited; `allowed_mentions.parse=[]`; Discord `retry-after` and exponential retry delay are honored. This is a scheduled worker, not a user-facing arbitrary-message endpoint. Its effective send rate depends on cron cadence and outbox claim behavior.
+- `api/discord-team-results.js`: POST only; validates allowed Vercel origin, validates Supabase JWT, checks `profiles.role='admin'`, bounds team count/team size and text lengths, and blocks Discord mentions with `allowed_mentions.parse=[]`. No persistent per-user/IP rate limiter was found in this endpoint.
+- `api/discord-notify.js`: POST only; validates JWT and admin role, bounds title/content lengths, and blocks mentions. No persistent rate limiter was found.
+
+### Follow-up recommendation
+
+Use a persistent rate-limit primitive shared across Vercel instances (DB RPC/table or managed Redis), keyed by authenticated user and action, with a small burst allowance and clear 429 + Retry-After response. Do not use a process-local Map as the only control because serverless instances are ephemeral and horizontally scaled. Keep the CRON_SECRET worker separate from the interactive user rate limit. No rate-limit schema or production endpoint behavior was changed in this PR.
