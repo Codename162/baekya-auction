@@ -13,12 +13,23 @@ export default function OperationsCenter({ supabase, room, rooms = [], teams = [
     setWorkerHealth(null);
     setWorkerHealthError('');
     if (!room?.id || room.room_type !== 'auction' || !supabase) return () => { active = false; };
-    supabase.rpc('get_auction_worker_health', { p_room_id: room.id }).then(({ data, error }) => {
+
+    const refreshWorkerHealth = async () => {
+      const { data, error } = await supabase.rpc('get_auction_worker_health', { p_room_id: room.id });
       if (!active) return;
       if (error) setWorkerHealthError(error.message || '워커 상태 조회에 실패했습니다.');
-      else setWorkerHealth(data || null);
-    });
-    return () => { active = false; };
+      else {
+        setWorkerHealth(data || null);
+        setWorkerHealthError('');
+      }
+    };
+
+    refreshWorkerHealth();
+    const timer = window.setInterval(refreshWorkerHealth, 10000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [supabase, room?.id, room?.room_type]);
 
   const checks = useMemo(() => buildOperationsChecks({ room, rooms, teams, players, history, profiles, workerHealth }), [room, rooms, teams, players, history, profiles, workerHealth]);
