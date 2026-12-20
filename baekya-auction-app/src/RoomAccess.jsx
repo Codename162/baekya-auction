@@ -83,9 +83,9 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
       if (reviewError) throw reviewError;
 
       if (status === 'approved') {
-        const { data: memberProfile, error: profileError } = await supabase
+        const { data: memberProfiles, error: profileError } = await supabase
           .rpc('get_accessible_game_profiles', { p_user_ids: [request.user_id] });
-        const memberProfile = Array.isArray(data) ? data[0] : null;
+        const memberProfile = Array.isArray(memberProfiles) ? memberProfiles[0] : null;
         if (profileError) throw profileError;
 
         const { error: syncError } = await supabase.rpc('admin_save_member_game_profiles', {
