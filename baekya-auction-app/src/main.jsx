@@ -222,6 +222,7 @@ function App() {
     const { data: snapshot, error: snapshotError } = await supabase.rpc(
       'get_auction_room_snapshot', { p_room_id: roomId }
     );
+    if (requestId !== loadAllRequestRef.current) return;
     if (!snapshotError && snapshot?.room) {
       roomData = snapshot.room;
       teamRows = snapshot.teams || [];
