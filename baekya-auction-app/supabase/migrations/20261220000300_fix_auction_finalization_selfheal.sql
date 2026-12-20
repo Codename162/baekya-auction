@@ -1,7 +1,6 @@
--- 20261220000200 파일은 첫 번째 함수 끝에 세미콜론이 없어서 그대로 실행하면 문법 오류가 납니다.
--- 이 파일은 같은 함수를 세미콜론을 붙여 다시 정의하고(CREATE OR REPLACE, 여러 번 실행해도 안전),
--- "현재 경매 선수 상태를 확인할 수 없습니다"에서 경매가 영구히 멈추는 문제를 스스로 복구하도록 보강합니다.
--- 기존 마이그레이션 파일은 수정하지 않습니다.
+-- 이전 마이그레이션에서 정의한 경매 종료 함수를 보강합니다.
+-- 잘못된 현재 선수 포인터가 남아 경매가 멈추는 경우 다음 선수 진행을 통해 자동 복구합니다.
+-- CREATE OR REPLACE 및 IF NOT EXISTS를 사용해 기존 데이터와 테이블을 삭제하지 않습니다.
 
 CREATE INDEX IF NOT EXISTS bids_room_player_created_at_idx
   ON public.bids (room_id, player_id, created_at DESC);
