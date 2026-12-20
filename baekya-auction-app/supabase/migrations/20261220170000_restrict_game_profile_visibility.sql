@@ -56,3 +56,25 @@ REVOKE SELECT ON TABLE public.profiles FROM authenticated;
 GRANT SELECT (
   id, discord_username, avatar_url, role, created_at, points, grade
 ) ON TABLE public.profiles TO authenticated;
+
+
+-- The base table is no longer a public profile directory. Restrict direct
+-- row access (including Realtime subscriptions) to self and global admins.
+DROP POLICY IF EXISTS "profiles readable by authenticated" ON public.profiles;
+CREATE POLICY "profiles self and global admin read"
+ON public.profiles
+FOR SELECT
+TO authenticated
+USING (
+  id = auth.uid()
+  OR role = 'admin'
+);
+
+-- Safe public directory view deliberately excludes game_profiles.
+CREATE OR REPLACE VIEW public.profile_directory
+WITH (security_barrier = true)
+AS
+SELECT id, discord_username, avatar_url, role, created_at, points, grade
+FROM public.profiles;
+
+GRANT SELECT ON public.profile_directory TO authenticated;
