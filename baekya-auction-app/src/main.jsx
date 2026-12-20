@@ -104,12 +104,9 @@ function App() {
   const loadAllPromiseRef = useRef(null);
   const lastStatsFetchRef = useRef(0);
   const statsFetchInFlightRef = useRef(false);
-  const realtimeRefreshTimerRef = useRef(null);
   const roomDirectoryRefreshTimerRef = useRef(null);
-  const realtimePendingTablesRef = useRef(new Set());
   const handledAuctionHistoryIdsRef = useRef(new Set());
   const celebrationTimerRef = useRef(null);
-  const timeoutCheckInFlightRef = useRef(false);
   const playersRef = useRef(players);
   const bidsRef = useRef(bids);
   useEffect(() => { playersRef.current = players; }, [players]);
@@ -566,10 +563,60 @@ function App() {
   }, [roomId, room?.status]);
 
   // Cron is primary. Only an admin or a room captain runs the browser fallback.
-  // Retry cadence backs off when another worker is already finalizing this room.
+  // If another worker is finalizing, exponential backoff prevents synchronized retries.
+  useEffect(() => {
+    if (!supabase || !session?.user?.id || !roomId || (!isAdmin && !myTeam)
+      || room?.room_type !== 'auction' || room?.status !== 'running' || !room?.current_player_id) return;
+
+    let active = true;
+    let timer = null;
+    let retryDelay = 1000;
+    const schedule = delay => {
+      if (active) timer = window.setTimeout(checkTimeout, delay);
+    };
+    const checkTimeout = async () => {
+      if (!active) return;
+      if (document.visibilityState === 'hidden') {
+        schedule(5000 + Math.random() * 5000);
+        return;
+      }
+      const hasBid = Boolean(room.highest_team_id && room.last_bid_at);
+      const deadlineBase = hasBid ? room.last_bid_at : room.auction_started_at;
+      const duration = hasBid ? Number(room.rebid_seconds ?? 35) : Number(room.first_bid_seconds ?? 50);
+      const deadline = Date.parse(deadlineBase || '');
+      if (!Number.isFinite(deadline) || Date.now() + serverTimeOffsetMs < deadline + duration * 1000) {
+        schedule(1000 + Math.random() * 300);
+        return;
+      }
+      try {
+        const { data, error: timeoutError } = await supabase.rpc(
+          'request_auction_timeout_check', { p_room_id: roomId }
+        );
+        if (timeoutError) throw timeoutError;
+        if (String(data || '').includes('아직 경매 시간이 남아')) {
+          retryDelay = Math.min(15000, retryDelay * 2);
+        } else {
+          retryDelay = 1000;
+          if (active && data) await loadAll();
+        }
+      } catch (timeoutError) {
+        retryDelay = Math.min(30000, retryDelay * 2);
+        console.warn('Auction timeout fallback check failed:', timeoutError);
+      } finally {
+        schedule(retryDelay + Math.random() * Math.min(1000, retryDelay * 0.25));
+      }
+    };
+    schedule(1000 + Math.random() * 1000);
+    return () => { active = false; if (timer) window.clearTimeout(timer); };
+  }, [
+    session?.user?.id, isAdmin, myTeam?.id, roomId, room?.room_type, room?.status, room?.current_player_id,
+    room?.highest_team_id, room?.last_bid_at, room?.auction_started_at,
+    room?.first_bid_seconds, room?.rebid_seconds, serverTimeOffsetMs
+  ]);
+
+  // Subscribe only to tables needed by the current screen.
   useEffect(() => {
     if (!supabase || !session?.user?.id) return;
-    const subscriptions = [];
     const currentTables = new Set(SECTION_TABLES[activeSection] || []);
     if (['auction', 'balance'].includes(activeSection)) {
       currentTables.add('rooms');
