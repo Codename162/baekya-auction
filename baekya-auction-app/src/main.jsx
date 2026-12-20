@@ -280,6 +280,8 @@ function App() {
     if (snapshotStats) {
       setAuctionStats(snapshotStats);
       lastStatsFetchRef.current = Date.now();
+    } else if (activeSection === 'auction') {
+      refreshAuctionStats();
     }
     if (snapshot?.server_time) {
       const serverMs = Date.parse(snapshot.server_time);
@@ -312,8 +314,8 @@ function App() {
     }
   }
 
-  async function refreshAuctionStats(force = false) {
-    if (!supabase || !roomId || statsFetchInFlightRef.current || (!force && Date.now() - lastStatsFetchRef.current < 15000)) return;
+  async function refreshAuctionStats() {
+    if (!supabase || !roomId || statsFetchInFlightRef.current || Date.now() - lastStatsFetchRef.current < 15000) return;
     statsFetchInFlightRef.current = true;
     lastStatsFetchRef.current = Date.now();
     try {
@@ -546,10 +548,6 @@ function App() {
     }, 300000);
     return () => window.clearInterval(timer);
   }, [session?.user?.id, roomId]);
-
-  useEffect(() => {
-    if (activeSection === 'auction') refreshAuctionStats();
-  }, [activeSection, roomId]);
 
   // 탭이 백그라운드였다가 돌아오거나 네트워크가 다시 연결되면 최신 상태를 다시 불러온다.
   useEffect(() => {
