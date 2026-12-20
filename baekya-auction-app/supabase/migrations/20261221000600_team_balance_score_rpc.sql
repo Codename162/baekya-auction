@@ -36,7 +36,7 @@ BEGIN
        OR CASE
             WHEN coalesce(item.value->>'skill_score', '') ~ '^[0-9]{1,3}
   ) THEN
-    RAISE EXCEPTION '선수 ID 또는 점수 값이 올바르지 않습니다. 점수는 0~100 정수여야 합니다.';
+    RAISE EXCEPTION '선수 ID 또는 점수 값이 올바르지 않습니다. 점수는 0~150 정수여야 합니다.';
   END IF;
 
   IF (
@@ -78,7 +78,7 @@ REVOKE ALL ON FUNCTION public.update_auction_player_skill_scores(uuid, jsonb)
 GRANT EXECUTE ON FUNCTION public.update_auction_player_skill_scores(uuid, jsonb)
   TO authenticated;
 
-              THEN (item.value->>'skill_score')::integer NOT BETWEEN 0 AND 100
+              THEN (item.value->>'skill_score')::integer NOT BETWEEN 0 AND 150
             ELSE true
           END
   ) THEN
