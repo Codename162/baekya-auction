@@ -33,20 +33,22 @@ function makeClient() {
 
 async function subscribe(client, index) {
   return new Promise(resolve => {
+    let timeout;
+    const finish = channel => { if (timeout) clearTimeout(timeout); resolve(channel); };
     const channel = client.channel(`load-test-room-${index}-${Date.now()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` }, () => {})
       .on('postgres_changes', { event: '*', schema: 'public', table: 'teams', filter: `room_id=eq.${roomId}` }, () => {})
       .on('postgres_changes', { event: '*', schema: 'public', table: 'players', filter: `room_id=eq.${roomId}` }, () => {})
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bids', filter: `room_id=eq.${roomId}` }, () => {})
       .subscribe(status => {
-        if (status === 'SUBSCRIBED') { metrics.connected += 1; resolve(channel); }
+        if (status === 'SUBSCRIBED') { metrics.connected += 1; finish(channel); }
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           metrics.errors += 1;
-          resolve(channel);
+          finish(channel);
         }
       });
     channels.push({ client, channel });
-    setTimeout(() => resolve(channel), 15000);
+    timeout = setTimeout(() => finish(channel), 15000);
   });
 }
 
@@ -67,7 +69,6 @@ try {
   }));
 } finally {
   await Promise.all(channels.map(({ client, channel }) => client.removeChannel(channel)));
-  await Promise.all(clients.map(client => client.auth.signOut().catch(() => {})));
   metrics.durationMs = Date.now() - metrics.startedAt;
   console.log(JSON.stringify({ target: isLocal ? 'local' : 'staging', vus, ...metrics }, null, 2));
 }
