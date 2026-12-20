@@ -22,6 +22,15 @@ export default async function handler(req, res) {
     if (!profileResponse.ok) return res.status(403).json({ error: 'Could not verify administrator permissions.' });
     const profiles = await profileResponse.json();
     if (!profiles.some(profile => profile.role === 'admin')) return res.status(403).json({ error: 'Administrator access required.' });
+
+    const rateLimitResponse = await fetch(supabaseUrl.replace(/\\/$/, '') + '/rest/v1/rpc/consume_discord_api_rate_limit', {
+      method: 'POST',
+      headers: { apikey: anonKey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_endpoint: 'discord-notify' })
+    });
+    if (!rateLimitResponse.ok) return res.status(503).json({ error: 'Notification rate limit could not be verified.' });
+    if (await rateLimitResponse.json() !== true) return res.status(429).json({ error: '알림 전송 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
+
     const { title, content, kind } = req.body || {};
     const safeTitle = String(title || '').trim().slice(0, 180);
     const safeContent = String(content || '').trim().slice(0, 1500);
