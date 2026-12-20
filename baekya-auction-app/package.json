@@ -9,7 +9,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test src/*.test.js",
     "lint": "eslint src api",
-    "format": "prettier --write . --ignore-unknown"
+    "format": "prettier --write . --ignore-unknown",
+    "test:load": "node scripts/load-test-realtime.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
