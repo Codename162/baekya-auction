@@ -168,5 +168,4 @@ BEGIN
   END IF;
   RETURN '팀별 예산과 등급별 시작가 설정을 저장했습니다.';
 END;
-$function$
-
+$function$;
