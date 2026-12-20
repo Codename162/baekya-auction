@@ -27,6 +27,7 @@ export default async function handler(req, res) {
   }
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return send(res, 405, { error: 'POST 요청만 허용됩니다.' });
+  if (Number(req.headers['content-length'] || 0) > 16000) return send(res, 413, { error: '요청 내용이 너무 큽니다.' });
   if (!allowedOrigin) return send(res, 403, { error: '허용되지 않은 사이트에서 요청했습니다.' });
 
   const webhook = process.env.DISCORD_TEAM_WEBHOOK_URL;
@@ -100,7 +101,7 @@ export default async function handler(req, res) {
       return send(res, 502, { error: '디스코드에서 메시지를 받지 못했습니다. 웹훅 주소와 채널 설정을 확인해 주세요.' });
     }
     return send(res, 200, { ok: true });
-  } catch (error) {
+  } catch {
     return send(res, 500, { error: '팀 결과 전송 중 오류가 발생했습니다.' });
   }
 }
