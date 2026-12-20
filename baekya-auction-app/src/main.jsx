@@ -221,7 +221,7 @@ function App() {
       const roomDiscordIds = [...new Set(playerResult.data.map(player => player.discord_user_id).filter(Boolean))];
       if (roomDiscordIds.length) {
         const { data: roomProfiles, error: roomProfilesError } = await supabase
-          .from('profiles')
+          .from('profile_directory')
           .select('id,discord_username,avatar_url,role,created_at')
           .in('id', roomDiscordIds);
         if (requestId !== loadAllRequestRef.current) return;
