@@ -262,6 +262,8 @@ function App() {
 
     setRoom(roomData);
     setGradePrices({ ...PRICE, ...(roomData.grade_prices || {}) });
+    playersRef.current = playerRows;
+    bidsRef.current = bidRows;
     setPlayers(playerRows);
     setNicknameInputs(Object.fromEntries(playerRows.map(player => [player.id, player.name])));
     setTeams(withRosterCounts(teamRows, playerRows));
@@ -603,14 +605,19 @@ function App() {
         if (tableName === 'teams') {
           setTeams(current => withRosterCounts(mergeRealtimeRows(current, payload, { sortBy: 'team_number' }), playersRef.current));
         } else if (tableName === 'players') {
-          setPlayers(current => {
-            const next = mergeRealtimeRows(current, payload, { sortBy: 'created_at' });
-            setTeams(currentTeams => withRosterCounts(currentTeams, next));
-            return next;
-          });
+          const nextPlayers = mergeRealtimeRows(playersRef.current, payload, { sortBy: 'created_at' });
+          playersRef.current = nextPlayers;
+          setPlayers(nextPlayers);
+          setTeams(currentTeams => withRosterCounts(currentTeams, nextPlayers));
         } else if (tableName === 'bids') {
-          if (isNewRealtimeInsert(bidsRef.current, payload)) setBidCount(count => count + 1);
-          setBids(current => mergeRealtimeRows(current, payload, { sortBy: 'created_at', descending: true, limit: 100 }));
+          const currentBids = bidsRef.current;
+          if (isNewRealtimeInsert(currentBids, payload)) setBidCount(count => count + 1);
+          else if (payload.eventType === 'DELETE' && currentBids.some(row => row.id === payload.old?.id)) {
+            setBidCount(count => Math.max(0, count - 1));
+          }
+          const nextBids = mergeRealtimeRows(currentBids, payload, { sortBy: 'created_at', descending: true, limit: 100 });
+          bidsRef.current = nextBids;
+          setBids(nextBids);
         } else if (tableName === 'auction_history') {
           if (isNewAuctionHistoryInsert(payload, roomId)) {
             const historyId = String(payload.new.id);
