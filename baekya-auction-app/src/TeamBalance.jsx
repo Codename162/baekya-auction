@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Scale, Users, Save, WandSparkles, RefreshCw, ShieldCheck } from 'lucide-react';
 import DiscordTeamResults from './DiscordTeamResults.jsx';
 
-const gradeDefault = { GOD: 120, S: 100, A: 80, B: 60, C: 40, D: 20 };
+const gradeDefault = { GOD: 100, S: 100, A: 80, B: 60, C: 40, D: 20 };
 
 export default function TeamBalance({ supabase, roomId, room, teams, players, history, isAdmin, onRefresh }) {
   const [scores, setScores] = useState({});
@@ -29,9 +29,15 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
       const score = Number(scores[p.id]);
       if (!Number.isInteger(score) || score < 0 || score > 100) throw new Error(p.name + ' 점수는 0~100 사이의 정수여야 합니다.');
     }
-    const results = await Promise.all(players.filter(p => p.status !== 'withdrawn').map(p => supabase.from('players').update({ skill_score: Number(scores[p.id]) }).eq('id', p.id).eq('room_id', roomId)));
-    const failed = results.find(r => r.error);
-    if (failed?.error) throw failed.error;
+    const scoreRows = players.filter(p => p.status !== 'withdrawn').map(p => ({
+      player_id: p.id,
+      skill_score: Number(scores[p.id])
+    }));
+    const { error: saveError } = await supabase.rpc('admin_update_room_player_skill_scores', {
+      p_room_id: roomId,
+      p_scores: scoreRows
+    });
+    if (saveError) throw saveError;
   }
 
   async function handleSave() {
@@ -73,7 +79,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
         <div><Scale size={16}/><span>선수 점수 <strong>0~100점</strong></span></div>
         <div><ShieldCheck size={16}/><span>팀장 <strong>현재 팀 유지</strong></span></div>
       </div>
-      {(room?.status !== 'setup' || hasAuction) && <div className="balance-warning">점수 배정은 경매 시작 전 준비 상태에서만 사용할 수 있어. 경매 기록이 있는 방은 기존 배정 보호를 위해 잠겨 있어.</div>}
+      {(room?.status !== 'setup' || hasAuction) && <div className="balance-warning">점수 배정은 경매 시작 전 준비 상태에서만 사용할 수 있습니다. 경매 기록이 있는 방은 기존 배정 보호를 위해 잠겨 있습니다.</div>}
       <div className="balance-content">
         <div className="balance-score-list">
           <div className="balance-subhead"><strong>선수별 점수</strong><span className="tiny">{activePlayers.length}명 · 점수 직접 입력</span></div>
@@ -95,7 +101,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
           {teamStats.length > 1 && <p className="balance-difference">현재 최고·최저 팀 합계 차이: <strong>{Math.max(...teamStats.map(t=>t.total))-Math.min(...teamStats.map(t=>t.total))}점</strong></p>}
         </div>
       </div>
-      <p className="tiny balance-footnote">기본 점수는 S=100, A=80, B=60, C=40, D=20으로 시작하며 직접 바꿀 수 있어. 자동 배정은 높은 점수 선수부터 현재 합계가 가장 낮은 팀에 배정하고, 팀장은 기존 팀에 유지해. 팀원 수 제한도 적용돼.</p>
+      <p className="tiny balance-footnote">기본 점수는 GOD·S=100, A=80, B=60, C=40, D=20으로 시작하며 직접 변경할 수 있습니다. 자동 배정은 높은 점수 선수부터 현재 합계가 가장 낮은 팀에 배정하고, 팀장은 기존 팀에 유지해. 팀원 수 제한도 적용돼.</p>
     </>}
   </section>
   <DiscordTeamResults supabase={supabase} room={room} teams={teams} players={players} isAdmin={isAdmin} />
