@@ -25,6 +25,10 @@ SET display_order = EXCLUDED.display_order,
 ALTER TABLE public.auction_grade_definitions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.auction_grade_definitions FROM anon, authenticated;
 GRANT SELECT ON public.auction_grade_definitions TO authenticated;
+CREATE POLICY "active auction grades readable by authenticated"
+ON public.auction_grade_definitions
+FOR SELECT TO authenticated
+USING (is_active);
 
 CREATE OR REPLACE FUNCTION public.auction_grade_keys()
 RETURNS text[]
