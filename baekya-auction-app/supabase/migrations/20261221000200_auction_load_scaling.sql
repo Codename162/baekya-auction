@@ -40,7 +40,7 @@ BEGIN
           'notes', gp.item->>'notes'
         ))
         FROM jsonb_array_elements(coalesce(p.game_profiles, '[]'::jsonb)) AS gp(item)
-        WHERE gp.item->>'game' = coalesce(v_room.game, gp.item->>'game')
+        WHERE v_room.game IS NULL OR gp.item->>'game' = v_room.game
       ), '[]'::jsonb)
     )
     ORDER BY p.created_at
