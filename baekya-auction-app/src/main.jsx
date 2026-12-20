@@ -20,7 +20,7 @@ const Matchmaking = React.lazy(() => import('./Matchmaking.jsx'));
 const BaekyaHub = React.lazy(() => import('./BaekyaHub.jsx'));
 import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './participants.js';
 import { getDiscordAvatarUrl } from './discordAvatar.js';
-import { getAuctionSecondsLeft } from './auctionClock.js';
+import { getAuctionDeadline, getAuctionSecondsLeft } from './auctionClock.js';
 import { isNewAuctionHistoryInsert } from './auctionEvents.js';
 import './layout-scale.css';
 
@@ -181,14 +181,13 @@ function App() {
     if (!supabase || !roomId) return;
     const requestId = ++loadAllRequestRef.current;
 
-    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, serverTimeResult] = await Promise.all([
+    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
       supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
-      supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
-      supabase.rpc('get_auction_server_time')
+      supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
     ]);
     if (requestId !== loadAllRequestRef.current) return;
 
@@ -199,10 +198,6 @@ function App() {
 
     setRoom(roomResult.data);
     setGradePrices({ ...PRICE, ...(roomResult.data.grade_prices || {}) });
-    if (!serverTimeResult.error && serverTimeResult.data) {
-      const serverNowMs = Date.parse(serverTimeResult.data);
-      if (Number.isFinite(serverNowMs)) setServerTimeOffsetMs(serverNowMs - Date.now());
-    }
 
     const failedQuery = [
       teamResult, playerResult, bidResult, bidCountResult, historyResult
@@ -414,10 +409,84 @@ function App() {
     };
   }, [session?.user?.id, roomId, isAdmin]);
 
+  // 서버 시각 보정: 왕복 지연(RTT)의 절반을 반영하고, 4번 재서 가장 빠른 응답을 쓴다.
+  // (기존에는 무거운 조회가 모두 끝난 뒤 시각을 받아 참가자마다 몇 초씩 어긋났다.)
   useEffect(() => {
-    const timer = window.setInterval(() => setTimerNow(Date.now() + serverTimeOffsetMs), 1000);
-    return () => window.clearInterval(timer);
-  }, [serverTimeOffsetMs]);
+    if (!supabase || !session?.user?.id) return;
+    let cancelled = false;
+    const syncServerTime = async () => {
+      let best = null;
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const sentAt = Date.now();
+        const { data, error: timeError } = await supabase.rpc('get_auction_server_time');
+        const receivedAt = Date.now();
+        if (cancelled) return;
+        if (timeError || !data) continue;
+        const serverMs = Date.parse(data);
+        if (!Number.isFinite(serverMs)) continue;
+        const roundTrip = receivedAt - sentAt;
+        if (!best || roundTrip < best.roundTrip) {
+          best = { roundTrip, offset: serverMs - (sentAt + receivedAt) / 2 };
+        }
+      }
+      if (best && !cancelled) {
+        const nextOffset = Math.round(best.offset);
+        setServerTimeOffsetMs(previous => (Math.abs(previous - nextOffset) < 40 ? previous : nextOffset));
+      }
+    };
+    syncServerTime();
+    const interval = window.setInterval(syncServerTime, 30000);
+    const onVisible = () => { if (document.visibilityState === 'visible') syncServerTime(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [session?.user?.id]);
+
+  // 카운트다운은 "마감 시각" 기준으로 갱신해서 모든 참가자 화면의 초가 같은 순간에 바뀌게 한다.
+  useEffect(() => {
+    let timeoutId;
+    const tick = () => {
+      const serverNow = Date.now() + serverTimeOffsetMs;
+      setTimerNow(serverNow);
+      const deadline = getAuctionDeadline(room);
+      const wait = deadline == null || room?.status !== 'running'
+        ? 1000
+        : (((deadline - serverNow) % 1000) + 1000) % 1000 + 25;
+      timeoutId = window.setTimeout(tick, Math.min(1000, Math.max(25, wait)));
+    };
+    tick();
+    return () => window.clearTimeout(timeoutId);
+  }, [
+    serverTimeOffsetMs, room?.status, room?.current_player_id, room?.highest_team_id,
+    room?.auction_started_at, room?.last_bid_at, room?.first_bid_seconds, room?.rebid_seconds
+  ]);
+
+  // 탭이 백그라운드였다가 돌아오거나 네트워크가 다시 연결되면 최신 상태를 다시 불러온다.
+  useEffect(() => {
+    if (!supabase || !session?.user?.id || !roomId) return;
+    const refreshWhenBack = () => {
+      if (document.visibilityState === 'visible') loadAll();
+    };
+    document.addEventListener('visibilitychange', refreshWhenBack);
+    window.addEventListener('online', refreshWhenBack);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshWhenBack);
+      window.removeEventListener('online', refreshWhenBack);
+    };
+  }, [session?.user?.id, roomId]);
+
+  // 실시간 이벤트를 놓쳐도 경매 중에는 방 상태(입찰가·마감 기준 시각)가 8초 안에 바로잡히도록 한다.
+  useEffect(() => {
+    if (!supabase || !roomId || room?.status !== 'running') return;
+    const poll = window.setInterval(async () => {
+      const { data } = await supabase.from('rooms').select('*').eq('id', roomId).maybeSingle();
+      if (data) setRoom(previous => (previous && previous.id === data.id ? { ...previous, ...data } : previous));
+    }, 8000);
+    return () => window.clearInterval(poll);
+  }, [roomId, room?.status]);
 
   // The server cron is the primary timeout worker. This browser check is a
   // fallback so an open auction room can still finalize after the deadline.
@@ -507,6 +576,10 @@ function App() {
       const config = { event: '*', schema: 'public', table };
       if (filterColumn) config.filter = filterColumn + '=eq.' + filterValue;
       channel.on('postgres_changes', config, payload => {
+        if (payload.table === 'rooms' && payload.new?.id && payload.new.id === roomId) {
+          // 입찰가·마감 기준 시각은 전체 재조회(여러 쿼리)를 기다리지 않고 바로 반영한다.
+          setRoom(previous => (previous && previous.id === payload.new.id ? { ...previous, ...payload.new } : previous));
+        }
         if (payload.table === 'auction_history' && isNewAuctionHistoryInsert(payload, roomId)) {
           const historyId = String(payload.new.id);
           if (!handledAuctionHistoryIdsRef.current.has(historyId)) {
