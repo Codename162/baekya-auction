@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Trophy, Gavel, Users, Medal, Save, Plus, Trash2, Gamepad2 } from 'lucide-react';
 import './PlayerProfiles.css';
 import { getDiscordAvatarUrl } from './discordAvatar.js';
