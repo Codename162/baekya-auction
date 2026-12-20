@@ -189,7 +189,6 @@ function accountPayload(profile: Record<string, any>) {
     riot_id: profile.riot_id,
     tier: profile.tier,
     current_season_solo_games: profile.current_season_solo_games,
-          lifetime_solo_games: profile.lifetime_solo_games ?? 0,
     lifetime_solo_games: profile.lifetime_solo_games ?? 0,
     wins: profile.wins,
     losses: profile.losses,
