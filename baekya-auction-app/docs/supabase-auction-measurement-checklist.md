@@ -152,3 +152,28 @@ order by version, name;
 ### Follow-up recommendation
 
 Use a persistent rate-limit primitive shared across Vercel instances (DB RPC/table or managed Redis), keyed by authenticated user and action, with a small burst allowance and clear 429 + Retry-After response. Do not use a process-local Map as the only control because serverless instances are ephemeral and horizontally scaled. Keep the CRON_SECRET worker separate from the interactive user rate limit. No rate-limit schema or production endpoint behavior was changed in this PR.
+
+
+## 11. 100P 경매 예산 시뮬레이션 (규칙 변경 없음)
+
+현재 시작가: GOD 10P / S 8P / A 6P / B 4P / C 3P / D 1P. 입찰 상승 폭은 1~5P이며, 남은 팀원 자리마다 최소 1P를 남긴다.
+
+팀 정원이 5명이고 시작 예산이 100P일 때:
+- 첫 번째 선수를 낙찰한 직후 최소 4P를 남겨야 하므로 첫 낙찰의 이론상 상한은 96P다.
+- 첫 선수를 30P에 낙찰하면, 남은 4명을 위한 예산은 70P이고 이 중 4P는 최소 예비비이므로 남은 4명에게 추가로 쓸 수 있는 금액은 최대 66P다.
+- 첫 선수를 40P에 낙찰하면 남은 4명에게 추가로 쓸 수 있는 금액은 최대 56P다.
+- 첫 선수를 50P에 낙찰하면 남은 4명에게 추가로 쓸 수 있는 금액은 최대 46P다.
+- 시작가 합계 예시(GOD+S+A+B+C)는 31P다. 모든 선수를 시작가에 낙찰하면 69P가 남지만, 실제 입찰가는 경쟁에 따라 크게 달라진다.
+
+| 첫 선수 낙찰가 | 남은 4명에 쓸 수 있는 최대 금액(1P씩 보존 후) |
+|---:|---:|
+| 20P | 76P |
+| 30P | 66P |
+| 40P | 56P |
+| 50P | 46P |
+| 60P | 36P |
+| 70P | 26P |
+| 80P | 16P |
+| 90P | 6P |
+
+**검토 제안:** 현재 규칙은 한 명에게 90P까지 몰아줄 수 있어 초반 고가 낙찰이 발생하면 후속 팀 구성이 경직될 수 있다. 실제 선수 등급 분포, 팀 정원, 평균 입찰가 데이터를 받은 뒤 첫 선수/전체 선수의 소프트 상한(예: 35~45P 범위)이나 등급별 시작가를 검토할 수 있다. 이 PR에서는 가격 상한·시작가·입찰 폭을 변경하지 않는다.
