@@ -326,7 +326,7 @@ function App() {
     (async () => {
       const { data, error: profileError } = await supabase
         .from('profiles')
-        .select('*')
+        .select('id,discord_username,avatar_url,role,created_at,points,grade')
         .eq('id', session.user.id)
         .maybeSingle();
       if (cancelled) return;
