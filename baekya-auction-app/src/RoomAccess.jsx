@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Clock, LockKeyhole, RefreshCw, X } from 'lucide-react';
 
 export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onRoomSelect }) {
