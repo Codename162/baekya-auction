@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Scale, Users, Save, WandSparkles, RefreshCw, ShieldCheck } from 'lucide-react';
 import DiscordTeamResults from './DiscordTeamResults.jsx';
+import { TEAM_BALANCE_GRADE_DEFAULTS as gradeDefault } from './auctionGrades.js';
 
-const gradeDefault = { GOD: 120, S: 100, A: 80, B: 60, C: 40, D: 20 };
 
 export default function TeamBalance({ supabase, roomId, room, teams, players, history, isAdmin, onRefresh }) {
   const [scores, setScores] = useState({});
