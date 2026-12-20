@@ -22,3 +22,9 @@ export function getAuctionGradeStartPrice(grade, overrides = {}) {
   const value = overrides?.[grade] ?? AUCTION_GRADE_START_PRICES[grade];
   return Number.isInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
 }
+
+export function getTeamBalanceDefaultScore(grade) {
+  return Object.prototype.hasOwnProperty.call(TEAM_BALANCE_GRADE_DEFAULTS, grade)
+    ? TEAM_BALANCE_GRADE_DEFAULTS[grade]
+    : null;
+}
