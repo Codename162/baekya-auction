@@ -703,6 +703,11 @@ function App() {
             const historyId = String(payload.new.id);
             if (!handledAuctionHistoryIdsRef.current.has(historyId)) {
               handledAuctionHistoryIdsRef.current.add(historyId);
+              // Keep duplicate-event suppression bounded during long-running rooms.
+              if (handledAuctionHistoryIdsRef.current.size > 500) {
+                const oldestId = handledAuctionHistoryIdsRef.current.values().next().value;
+                handledAuctionHistoryIdsRef.current.delete(oldestId);
+              }
               setCelebration(true);
               if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
               celebrationTimerRef.current = window.setTimeout(() => {
