@@ -508,7 +508,11 @@ function App() {
         if (payload.table === 'auction_history' && isNewAuctionHistoryInsert(payload, roomId)) {
           const historyId = String(payload.new.id);
           if (!handledAuctionHistoryIdsRef.current.has(historyId)) {
-            handledAuctionHistoryIdsRef.current.add(historyId);
+            const handledIds = handledAuctionHistoryIdsRef.current;
+            handledIds.add(historyId);
+            while (handledIds.size > 500) {
+              handledIds.delete(handledIds.values().next().value);
+            }
             setCelebration(true);
             if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
             celebrationTimerRef.current = window.setTimeout(() => {
