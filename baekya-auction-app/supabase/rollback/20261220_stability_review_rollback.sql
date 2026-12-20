@@ -103,7 +103,7 @@ begin
   next_message := public.start_next_auction_player(p_room_id, null);
   return msg || ' ' || next_message;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.award_current_player(p_room_id uuid)
@@ -211,7 +211,7 @@ BEGIN
 
   RETURN p.name || ' 선수가 ' || t.name || ' 팀에 ' || final_price || 'P로 낙찰되었습니다.';
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.place_bid(p_room_id uuid, p_team_id uuid, p_expected_amount integer DEFAULT NULL::integer, p_bid_increment integer DEFAULT 1)
@@ -302,7 +302,7 @@ BEGIN
     || 'P 입찰했습니다. 추가 입찰이 '
     || coalesce(r.rebid_seconds, 35) || '초간 없으면 자동 낙찰됩니다.';
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.process_auction_timeouts()
@@ -328,7 +328,7 @@ BEGIN
     END;
   END LOOP;
 END;
-$function$
+$function$;
 
 
 
