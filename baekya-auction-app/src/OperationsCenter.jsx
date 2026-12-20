@@ -22,6 +22,19 @@ export default function OperationsCenter({ supabase, room, rooms = [], teams = [
   }, [supabase, room?.id, room?.room_type]);
 
   const checks = useMemo(() => buildOperationsChecks({ room, rooms, teams, players, history, profiles, workerHealth }), [room, rooms, teams, players, history, profiles, workerHealth]);
+
+  async function resolveWorkerFailure(failureId) {
+    if (!supabase || !room?.id) return;
+    const { error } = await supabase.rpc('resolve_auction_worker_failure', { p_failure_id: failureId });
+    if (error) {
+      setWorkerHealthError(error.message || '오류 확인 처리에 실패했습니다.');
+      return;
+    }
+    setWorkerHealth((current) => current ? ({
+      ...current,
+      recent_failures: (current.recent_failures || []).filter((failure) => failure.id !== failureId)
+    }) : current);
+  }
   const issues = checks.filter((item) => item.level !== 'ok');
   const runningRooms = rooms.filter((item) => item.status === 'running').length;
   const sold = players.filter((item) => !item.is_captain && item.status === 'sold').length;
@@ -59,6 +72,13 @@ export default function OperationsCenter({ supabase, room, rooms = [], teams = [
           <span className={'ops-check-status ' + item.level}>{item.level === 'ok' ? '정상' : item.level === 'warn' ? '확인' : '주의'}</span>
         </article>)}
       </div>
+      {workerHealth?.recent_failures?.length > 0 && <div className="ops-check-list">
+        {workerHealth.recent_failures.map((failure) => <article className="ops-check-row error" key={failure.id}>
+          <span className="ops-check-icon"><AlertTriangle size={18}/></span>
+          <div className="grow"><strong>워커 오류 · {failure.failed_at ? new Date(failure.failed_at).toLocaleString('ko-KR') : '발생 시각 미상'}</strong><p>{failure.error_message}</p></div>
+          <button type="button" className="btn ghost" onClick={() => resolveWorkerFailure(failure.id)}>확인 처리</button>
+        </article>)}
+      </div>}
       <p className="tiny ops-disclaimer">자동 점검은 화면에 로드된 데이터 기준입니다. 계정별 권한, 실제 동시 입찰, DB 트랜잭션 및 저장 지속성은 이 화면만으로 보증하지 않습니다.</p>
     </div>
 
