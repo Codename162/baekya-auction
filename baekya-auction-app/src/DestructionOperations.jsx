@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
-import { calculateTeamScore, SCORING_RULES, positionScore, gameCountPenalty } from './destructionScoring.js';
+import { calculateTeamScore, SCORING_RULES, positionScore, gameCountPenalty, lifetimeGameAdvantage } from './destructionScoring.js';
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
 import { balanceDestructionTeams } from './destructionTeamBalancer.js';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
@@ -679,7 +679,7 @@ export default function DestructionOperations({ supabase, session, profile, even
         <strong>모든 티어 공통 · 이번 시즌 솔로 랭크 판수 패널티</strong>
         <p className="tiny">일반 게임·자유 랭크·칼바람 제외. 모든 티어에 동일하게 적용합니다.</p>
         <div className="destruction-penalty-table">
-          <div className="destruction-penalty-row"><strong>공통 패널티</strong>{[4,3,2,1,0].map((value,index)=><span key={index}>+{value}점</span>)}</div>
+          <div className="destruction-penalty-row"><strong>공통 패널티</strong>{['0~9판 +4점','10~24판 +3점','25~49판 +2점','50~99판 +1점','100판 이상 0점'].map((label,index)=><span key={index}>{label}</span>)}</div>
         </div>
         <strong>전체 누적 솔로 랭크 판수 어드밴티지</strong>
         <div className="destruction-penalty-table">
