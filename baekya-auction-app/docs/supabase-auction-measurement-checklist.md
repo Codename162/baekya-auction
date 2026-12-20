@@ -177,3 +177,15 @@ Use a persistent rate-limit primitive shared across Vercel instances (DB RPC/tab
 | 90P | 6P |
 
 **검토 제안:** 현재 규칙은 한 명에게 90P까지 몰아줄 수 있어 초반 고가 낙찰이 발생하면 후속 팀 구성이 경직될 수 있다. 실제 선수 등급 분포, 팀 정원, 평균 입찰가 데이터를 받은 뒤 첫 선수/전체 선수의 소프트 상한(예: 35~45P 범위)이나 등급별 시작가를 검토할 수 있다. 이 PR에서는 가격 상한·시작가·입찰 폭을 변경하지 않는다.
+
+
+## 12. TeamBalance GOD 기본 점수와 DB 제약 불일치
+
+읽기 전용 운영 조회에서 `players_skill_score_check`가 `skill_score >= 0 AND skill_score <= 100`인 것을 확인했다. 그런데 프론트의 기존 TeamBalance 기본 점수는 GOD=120이었다. 이 상태에서는 GOD 기본값을 저장할 때 DB check constraint 위반이 발생할 수 있다.
+
+이 PR은 GOD=120을 유지하고 입력 범위를 0~150으로 통일한다.
+- Frontend: `TEAM_BALANCE_SCORE_MAX = 150`
+- RPC: `update_auction_player_skill_scores`에서 0~150 검증
+- 신규 migration: `20261221000800_allow_god_team_balance_score.sql`에서 기존 check constraint를 0~150으로 교체
+
+검증: GOD=120 저장 성공, 150 저장 성공, 151/음수/소수/중복 player_id/다른 방 player_id는 거부되어야 한다. 롤백은 이전 check constraint 0~100으로 복구하고, 그 전에 GOD 선수의 skill_score가 100을 초과한 값이 없는지 확인한다.
