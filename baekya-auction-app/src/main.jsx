@@ -57,7 +57,6 @@ function App() {
   const [allPlayers, setAllPlayers] = useState([]);
   const [allTeams, setAllTeams] = useState([]);
   const [allRoomRequests, setAllRoomRequests] = useState([]);
-  const [bids, setBids] = useState([]);
   const [bidCount, setBidCount] = useState(0);
   const [history, setHistory] = useState([]);
   const [profiles, setProfiles] = useState([]);
@@ -184,11 +183,10 @@ function App() {
     if (!supabase || !roomId) return;
     const requestId = ++loadAllRequestRef.current;
 
-    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, serverTimeResult] = await Promise.all([
+    const [roomResult, teamResult, playerResult, bidCountResult, historyResult, serverTimeResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
-      supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
       supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.rpc('get_auction_server_time')
@@ -208,7 +206,7 @@ function App() {
     }
 
     const failedQuery = [
-      teamResult, playerResult, bidResult, bidCountResult, historyResult
+      teamResult, playerResult, bidCountResult, historyResult
     ].find(result => result.error);
 
     if (failedQuery) {
@@ -246,7 +244,6 @@ function App() {
       ])));
     }
 
-    if (bidResult.data) setBids(bidResult.data);
     if (!bidCountResult.error) setBidCount(bidCountResult.count ?? 0);
     if (historyResult.data) setHistory(historyResult.data);
 
@@ -313,7 +310,7 @@ function App() {
       const roomRows = (data || []).map(r => ({ ...r, team_count: teamCounts[r.id] ?? 3 }));
       setRooms(roomRows);
       setRoomTeamCountInputs(prev => ({ ...prev, ...Object.fromEntries(roomRows.map(r => [r.id, String(r.team_count)])) }));
-      if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBids([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
+      if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
       else if (!data.some(r => r.id === roomId)) setRoomId(data.find(r => r.id === defaultRoomId)?.id || data[0].id);
     })();
     return () => { cancelled = true; };
@@ -589,7 +586,7 @@ function App() {
     const roomRows = (data || []).map(r => ({ ...r, team_count: teamCounts[r.id] ?? 3 }));
     setRooms(roomRows);
     setRoomTeamCountInputs(prev => ({ ...prev, ...Object.fromEntries(roomRows.map(r => [r.id, String(r.team_count)])) }));
-    if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBids([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
+    if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
     else if (preferredId && data.some(r => r.id === preferredId)) setRoomId(preferredId);
     else if (!data.some(r => r.id === roomId)) setRoomId(data[0].id);
   }
