@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import AuctionCountdown from './AuctionCountdown.jsx';
+import AuctionTimerSettings from './AuctionTimerSettings.jsx';
 import { AUCTION_GRADE_START_PRICES as PRICE, AUCTION_GRADE_OPTIONS } from './gradeConfig.js';
 import { Orbit, Zap, ContactRound, Gem, Shield, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2, MoonStar, Swords } from 'lucide-react';
 import './style.css';
@@ -867,6 +868,7 @@ function App() {
             <form onSubmit={saveRoomSettings}><div className="settings-grid">{teams.map(t=><label className="field" key={t.id}>{t.name} 예산 (P)<input type="number" min="0" max="500" value={budgetInputs[t.id] ?? ''} disabled={busy || room?.status !== 'setup'} onChange={e=>setBudgetInputs(v=>({...v,[t.id]:e.target.value}))} required /></label>)}</div><div className="admin-setting-subtitle" style={{marginTop:18}}><h4>등급별 경매 시작가</h4><span className="pill">기본 GOD 10P · S 8P · A 6P · B 4P · C 3P · D 1P</span></div><div className="settings-grid">{AUCTION_GRADE_OPTIONS.map(grade=><label className="field" key={grade}>{grade}등급 시작가 (P)<input type="number" min="1" max="100" value={gradePrices[grade] ?? PRICE[grade]} disabled={busy || room?.status !== 'setup'} onChange={e=>setGradePrices(prev=>({...prev,[grade]:e.target.value}))} required /></label>)}</div><p className="tiny">저장한 등급별 시작가는 선수를 경매 목록에 올릴 때 자동 적용됩니다.</p><button className="btn primary" disabled={busy || room?.status !== 'setup'}>예산·등급별 시작가 저장</button></form>
           </div>
         </section>
+        {room?.room_type === 'auction' && <AuctionTimerSettings supabase={supabase} room={room} onSaved={loadAll} />}
         <section className="settings-section admin-setting-card admin-setting-wide">
           <div className="admin-setting-title"><div><span className="admin-setting-index">04 · PLAYERS</span><h3>선수 관리</h3><p className="tiny">현재 방에 등록된 선수의 닉네임을 수정하거나 기록이 없는 선수를 삭제합니다.</p></div><span className="pill">{players.length}명</span></div>
           <div className="nickname-list">{players.map(p=><div className="nickname-editor" key={p.id}><input aria-label={p.name + (p.status==='withdrawn'?' · 참가 제외':'') + ' 닉네임'} value={nicknameInputs[p.id] ?? p.name} onChange={e=>setNicknameInputs(v=>({...v,[p.id]:e.target.value}))} disabled={busy}/><button type="button" className="btn ghost" disabled={busy || !(nicknameInputs[p.id] || '').trim() || (nicknameInputs[p.id] || '').trim()===p.name} onClick={()=>saveNickname(p)}>저장</button><button type="button" className="btn danger" disabled={busy} onClick={()=>{if(window.confirm('「'+p.name+'」 선수를 삭제할까요? 입찰·낙찰 기록이 있는 선수는 삭제할 수 없습니다.')) action('delete_auction_player',{p_room_id:roomId,p_player_id:p.id});}}>삭제</button></div>)}</div>
