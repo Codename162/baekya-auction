@@ -19,7 +19,7 @@ BEGIN
     RAISE EXCEPTION '해당 경매 방의 관리자만 선수 점수를 변경할 수 있습니다.';
   END IF;
 
-  IF jsonb_typeof(p_scores) <> 'array' THEN
+  IF p_scores IS NULL OR jsonb_typeof(p_scores) <> 'array' THEN
     RAISE EXCEPTION '선수 점수 데이터 형식이 올바르지 않습니다.';
   END IF;
 
