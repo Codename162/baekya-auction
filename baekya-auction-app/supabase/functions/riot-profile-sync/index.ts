@@ -87,6 +87,25 @@ async function getCurrentSoloGames(puuid: string, apiKey: string) {
   throw new AppError("too_many_matches_to_count", 422);
 }
 
+// Count lifetime ranked solo games only up to the 1,000-game threshold.
+// The exact count above 1,000 is unnecessary for the published advantage rule.
+async function getLifetimeSoloGames(puuid: string, apiKey: string) {
+  let total = 0;
+  const pageSize = 100;
+  for (let page = 0; page < 10; page++) {
+    const url = new URL(`https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids`);
+    url.searchParams.set("queue", String(QUEUE_ID));
+    url.searchParams.set("start", String(page * pageSize));
+    url.searchParams.set("count", String(pageSize));
+    const ids = await riotJson(url.toString(), apiKey, "lifetime_match_history_lookup");
+    if (!Array.isArray(ids)) throw new AppError("riot_api_unavailable", 502);
+    total += ids.length;
+    if (total >= 1000) return 1000;
+    if (ids.length < pageSize) return total;
+  }
+  return 1000;
+}
+
 async function getRiotProfileById(riotId: string, apiKey: string) {
   const splitAt = riotId.lastIndexOf("#");
   if (splitAt < 1 || splitAt === riotId.length - 1) throw new AppError("riot_id_invalid");
@@ -119,11 +138,13 @@ async function getRiotProfileByPuuid(puuid: string, apiKey: string) {
     : null;
   const tier = soloEntry ? tierLabel(soloEntry.tier, soloEntry.rank) : "언랭크";
   const soloGames = await getCurrentSoloGames(puuid, apiKey);
+  const lifetimeSoloGames = await getLifetimeSoloGames(puuid, apiKey);
   return {
     puuid,
     riot_id: `${account.gameName}#${account.tagLine}`,
     tier,
     current_season_solo_games: soloGames,
+    lifetime_solo_games: lifetimeSoloGames,
     wins: soloEntry?.wins ?? 0,
     losses: soloEntry?.losses ?? 0,
     league_points: soloEntry?.leaguePoints ?? 0,
@@ -168,6 +189,8 @@ function accountPayload(profile: Record<string, any>) {
     riot_id: profile.riot_id,
     tier: profile.tier,
     current_season_solo_games: profile.current_season_solo_games,
+          lifetime_solo_games: profile.lifetime_solo_games ?? 0,
+    lifetime_solo_games: profile.lifetime_solo_games ?? 0,
     wins: profile.wins,
     losses: profile.losses,
     league_points: profile.league_points,
@@ -255,6 +278,7 @@ Deno.serve(async (req: Request) => {
         peak_tier: profile.peak_tier,
         peak_season: profile.peak_season,
         current_season_solo_games: profile.current_season_solo_games,
+        lifetime_solo_games: profile.lifetime_solo_games ?? 0,
         wins: profile.wins,
         losses: profile.losses,
         league_points: profile.league_points,
@@ -334,6 +358,7 @@ Deno.serve(async (req: Request) => {
           riot_id: profile.riot_id, puuid: profile.puuid, tier: profile.tier,
           peak_tier: profile.peak_tier, peak_season: profile.peak_season,
           current_season_solo_games: profile.current_season_solo_games,
+          lifetime_solo_games: profile.lifetime_solo_games ?? 0,
           wins: profile.wins, losses: profile.losses, league_points: profile.league_points,
           last_synced_at: profile.last_synced_at, updated_at: new Date().toISOString(),
           ...(old?.tier && old.tier !== profile.tier ? { tier_changed_at: new Date().toISOString() } : {}),
