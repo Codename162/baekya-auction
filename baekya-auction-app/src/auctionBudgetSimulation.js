@@ -1,5 +1,14 @@
 import { AUCTION_GRADE_START_PRICES } from './gradeConfig.js';
 
+export const AUCTION_BUDGET_CANDIDATE_START_PRICES = Object.freeze({
+  GOD: 12,
+  S: 10,
+  A: 8,
+  B: 5,
+  C: 4,
+  D: 2
+});
+
 export const AUCTION_BUDGET_SCENARIOS = Object.freeze([
   { id: 'balanced', label: '일반 구성', grades: ['S', 'A', 'B', 'C', 'D'] },
   { id: 'top-heavy', label: '상위 티어 집중', grades: ['GOD', 'S', 'A', 'A', 'B'] },
