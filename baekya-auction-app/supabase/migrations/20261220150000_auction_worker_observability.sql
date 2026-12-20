@@ -53,6 +53,7 @@ DECLARE
   v_failed integer := 0;
   v_error_code text;
   v_error_message text;
+  v_failure_id bigint;
 BEGIN
   FOR room_row IN
     SELECT id
@@ -71,19 +72,26 @@ BEGIN
         v_error_message = MESSAGE_TEXT;
 
       v_failed := v_failed + 1;
-      IF v_run_id IS NULL THEN
-        INSERT INTO public.auction_worker_runs(started_at, status)
-        VALUES (clock_timestamp(), 'running')
-        RETURNING id INTO v_run_id;
-      END IF;
       INSERT INTO public.auction_worker_failures(
         run_id, room_id, error_code, error_message
       )
       VALUES (
-        v_run_id, room_row.id, v_error_code,
+        NULL, room_row.id, v_error_code,
         left(coalesce(v_error_message, 'Unknown worker error'), 2000)
       )
-      ON CONFLICT DO NOTHING;
+      ON CONFLICT DO NOTHING
+      RETURNING id INTO v_failure_id;
+
+      IF v_failure_id IS NOT NULL THEN
+        IF v_run_id IS NULL THEN
+          INSERT INTO public.auction_worker_runs(started_at, status)
+          VALUES (clock_timestamp(), 'running')
+          RETURNING id INTO v_run_id;
+        END IF;
+        UPDATE public.auction_worker_failures
+        SET run_id = v_run_id
+        WHERE id = v_failure_id;
+      END IF;
       RAISE WARNING 'BAEKYA auction timeout failed for room % [%]: %',
         room_row.id, v_error_code, v_error_message;
     END;
