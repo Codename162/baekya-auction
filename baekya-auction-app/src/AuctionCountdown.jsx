@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function AuctionCountdown({ room, serverTimeOffsetMs = 0, getSecondsLeft }) {
   const [now, setNow] = useState(() => Date.now() + serverTimeOffsetMs);
