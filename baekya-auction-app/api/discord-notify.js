@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     const profiles = await profileResponse.json();
     if (!profiles.some(profile => profile.role === 'admin')) return res.status(403).json({ error: 'Administrator access required.' });
 
-    const rateLimitResponse = await fetch(supabaseUrl.replace(/\\/$/, '') + '/rest/v1/rpc/consume_discord_api_rate_limit', {
+    const rateLimitResponse = await fetch(supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/consume_discord_api_rate_limit', {
       method: 'POST',
       headers: { apikey: anonKey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_endpoint: 'discord-notify' })
