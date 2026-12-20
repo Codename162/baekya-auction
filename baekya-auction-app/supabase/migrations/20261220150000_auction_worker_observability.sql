@@ -175,3 +175,35 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.get_auction_worker_health(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_auction_worker_health(uuid) TO authenticated;
+
+
+CREATE OR REPLACE FUNCTION public.resolve_auction_worker_failure(p_failure_id bigint)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_room_id uuid;
+BEGIN
+  SELECT room_id INTO v_room_id
+  FROM public.auction_worker_failures
+  WHERE id = p_failure_id AND resolved_at IS NULL;
+
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  IF auth.uid() IS NULL OR NOT public.is_room_admin(v_room_id) THEN
+    RAISE EXCEPTION '해당 경매방 관리자만 오류를 확인 처리할 수 있습니다.';
+  END IF;
+
+  UPDATE public.auction_worker_failures
+  SET resolved_at = clock_timestamp(), resolved_by = auth.uid()
+  WHERE id = p_failure_id AND room_id = v_room_id AND resolved_at IS NULL;
+
+  RETURN FOUND;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.resolve_auction_worker_failure(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.resolve_auction_worker_failure(bigint) TO authenticated;
