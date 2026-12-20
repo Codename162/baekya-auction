@@ -75,7 +75,7 @@ const serializeGames = games => (games || []).map(g => ({
   rank: String(g.rank || g.tier || '').trim(),
   division: String(g.division || '').trim(),
   tier: gameTier(g),
-  grade: ['GOD','S','A','B','C','D'].includes(g.grade) ? g.grade : '',
+  grade: AUCTION_GRADE_OPTIONS.includes(g.grade) ? g.grade : '',
   position: String(g.position || '').trim(),
   secondaryPosition: String(g.secondaryPosition || '').trim(),
   riotId: String(g.riotId || '').trim().slice(0, 40),
@@ -211,7 +211,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
       {allowGradeEdit && <label className="field">관리자 지정 등급
         <select value={g.grade || ''} onChange={e => updateDraft({ grade: e.target.value })}>
           <option value="">등급 미설정</option>
-          {['GOD','S','A','B','C','D'].map(grade => <option key={grade} value={grade}>{grade === 'GOD' ? 'GOD' : grade + ' 등급'}</option>)}
+          {AUCTION_GRADE_OPTIONS.map(grade => <option key={grade} value={grade}>{grade === 'GOD' ? 'GOD' : grade + ' 등급'}</option>)}
         </select>
         <small className="tiny">이 등급은 해당 게임 경매에 표시됩니다.</small>
       </label>}
