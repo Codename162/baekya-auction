@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Clock, LockKeyhole, RefreshCw, X } from 'lucide-react';
 
 export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onRoomSelect }) {
@@ -21,7 +21,7 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
     setRequests(rows);
     const ids = [...new Set(rows.map(row => row.user_id))];
     if (ids.length) {
-      const { data: profileRows, error: profileError } = await supabase.from('profiles').select('id,discord_username,avatar_url').in('id', ids);
+      const { data: profileRows, error: profileError } = await supabase.from('profile_directory').select('id,discord_username,avatar_url').in('id', ids);
       if (profileError) throw profileError;
       const profileMap = Object.fromEntries((profileRows || []).map(profile => [profile.id, profile]));
       // Some Discord accounts may have submitted a request before a public
@@ -83,16 +83,16 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
       if (reviewError) throw reviewError;
 
       if (status === 'approved') {
-        const { data: memberProfile, error: profileError } = await supabase
-          .from('profiles')
-          .select('game_profiles')
-          .eq('id', request.user_id)
-          .maybeSingle();
+        const { data: memberGameProfiles, error: profileError } = await supabase
+          .rpc('get_room_member_game_profiles', {
+            p_room_id: request.room_id,
+            p_user_id: request.user_id
+          });
         if (profileError) throw profileError;
 
         const { error: syncError } = await supabase.rpc('admin_save_member_game_profiles', {
           p_user_id: request.user_id,
-          p_game_profiles: memberProfile?.game_profiles || []
+          p_game_profiles: memberGameProfiles || []
         });
         if (syncError) throw syncError;
       }

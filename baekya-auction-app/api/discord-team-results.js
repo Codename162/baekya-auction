@@ -27,6 +27,7 @@ export default async function handler(req, res) {
   }
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return send(res, 405, { error: 'POST 요청만 허용됩니다.' });
+  if (Number(req.headers['content-length'] || 0) > 16000) return send(res, 413, { error: '요청 내용이 너무 큽니다.' });
   if (!allowedOrigin) return send(res, 403, { error: '허용되지 않은 사이트에서 요청했습니다.' });
 
   const webhook = process.env.DISCORD_TEAM_WEBHOOK_URL;
@@ -51,6 +52,12 @@ export default async function handler(req, res) {
       .from('profiles').select('role').eq('id', userData.user.id).maybeSingle();
     if (profileError) return send(res, 403, { error: '관리자 권한을 확인하지 못했습니다.' });
     if (profile?.role !== 'admin') return send(res, 403, { error: '관리자만 팀 결과를 전송할 수 있습니다.' });
+
+    const { data: rateAllowed, error: rateError } = await supabase.rpc('consume_discord_api_rate_limit', {
+      p_endpoint: 'discord-team-results'
+    });
+    if (rateError) return send(res, 503, { error: '전송 제한 상태를 확인하지 못했습니다.' });
+    if (rateAllowed !== true) return send(res, 429, { error: '팀 결과 전송 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const roomName = clean(body.roomName || '백야 내전', 80);
@@ -94,7 +101,7 @@ export default async function handler(req, res) {
       return send(res, 502, { error: '디스코드에서 메시지를 받지 못했습니다. 웹훅 주소와 채널 설정을 확인해 주세요.' });
     }
     return send(res, 200, { ok: true });
-  } catch (error) {
+  } catch {
     return send(res, 500, { error: '팀 결과 전송 중 오류가 발생했습니다.' });
   }
 }

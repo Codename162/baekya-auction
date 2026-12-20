@@ -76,3 +76,57 @@ test('ignores withdrawn players when checking stale team links and roster limits
   assert.equal(checks.find((item) => item.id === 'team-links').level, 'ok');
   assert.equal(checks.find((item) => item.id === 'roster').level, 'ok');
 });
+
+
+test('reports missing or failing auction worker cron and unresolved worker failures', () => {
+  const base = {
+    room: { id: 'r1', room_type: 'auction', status: 'running', current_player_id: 'p1', team_size: 5, first_bid_seconds: 50, rebid_seconds: 35, auction_round: 2 },
+    rooms: [{ id: 'r1' }],
+    teams: [{ id: 't1', name: '1팀', captain_user_id: 'u1' }, { id: 't2', name: '2팀', captain_user_id: 'u2' }],
+    players: [{ id: 'p1', name: '경매중', status: 'auctioning', start_price: 8 }],
+    history: [],
+    profiles: []
+  };
+  const checks = buildOperationsChecks({
+    ...base,
+    workerHealth: {
+      cron_jobs: [{ active: true, last_status: 'failed' }],
+      recent_failures: [{ error_message: 'test worker failure' }]
+    }
+  });
+  assert.equal(checks.find((item) => item.id === 'auction-cron').level, 'error');
+  assert.equal(checks.find((item) => item.id === 'auction-worker-failures').level, 'error');
+  assert.equal(checks.find((item) => item.id === 'auction-timers').level, 'ok');
+});
+
+test('warns when auction worker health is unavailable and flags missing starting prices', () => {
+  const checks = buildOperationsChecks({
+    room: { id: 'r1', room_type: 'auction', status: 'setup', team_size: 5, first_bid_seconds: 50, rebid_seconds: 35 },
+    rooms: [{ id: 'r1' }],
+    teams: [{ id: 't1', name: '1팀', captain_user_id: 'u1' }, { id: 't2', name: '2팀', captain_user_id: 'u2' }],
+    players: [{ id: 'p1', name: '가격 누락', status: 'available', start_price: null }],
+    history: [],
+    profiles: [],
+    workerHealth: { cron_jobs: [], recent_failures: [] }
+  });
+  assert.equal(checks.find((item) => item.id === 'auction-cron').level, 'error');
+  assert.equal(checks.find((item) => item.id === 'auction-start-prices').level, 'error');
+});
+
+
+test('flags missing auction grades without treating a matching game profile as missing', () => {
+  const checks = buildOperationsChecks({
+    room: { id: 'r1', room_type: 'auction', game: '리그 오브 레전드', status: 'setup', team_size: 5, first_bid_seconds: 50, rebid_seconds: 35 },
+    rooms: [{ id: 'r1' }],
+    teams: [{ id: 't1', name: '1팀', captain_user_id: 'u1' }, { id: 't2', name: '2팀', captain_user_id: 'u2' }],
+    players: [
+      { id: 'p1', name: '등급 누락', status: 'available', start_price: 1, game_profiles: [] },
+      { id: 'p2', name: '등급 있음', status: 'available', start_price: 1, game_profiles: [{ game: '리그 오브 레전드', grade: 'S' }] }
+    ],
+    history: [],
+    profiles: [],
+    workerHealth: { cron_jobs: [{ active: true, last_status: 'succeeded' }], recent_failures: [] }
+  });
+  assert.equal(checks.find((item) => item.id === 'auction-grades').level, 'warn');
+  assert.match(checks.find((item) => item.id === 'auction-grades').detail, /1명/);
+});

@@ -1,0 +1,28 @@
+name: App quality
+
+on:
+  push:
+    branches: [main, "codex/**"]
+    paths:
+      - "baekya-auction-app/**"
+      - ".github/workflows/app-quality.yml"
+  pull_request:
+    paths:
+      - "baekya-auction-app/**"
+      - ".github/workflows/app-quality.yml"
+
+jobs:
+  app-quality:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: baekya-auction-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
