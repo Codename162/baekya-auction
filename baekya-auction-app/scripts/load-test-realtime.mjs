@@ -40,30 +40,31 @@ async function subscribe(client, index) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bids', filter: `room_id=eq.${roomId}` }, () => {})
       .subscribe(status => {
         if (status === 'SUBSCRIBED') { metrics.connected += 1; resolve(channel); }
-        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           metrics.errors += 1;
-          if (status !== 'CLOSED') resolve(channel);
+          resolve(channel);
         }
       });
     channels.push({ client, channel });
+    setTimeout(() => resolve(channel), 15000);
   });
 }
 
 try {
-  for (let i = 0; i < vus; i += 1) {
-    const client = makeClient();
-    clients.push(client);
-    await subscribe(client, i);
-  }
+  for (let i = 0; i < vus; i += 1) clients.push(makeClient());
+  await Promise.all(clients.map((client, index) => subscribe(client, index)));
 
   const endAt = Date.now() + durationMs;
-  while (Date.now() < endAt) {
-    const client = clients[Math.floor(Math.random() * clients.length)];
-    const { error } = await client.from('rooms').select('id,status,current_player_id,current_bid,highest_team_id,auction_started_at,last_bid_at').eq('id', roomId).maybeSingle();
-    metrics.reads += 1;
-    if (error) metrics.readErrors += 1;
-    await new Promise(resolve => setTimeout(resolve, 500 + Math.random() * 500));
-  }
+  await Promise.all(clients.map(async client => {
+    while (Date.now() < endAt) {
+      const { error } = await client.from('rooms')
+        .select('id,status,current_player_id,current_bid,highest_team_id,auction_started_at,last_bid_at')
+        .eq('id', roomId).maybeSingle();
+      metrics.reads += 1;
+      if (error) metrics.readErrors += 1;
+      await new Promise(resolve => setTimeout(resolve, 500 + Math.random() * 500));
+    }
+  }));
 } finally {
   await Promise.all(channels.map(({ client, channel }) => client.removeChannel(channel)));
   await Promise.all(clients.map(client => client.auth.signOut().catch(() => {})));
