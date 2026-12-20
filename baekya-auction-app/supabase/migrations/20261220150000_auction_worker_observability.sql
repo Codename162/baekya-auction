@@ -28,6 +28,9 @@ CREATE INDEX IF NOT EXISTS auction_worker_runs_started_at_idx
 CREATE INDEX IF NOT EXISTS auction_worker_failures_room_failed_idx
   ON public.auction_worker_failures (room_id, failed_at DESC)
   WHERE resolved_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS auction_worker_failures_dedupe_idx
+  ON public.auction_worker_failures (room_id, error_code, md5(error_message))
+  WHERE resolved_at IS NULL;
 
 ALTER TABLE public.auction_worker_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.auction_worker_failures ENABLE ROW LEVEL SECURITY;
@@ -79,7 +82,8 @@ BEGIN
       VALUES (
         v_run_id, room_row.id, v_error_code,
         left(coalesce(v_error_message, 'Unknown worker error'), 2000)
-      );
+      )
+      ON CONFLICT DO NOTHING;
       RAISE WARNING 'BAEKYA auction timeout failed for room % [%]: %',
         room_row.id, v_error_code, v_error_message;
     END;
