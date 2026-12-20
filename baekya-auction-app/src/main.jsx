@@ -22,6 +22,7 @@ import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './parti
 import { getDiscordAvatarUrl } from './discordAvatar.js';
 import { getAuctionDeadline, getAuctionSecondsLeft } from './auctionClock.js';
 import { isNewAuctionHistoryInsert } from './auctionEvents.js';
+import { DEFAULT_AUCTION_GRADE_PRICES as PRICE } from './auctionGrades.js';
 import { isNewRealtimeInsert, mergeRealtimeRows, withRosterCounts } from './realtimeMerge.js';
 import './layout-scale.css';
 
@@ -29,7 +30,6 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const defaultRoomId = import.meta.env.VITE_ROOM_ID;
 const supabase = url && anon ? createClient(url, anon) : null;
-const PRICE = { GOD: 10, S: 8, A: 6, B: 4, C: 3, D: 1 };
 const GAME_OPTIONS = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
 const SECTION_PATHS = {
   dashboard: '/dashboard', hub: '/hub', profiles: '/players', account: '/account', tournament: '/results', destruction: '/destruction', matchmaking: '/matchmaking',
