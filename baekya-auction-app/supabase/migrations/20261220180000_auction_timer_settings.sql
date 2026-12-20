@@ -45,7 +45,8 @@ BEGIN
   IF v_room.status <> 'setup' THEN
     RAISE EXCEPTION '경매 시작 전 준비 상태에서만 시간을 변경할 수 있습니다.';
   END IF;
-  IF p_first_bid_seconds NOT BETWEEN 5 AND 300
+  IF p_first_bid_seconds IS NULL OR p_rebid_seconds IS NULL
+     OR p_first_bid_seconds NOT BETWEEN 5 AND 300
      OR p_rebid_seconds NOT BETWEEN 5 AND 300 THEN
     RAISE EXCEPTION '경매 시간은 각각 5~300초 사이로 설정해 주세요.';
   END IF;
