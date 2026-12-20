@@ -102,7 +102,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
           {teamStats.length > 1 && <p className="balance-difference">현재 최고·최저 팀 합계 차이: <strong>{Math.max(...teamStats.map(t=>t.total))-Math.min(...teamStats.map(t=>t.total))}점</strong></p>}
         </div>
       </div>
-      <p className="tiny balance-footnote">기본 점수는 GOD·S=100, A=80, B=60, C=40, D=20으로 시작하며 직접 변경할 수 있습니다. 자동 배정은 높은 점수 선수부터 현재 합계가 가장 낮은 팀에 배정하고, 팀장은 기존 팀에 유지해. 팀원 수 제한도 적용돼.</p>
+      <p className="tiny balance-footnote">기본 점수는 GOD·S=100, A=80, B=60, C=40, D=20으로 시작하며 직접 변경할 수 있습니다. 자동 배정은 높은 점수 선수부터 현재 합계가 가장 낮은 팀에 배정하고, 팀장은 기존 팀에 유지됩니다. 팀원 수 제한도 적용됩니다.</p>
     </>}
   </section>
   <DiscordTeamResults supabase={supabase} room={room} teams={teams} players={players} isAdmin={isAdmin} />
