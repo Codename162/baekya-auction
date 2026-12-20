@@ -25,13 +25,21 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
   const sortedPlayers = useMemo(() => [...activePlayers].sort((a,b) => Number(scores[b.id] ?? 0) - Number(scores[a.id] ?? 0) || a.name.localeCompare(b.name, 'ko')), [players, scores]);
 
   async function saveScores() {
-    for (const p of players.filter(p => p.status !== 'withdrawn')) {
-      const score = Number(scores[p.id]);
-      if (!Number.isInteger(score) || score < 0 || score > 100) throw new Error(p.name + ' 점수는 0~100 사이의 정수여야 합니다.');
-    }
-    const results = await Promise.all(players.filter(p => p.status !== 'withdrawn').map(p => supabase.from('players').update({ skill_score: Number(scores[p.id]) }).eq('id', p.id).eq('room_id', roomId)));
-    const failed = results.find(r => r.error);
-    if (failed?.error) throw failed.error;
+    const scoreRows = players
+      .filter(p => p.status !== 'withdrawn')
+      .map(p => {
+        const score = Number(scores[p.id]);
+        if (!Number.isInteger(score) || score < 0 || score > 100) {
+          throw new Error(p.name + ' 점수는 0~100 사이의 정수여야 합니다.');
+        }
+        return { player_id: p.id, skill_score: score };
+      });
+    if (!scoreRows.length) return;
+    const { error: saveError } = await supabase.rpc('update_auction_player_skill_scores', {
+      p_room_id: roomId,
+      p_scores: scoreRows
+    });
+    if (saveError) throw saveError;
   }
 
   async function handleSave() {
