@@ -15,9 +15,6 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION '먼저 로그인해 주세요.';
   END IF;
-  IF NOT public.has_room_part_access(p_room_id) THEN
-    RAISE EXCEPTION '이 방에 접근할 권한이 없습니다. 참여 신청 후 관리자 승인을 받아 주세요.';
-  END IF;
   IF NOT public.is_room_admin(p_room_id)
      AND NOT EXISTS (
        SELECT 1
