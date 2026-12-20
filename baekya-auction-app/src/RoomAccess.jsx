@@ -21,7 +21,7 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
     setRequests(rows);
     const ids = [...new Set(rows.map(row => row.user_id))];
     if (ids.length) {
-      const { data: profileRows, error: profileError } = await supabase.from('profiles').select('id,discord_username,avatar_url').in('id', ids);
+      const { data: profileRows, error: profileError } = await supabase.from('profile_directory').select('id,discord_username,avatar_url').in('id', ids);
       if (profileError) throw profileError;
       const profileMap = Object.fromEntries((profileRows || []).map(profile => [profile.id, profile]));
       // Some Discord accounts may have submitted a request before a public
