@@ -52,6 +52,12 @@ export default async function handler(req, res) {
     if (profileError) return send(res, 403, { error: '관리자 권한을 확인하지 못했습니다.' });
     if (profile?.role !== 'admin') return send(res, 403, { error: '관리자만 팀 결과를 전송할 수 있습니다.' });
 
+    const { data: rateAllowed, error: rateError } = await supabase.rpc('consume_discord_api_rate_limit', {
+      p_endpoint: 'discord-team-results'
+    });
+    if (rateError) return send(res, 503, { error: '전송 제한 상태를 확인하지 못했습니다.' });
+    if (rateAllowed !== true) return send(res, 429, { error: '팀 결과 전송 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
+
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const roomName = clean(body.roomName || '백야 내전', 80);
     const teamSize = Number(body.teamSize);
