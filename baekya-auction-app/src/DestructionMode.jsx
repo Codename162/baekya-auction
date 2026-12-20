@@ -147,7 +147,7 @@ export default function DestructionMode({ supabase, session, profile }) {
   const adminNextStep = waitingApproval > 0
     ? `확인 대기 ${waitingApproval}명의 참가 신청을 검토하세요.`
     : current?.status === 'recruiting' ? '참가 신청을 모으고 파티 구성을 진행하세요.'
-      : current?.status === 'closed' ? 'AI 팀 밸런스를 확인하고 팀 편성을 확정하세요.'
+      : current?.status === 'closed' ? '회원 파티를 유지하고 남은 참가자를 랜덤 배정해 팀을 확정하세요.'
         : current?.status === 'ongoing' ? '체크인과 경기 결과를 확인하세요.'
           : '대회 진행 현황과 기록을 확인하세요.';
   const filteredRows = useMemo(() => {
@@ -329,7 +329,7 @@ export default function DestructionMode({ supabase, session, profile }) {
       <ol className="destruction-guide-steps">
         <li className={mine ? 'complete' : 'current'}><span>1</span><strong>참가 신청</strong><small>Riot ID · 희망 포지션</small></li>
         <li className={myApproved ? 'complete' : mine ? 'current' : ''}><span>2</span><strong>승인·파티</strong><small>신청 확인 · 5인 파티</small></li>
-        <li className={['closed','ongoing','finished'].includes(current.status) ? 'current' : ''}><span>3</span><strong>AI 팀 편성</strong><small>점수·포지션 자동 균형</small></li>
+        <li className={['closed','ongoing','finished'].includes(current.status) ? 'current' : ''}><span>3</span><strong>팀 편성</strong><small>회원 파티 유지 · 나머지 랜덤 배정</small></li>
         <li className={current.status === 'finished' ? 'complete' : ''}><span>4</span><strong>경기·결과</strong><small>결과 확인 · 자동 진출</small></li>
       </ol>
       <p className="destruction-guide-next"><strong>{isAdmin ? '운영진 다음 할 일' : '내 다음 단계'}</strong>{isAdmin ? adminNextStep : participantNextStep}</p>
@@ -356,7 +356,7 @@ export default function DestructionMode({ supabase, session, profile }) {
             </button>
           ))}
         </div>
-        <small className="tiny">선택한 한 포지션을 기준으로 AI가 팀을 편성합니다.</small>
+        <small className="tiny">참가 포지션을 선택하면 희망 포지션으로 등록됩니다. 팀은 회원 파티를 우선 유지하고 나머지는 무작위로 배정합니다.</small>
       </div>
       <p className="tiny">신청하면 Riot API에서 현재 티어·LP·이번 시즌 솔로 랭크 판수와 누적 승패를 조회합니다. 시즌 최고 티어는 연동 후 조회 때마다 기록해 누적하며, 판수는 솔로 랭크만 계산합니다. Riot 계정은 현재 로그인한 Discord 계정에 연결됩니다.</p>
       <button className="btn primary" disabled={busy || !riotId.trim() || preferredPositions.length === 0}>{busy ? 'Riot 정보 조회 중…' : '정보 조회 후 참가 신청'}</button>
