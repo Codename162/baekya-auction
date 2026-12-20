@@ -96,6 +96,15 @@ BEGIN
   IF auth.uid() IS NULL OR NOT public.is_room_admin(p_room_id) THEN
     RAISE EXCEPTION '해당 경매방 관리자만 멤버 게임 프로필을 조회할 수 있습니다.';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.players
+    WHERE room_id = p_room_id AND discord_user_id = p_user_id
+  ) AND NOT EXISTS (
+    SELECT 1 FROM public.room_access_requests
+    WHERE room_id = p_room_id AND user_id = p_user_id AND status = 'approved'
+  ) THEN
+    RAISE EXCEPTION '해당 방의 참가자 또는 승인된 신청자만 조회할 수 있습니다.';
+  END IF;
 
   SELECT p.game_profiles INTO v_profiles
   FROM public.profiles p
