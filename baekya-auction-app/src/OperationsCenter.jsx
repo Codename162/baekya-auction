@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Activity, AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, ClipboardCheck, Crown, ShieldCheck, Users, Zap } from 'lucide-react';
 import { buildOperationsChecks } from './operationsChecks.js';
 
