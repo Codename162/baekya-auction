@@ -334,6 +334,7 @@ $function$
 DROP FUNCTION IF EXISTS public.validate_auction_team_purchase(uuid, uuid, integer);
 DROP FUNCTION IF EXISTS public.admin_update_room_player_skill_scores(uuid, jsonb);
 DROP FUNCTION IF EXISTS public.get_accessible_game_profiles(uuid[]);
+DROP FUNCTION IF EXISTS public.get_room_member_game_profiles(uuid, uuid);
 DROP FUNCTION IF EXISTS public.get_auction_worker_health(uuid);
 DROP FUNCTION IF EXISTS public.resolve_auction_worker_failure(bigint);
 DROP FUNCTION IF EXISTS public.admin_update_auction_timers(uuid, integer, integer);
