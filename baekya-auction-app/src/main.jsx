@@ -320,11 +320,14 @@ function App() {
 
   async function refreshAuctionStats() {
     if (!supabase || !roomId || statsFetchInFlightRef.current || Date.now() - lastStatsFetchRef.current < 15000) return;
+    const statsRoomId = roomId;
     statsFetchInFlightRef.current = true;
     lastStatsFetchRef.current = Date.now();
     try {
-      const { data, error: statsError } = await supabase.rpc('get_auction_stats', { p_room_id: roomId });
-      if (!statsError && data) setAuctionStats(Array.isArray(data) ? data[0] : data);
+      const { data, error: statsError } = await supabase.rpc('get_auction_stats', { p_room_id: statsRoomId });
+      if (!statsError && data && roomId === statsRoomId) setAuctionStats(Array.isArray(data) ? data[0] : data);
+    } catch (statsError) {
+      console.warn('Auction statistics refresh failed:', statsError);
     } finally {
       statsFetchInFlightRef.current = false;
     }
@@ -431,7 +434,12 @@ function App() {
     setAllTeams(data?.teams || []);
   }
 
-  useEffect(() => { if (session && supabase && roomId) loadAll(); }, [session?.user?.id, roomId]);
+  useEffect(() => {
+    if (!session || !supabase || !roomId) return;
+    // Invalidate an older room's in-flight response before queuing the new room.
+    loadAllRequestRef.current += 1;
+    loadAll();
+  }, [session?.user?.id, roomId]);
   useEffect(() => {
     if (!session?.user?.id || !supabase || !['dashboard', 'members'].includes(activeSection)) return;
     loadGlobalOverview();
