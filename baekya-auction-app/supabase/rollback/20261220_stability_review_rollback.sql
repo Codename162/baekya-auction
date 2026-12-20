@@ -1,6 +1,6 @@
 -- ROLLBACK SCRIPT for the stability review migrations.
 -- Run only after disabling/removing the app code that calls the new RPCs.
--- Failure and timer history tables are intentionally retained for audit history.
+-- Historical audit tables are intentionally retained.
 
 CREATE OR REPLACE FUNCTION public.auto_finalize_auction_system(p_room_id uuid)
  RETURNS text
@@ -104,7 +104,6 @@ begin
   return msg || ' ' || next_message;
 end;
 $function$;
-
 
 CREATE OR REPLACE FUNCTION public.award_current_player(p_room_id uuid)
  RETURNS text
@@ -213,7 +212,6 @@ BEGIN
 END;
 $function$;
 
-
 CREATE OR REPLACE FUNCTION public.place_bid(p_room_id uuid, p_team_id uuid, p_expected_amount integer DEFAULT NULL::integer, p_bid_increment integer DEFAULT 1)
  RETURNS text
  LANGUAGE plpgsql
@@ -304,7 +302,6 @@ BEGIN
 END;
 $function$;
 
-
 CREATE OR REPLACE FUNCTION public.process_auction_timeouts()
  RETURNS void
  LANGUAGE plpgsql
@@ -330,10 +327,6 @@ BEGIN
 END;
 $function$;
 
-
-
-
-DROP TABLE IF EXISTS public.auction_grade_definitions;
 DROP FUNCTION IF EXISTS public.validate_auction_team_purchase(uuid, uuid, integer);
 DROP FUNCTION IF EXISTS public.admin_update_room_player_skill_scores(uuid, jsonb);
 DROP FUNCTION IF EXISTS public.get_accessible_game_profiles(uuid[]);
@@ -344,21 +337,20 @@ DROP FUNCTION IF EXISTS public.admin_update_auction_timers(uuid, integer, intege
 DROP FUNCTION IF EXISTS public.get_auction_timer_settings_history(uuid);
 DROP FUNCTION IF EXISTS public.consume_discord_api_rate_limit(text);
 
+
+-- Restore profile visibility to the original policy and privileges.
 DROP VIEW IF EXISTS public.profile_directory;
 DROP POLICY IF EXISTS "profiles self and global admin read" ON public.profiles;
 CREATE POLICY "profiles readable by authenticated"
 ON public.profiles FOR SELECT TO authenticated USING (true);
-
 GRANT SELECT ON TABLE public.profiles TO authenticated;
 
-ALTER TABLE public.profiles
-  DROP CONSTRAINT IF EXISTS profiles_grade_check;
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_grade_check;
 ALTER TABLE public.profiles
   ADD CONSTRAINT profiles_grade_check
   CHECK (grade = ANY (ARRAY['S','A','B','C','D']::text[]));
 
-ALTER TABLE public.players
-  DROP CONSTRAINT IF EXISTS players_grade_check;
+ALTER TABLE public.players DROP CONSTRAINT IF EXISTS players_grade_check;
 ALTER TABLE public.players
   ADD CONSTRAINT players_grade_check
   CHECK (grade = ANY (ARRAY['S','A','B','C','D','GOD']::text[]));
@@ -379,15 +371,10 @@ AS $function$
         WHEN 'C' THEN 3
         WHEN 'D' THEN 1
       END
-    WHEN (p_grade_prices ->> p_grade) ~ '^[0-9]{1,3}
-
--- Keep these tables (auction_worker_runs, auction_worker_failures,
--- auction_timer_settings_history) intact so the audit trail is not lost.
- THEN (p_grade_prices ->> p_grade)::integer
+    WHEN (p_grade_prices ->> p_grade) ~ '^[0-9]{1,3}$' THEN (p_grade_prices ->> p_grade)::integer
     ELSE NULL
   END;
-$function$
-;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.update_auction_balance_settings(p_room_id uuid, p_team_budgets jsonb, p_grade_prices jsonb)
  RETURNS text
@@ -487,12 +474,11 @@ BEGIN
   END IF;
   RETURN '팀별 예산과 등급별 시작가 설정을 저장했습니다.';
 END;
-$function$
-;
+$function$;
 
 DROP FUNCTION IF EXISTS public.is_supported_auction_grade(text);
 DROP FUNCTION IF EXISTS public.auction_grade_keys();
 DROP TABLE IF EXISTS public.auction_grade_definitions;
 
--- Keep these tables (auction_worker_runs, auction_worker_failures,
--- auction_timer_settings_history) intact so the audit trail is not lost.
+-- Preserve failure and timer audit tables instead of deleting their records.
+
