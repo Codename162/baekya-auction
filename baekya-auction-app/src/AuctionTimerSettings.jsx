@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function AuctionTimerSettings({ supabase, room, onSaved }) {
   const [firstBidSeconds, setFirstBidSeconds] = useState(String(room?.first_bid_seconds ?? 50));
