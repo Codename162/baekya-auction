@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { positionScore, tierBand, assignDestructionPositions, calculateTeamScore, gameCountPenalty } from './destructionScoring.js';
+import { positionScore, tierBand, assignDestructionPositions, calculateTeamScore, gameCountPenalty, lifetimeGameAdvantage } from './destructionScoring.js';
 
 test('all divisions in a tier share the unified position point table', () => {
   assert.deepEqual(['TOP','JUNGLE','MID','ADC','SUPPORT'].map(p => positionScore('마스터',p)), [42,46,42,46,34]);
@@ -54,7 +54,6 @@ test('every tier uses the same current-season solo queue penalty', () => {
 });
 
 test('lifetime solo queue game advantage applies at 500 and 1000 games', () => {
-  const { lifetimeGameAdvantage } = await import('./destructionScoring.js');
   assert.deepEqual([0,499,500,999,1000].map(lifetimeGameAdvantage),[0,0,1,1,2]);
 });
 
