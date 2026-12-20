@@ -649,18 +649,27 @@ function App() {
     if (isAdmin || activeSection === 'access') currentTables.add('room_access_requests');
 
     const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
-    // Room directory updates are infrequent and remain global; room-owned data is filtered below.
-    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, payload => {
-      const changedRoomId = payload.new?.id || payload.old?.id;
-      if (changedRoomId === roomId && payload.eventType !== 'DELETE') {
-        setRoom(previous => (previous && previous.id === changedRoomId ? { ...previous, ...payload.new } : previous));
-      } else if (changedRoomId && !roomDirectoryRefreshTimerRef.current) {
+    // Auction-related screens subscribe only to the selected room. The global
+    // room directory is observed only on the room-management screen; otherwise
+    // every unrelated room update would fan out to every open auction browser.
+    const needsCurrentRoom = ['auction', 'balance', 'profiles', 'members', 'ops'].includes(activeSection);
+    const needsRoomDirectory = activeSection === 'rooms';
+    if (needsCurrentRoom && roomId) {
+      channel.on('postgres_changes', {
+        event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}`
+      }, payload => {
+        if (payload.eventType === 'DELETE') return;
+        setRoom(previous => (previous && previous.id === roomId ? { ...previous, ...payload.new } : previous));
+      });
+    } else if (needsRoomDirectory) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, () => {
+        if (roomDirectoryRefreshTimerRef.current) return;
         roomDirectoryRefreshTimerRef.current = window.setTimeout(() => {
           roomDirectoryRefreshTimerRef.current = null;
           refreshRooms().catch(refreshError => setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message));
         }, 150);
-      }
-    });
+      });
+    }
 
     currentTables.forEach(table => {
       if (table === 'rooms') return;
