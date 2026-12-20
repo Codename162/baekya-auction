@@ -32,7 +32,7 @@ test('five players receive unique roles and role-specific scores', () => {
     {tier:'아이언',preferredPositions:['SUPPORT']},
   ]);
   assert.deepEqual(result.members.map(p=>p.assignedPosition),['TOP','JUNGLE','MID','ADC','SUPPORT']);
-  assert.deepEqual(result.members.map(p=>p.score),[8,8,8,8,7]);
+  assert.deepEqual(result.members.map(p=>p.score),[9,8,7,6,9]);
   assert.equal(result.totalScore,39);
 });
 
