@@ -331,6 +331,10 @@ END;
 $function$
 
 
+DROP FUNCTION IF EXISTS public.auction_grade_start_price(jsonb, text);
+DROP FUNCTION IF EXISTS public.is_supported_auction_grade(text);
+DROP FUNCTION IF EXISTS public.auction_grade_keys();
+DROP TABLE IF EXISTS public.auction_grade_definitions;
 DROP FUNCTION IF EXISTS public.validate_auction_team_purchase(uuid, uuid, integer);
 DROP FUNCTION IF EXISTS public.admin_update_room_player_skill_scores(uuid, jsonb);
 DROP FUNCTION IF EXISTS public.get_accessible_game_profiles(uuid[]);
