@@ -1,11 +1,27 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, ClipboardCheck, Crown, ShieldCheck, Users, Zap } from 'lucide-react';
 import { buildOperationsChecks } from './operationsChecks.js';
 
 const statusLabel = (status) => ({ setup: '준비', running: '진행 중', paused: '일시정지', finished: '종료' }[status] || status || '미확인');
 
-export default function OperationsCenter({ room, rooms = [], teams = [], players = [], history = [], profiles = [], onNavigate = () => {} }) {
-  const checks = useMemo(() => buildOperationsChecks({ room, rooms, teams, players, history, profiles }), [room, rooms, teams, players, history, profiles]);
+export default function OperationsCenter({ supabase, room, rooms = [], teams = [], players = [], history = [], profiles = [], onNavigate = () => {} }) {
+  const [workerHealth, setWorkerHealth] = useState(null);
+  const [workerHealthError, setWorkerHealthError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setWorkerHealth(null);
+    setWorkerHealthError('');
+    if (!room?.id || room.room_type !== 'auction' || !supabase) return () => { active = false; };
+    supabase.rpc('get_auction_worker_health', { p_room_id: room.id }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) setWorkerHealthError(error.message || '워커 상태 조회에 실패했습니다.');
+      else setWorkerHealth(data || null);
+    });
+    return () => { active = false; };
+  }, [supabase, room?.id, room?.room_type]);
+
+  const checks = useMemo(() => buildOperationsChecks({ room, rooms, teams, players, history, profiles, workerHealth }), [room, rooms, teams, players, history, profiles, workerHealth]);
   const issues = checks.filter((item) => item.level !== 'ok');
   const runningRooms = rooms.filter((item) => item.status === 'running').length;
   const sold = players.filter((item) => !item.is_captain && item.status === 'sold').length;
@@ -35,6 +51,7 @@ export default function OperationsCenter({ room, rooms = [], teams = [], players
 
     <div className="panel ops-check-panel">
       <div className="panelhead"><div><h3><ShieldCheck size={18}/> 운영 전 점검</h3><p className="tiny">현재 선택한 방: {room?.name || '방 미선택'} · {statusLabel(room?.status)}</p></div><span className="pill">{checks.length - issues.length}/{checks.length} 통과</span></div>
+      {room?.room_type === 'auction' && <p className="tiny ops-disclaimer">{workerHealthError ? '워커 상태 조회 실패: ' + workerHealthError : workerHealth ? '워커 상태를 DB에서 직접 조회했습니다.' : '워커 상태 확인 중...'}</p>}
       <div className="ops-check-list">
         {checks.map((item) => <article className={'ops-check-row ' + item.level} key={item.id}>
           <span className="ops-check-icon">{item.level === 'ok' ? <CheckCircle2 size={18}/> : <AlertTriangle size={18}/>}</span>
