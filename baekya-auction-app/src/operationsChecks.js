@@ -56,6 +56,17 @@ export function buildOperationsChecks({ room, rooms = [], teams = [], players = 
       : workerHealth ? '현재 방에 해결되지 않은 워커 오류가 없습니다.' : '워커 오류 내역을 확인할 수 없습니다.',
     unresolvedFailures.length ? 'error' : workerHealth ? 'ok' : 'warn');
 
+    const missingGrades = nonCaptains.filter((player) => {
+      if (player.status !== 'available') return false;
+      if (player.grade) return false;
+      const gameProfiles = Array.isArray(player.game_profiles) ? player.game_profiles : [];
+      return !gameProfiles.some((profile) => profile?.grade && (!room.game || profile.game === room.game));
+    });
+    add('auction-grades', '선수 등급 지정', missingGrades.length
+      ? '등급이 지정되지 않은 대기 선수가 ' + missingGrades.length + '명 있습니다.'
+      : '대기 선수의 등급이 모두 지정되어 있습니다.',
+    missingGrades.length ? 'warn' : 'ok');
+
     const missingStartPrices = nonCaptains.filter((player) => player.status === 'available' && !(Number(player.start_price) > 0));
     add('auction-start-prices', '선수 시작가 설정', missingStartPrices.length
       ? '시작가가 없거나 0P 이하인 대기 선수가 ' + missingStartPrices.length + '명 있습니다.'
