@@ -81,6 +81,8 @@ function App() {
   const [newRoomType, setNewRoomType] = useState('auction');
   const [newRoomGame, setNewRoomGame] = useState('리그 오브 레전드');
   const [nextPlayerId, setNextPlayerId] = useState('');
+
+  useEffect(() => setNextPlayerId(''), [roomId]);
   const [serverTimeOffsetMs, setServerTimeOffsetMs] = useState(0);
   const [auctionStats, setAuctionStats] = useState(null);
   const [celebration, setCelebration] = useState(false);
