@@ -25,7 +25,7 @@ BEGIN
   SELECT * INTO r FROM public.rooms WHERE id = p_room_id FOR UPDATE;
 
   IF NOT FOUND OR r.room_type <> 'auction' OR r.status <> 'running'
-     OR r.current_player_id IS NULL OR r.auction_started_at IS NULL THEN
+     OR r.current_player_id IS NULL THEN
     RETURN '경매 대기 중';
   END IF;
 
@@ -45,6 +45,11 @@ BEGIN
 
     next_message := public.start_next_auction_player(p_room_id, NULL);
     RETURN '현재 경매 선수 상태가 올바르지 않아 방 상태를 복구했습니다. ' || next_message;
+  END IF;
+
+  -- 선수 포인터가 정상이어도 시작 시각이 없으면 타임아웃 판단은 하지 않는다.
+  IF r.auction_started_at IS NULL THEN
+    RETURN '경매 대기 중';
   END IF;
 
   IF r.highest_team_id IS NOT NULL THEN
