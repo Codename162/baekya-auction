@@ -110,6 +110,10 @@ function App() {
   const handledAuctionHistoryIdsRef = useRef(new Set());
   const celebrationTimerRef = useRef(null);
   const timeoutCheckInFlightRef = useRef(false);
+  const playersRef = useRef(players);
+  const bidsRef = useRef(bids);
+  useEffect(() => { playersRef.current = players; }, [players]);
+  useEffect(() => { bidsRef.current = bids; }, [bids]);
 
   const isAdmin = profile?.role === 'admin';
   const myTeam = teams.find(t => t.captain_user_id === session?.user?.id);
@@ -597,7 +601,7 @@ function App() {
       channel.on('postgres_changes', config, payload => {
         const tableName = payload.table;
         if (tableName === 'teams') {
-          setTeams(current => withRosterCounts(mergeRealtimeRows(current, payload, { sortBy: 'team_number' }), players));
+          setTeams(current => withRosterCounts(mergeRealtimeRows(current, payload, { sortBy: 'team_number' }), playersRef.current));
         } else if (tableName === 'players') {
           setPlayers(current => {
             const next = mergeRealtimeRows(current, payload, { sortBy: 'created_at' });
@@ -605,7 +609,7 @@ function App() {
             return next;
           });
         } else if (tableName === 'bids') {
-          if (isNewRealtimeInsert(bids, payload)) setBidCount(count => count + 1);
+          if (isNewRealtimeInsert(bidsRef.current, payload)) setBidCount(count => count + 1);
           setBids(current => mergeRealtimeRows(current, payload, { sortBy: 'created_at', descending: true, limit: 100 }));
         } else if (tableName === 'auction_history') {
           if (isNewAuctionHistoryInsert(payload, roomId)) {
@@ -641,7 +645,7 @@ function App() {
       roomDirectoryRefreshTimerRef.current = null;
       supabase.removeChannel(channel);
     };
-  }, [session?.user?.id, roomId, activeSection, isAdmin, players, bids]);
+  }, [session?.user?.id, roomId, activeSection, isAdmin]);
 
   async function login() {
     setError('');
