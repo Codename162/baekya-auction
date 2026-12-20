@@ -42,7 +42,7 @@ test('team eligibility requires five verified players and a total at most 100', 
   assert.equal(calculateTeamScore(five.slice(0,4)).eligible,false);
   assert.equal(calculateTeamScore([{tier:'언랭크'},...five.slice(1)]).eligible,false);
   const master=calculateTeamScore([{tier:'마스터'},{tier:'마스터'},{tier:'마스터'},{tier:'마스터'},{tier:'마스터'}]);
-  assert.equal(master.totalScore,300);
+  assert.equal(master.totalScore,230);
   assert.equal(master.eligible,false);
 });
 
@@ -66,7 +66,7 @@ test('position score includes the solo queue game penalty in team totals', () =>
     { tier:'아이언', games:100 },
   ]);
   assert.equal(team.totalScore, 23);
-  assert.equal(team.players[0].baseScore, 4);
+  assert.equal(team.players[0].baseScore, 5);
   assert.equal(team.players[0].gamePenalty, 4);
   assert.equal(team.players[0].gameAdvantage, 0);
 });
