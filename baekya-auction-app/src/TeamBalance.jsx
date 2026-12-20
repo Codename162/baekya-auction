@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Scale, Users, Save, WandSparkles, RefreshCw, ShieldCheck } from 'lucide-react';
 import DiscordTeamResults from './DiscordTeamResults.jsx';
-import { TEAM_BALANCE_GRADE_DEFAULTS, getTeamBalanceDefaultScore } from './gradeConfig.js';
-
-const gradeDefault = TEAM_BALANCE_GRADE_DEFAULTS;
+import { getTeamBalanceDefaultScore } from './gradeConfig.js';
 
 function resolvePlayerScore(player, scores) {
   const raw = scores[player.id] ?? player.skill_score ?? getTeamBalanceDefaultScore(player.grade);
