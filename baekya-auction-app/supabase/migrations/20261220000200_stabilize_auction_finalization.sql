@@ -102,7 +102,7 @@ begin
   next_message := public.start_next_auction_player(p_room_id, null);
   return msg || ' ' || next_message;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.set_auction_status(p_room_id uuid, p_status text)
  RETURNS text
@@ -211,4 +211,4 @@ begin
 
   return '경매 상태: ' || p_status;
 end;
-$function$
+$function$;
