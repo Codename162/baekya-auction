@@ -22,6 +22,7 @@ import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './parti
 import { getDiscordAvatarUrl } from './discordAvatar.js';
 import { getAuctionDeadline, getAuctionSecondsLeft } from './auctionClock.js';
 import { isNewAuctionHistoryInsert } from './auctionEvents.js';
+import { isNewRealtimeInsert, mergeRealtimeRows, withRosterCounts } from './realtimeMerge.js';
 import './layout-scale.css';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -38,6 +39,20 @@ const SECTION_PATHS = {
   rooms: '/admin/rooms', ops: '/admin/operations'
 };
 const PATH_SECTIONS = Object.fromEntries(Object.entries(SECTION_PATHS).map(([section, path]) => [path, section]));
+const SECTION_TABLES = {
+  dashboard: ['community_announcements', 'event_announcements'],
+  hub: ['community_announcements', 'event_announcements'],
+  auction: ['teams', 'players', 'bids', 'auction_history'],
+  balance: ['teams', 'players', 'auction_history'],
+  access: [],
+  profiles: ['players', 'teams', 'auction_history'],
+  members: ['players', 'teams'],
+  tools: ['room_backups', 'room_audit_logs', 'auction_settings_history'],
+  ops: ['room_backups', 'room_audit_logs', 'auction_settings_history'],
+  events: ['spectator_events', 'spectator_predictions', 'spectator_point_awards'],
+  tournament: ['tournament_results', 'tournament_matches', 'tournament_applications', 'tournaments'],
+  destruction: ['lol_destruction_events', 'lol_destruction_registrations', 'lol_destruction_riot_accounts', 'lol_destruction_teams', 'lol_destruction_team_members', 'lol_destruction_matches', 'lol_destruction_notifications', 'lol_destruction_participant_history', 'lol_destruction_disciplinary_actions', 'lol_destruction_discord_outbox']
+};
 function sectionFromPath(pathname = window.location.pathname) {
   return PATH_SECTIONS[pathname.replace(/\/+$/, '') || '/'] || 'dashboard';
 };
@@ -84,6 +99,11 @@ function App() {
   const [auctionStats, setAuctionStats] = useState(null);
   const [celebration, setCelebration] = useState(false);
   const loadAllRequestRef = useRef(0);
+  const loadAllInFlightRef = useRef(false);
+  const loadAllQueuedRef = useRef(false);
+  const loadAllPromiseRef = useRef(null);
+  const lastStatsFetchRef = useRef(0);
+  const statsFetchInFlightRef = useRef(false);
   const realtimeRefreshTimerRef = useRef(null);
   const roomDirectoryRefreshTimerRef = useRef(null);
   const realtimePendingTablesRef = useRef(new Set());
@@ -177,80 +197,116 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [activeSection, roomId, session]);
 
-  async function loadAll() {
+  async function performLoadAll() {
     if (!supabase || !roomId) return;
     const requestId = ++loadAllRequestRef.current;
+    let roomData = null;
+    let teamRows = [];
+    let playerRows = [];
+    let bidRows = [];
+    let bidTotal = 0;
+    let historyRows = [];
+    let profileRows = [];
+    let snapshotStats = null;
 
-    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult] = await Promise.all([
-      supabase.from('rooms').select('*').eq('id', roomId).single(),
-      supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
-      supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
-      supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
-      supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
-      supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
-    ]);
-    if (requestId !== loadAllRequestRef.current) return;
-
-    if (roomResult.error) {
-      setError('경매 방을 불러오지 못했습니다: ' + roomResult.error.message);
-      return;
-    }
-
-    setRoom(roomResult.data);
-    setGradePrices({ ...PRICE, ...(roomResult.data.grade_prices || {}) });
-
-    const failedQuery = [
-      teamResult, playerResult, bidResult, bidCountResult, historyResult
-    ].find(result => result.error);
-
-    if (failedQuery) {
-      setError('일부 경매 데이터를 불러오지 못했습니다: ' + failedQuery.error.message);
-    }
-
-    if (playerResult.data) {
-      setPlayers(playerResult.data);
-      setNicknameInputs(Object.fromEntries(playerResult.data.map(player => [player.id, player.name])));
-      const roomDiscordIds = [...new Set(playerResult.data.map(player => player.discord_user_id).filter(Boolean))];
+    // Snapshot RPC reduces initial/recovery synchronization to one round trip.
+    // Until the new migration is applied, use the compatible REST fallback.
+    const { data: snapshot, error: snapshotError } = await supabase.rpc(
+      'get_auction_room_snapshot', { p_room_id: roomId }
+    );
+    if (!snapshotError && snapshot?.room) {
+      roomData = snapshot.room;
+      teamRows = snapshot.teams || [];
+      playerRows = snapshot.players || [];
+      bidRows = snapshot.bids || [];
+      bidTotal = Number(snapshot.bid_count ?? bidRows.length);
+      historyRows = snapshot.history || [];
+      profileRows = snapshot.profiles || [];
+      snapshotStats = snapshot.stats || null;
+    } else {
+      const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult] = await Promise.all([
+        supabase.from('rooms').select('*').eq('id', roomId).single(),
+        supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
+        supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
+        supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
+        supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
+        supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
+      ]);
+      if (requestId !== loadAllRequestRef.current) return;
+      if (roomResult.error) {
+        setError('경매 방을 불러오지 못했습니다: ' + roomResult.error.message);
+        return;
+      }
+      const failedQuery = [teamResult, playerResult, bidResult, bidCountResult, historyResult].find(result => result.error);
+      if (failedQuery) setError('일부 경매 데이터를 불러오지 못했습니다: ' + failedQuery.error.message);
+      roomData = roomResult.data;
+      teamRows = teamResult.data || [];
+      playerRows = playerResult.data || [];
+      bidRows = bidResult.data || [];
+      bidTotal = bidCountResult.count ?? bidRows.length;
+      historyRows = historyResult.data || [];
+      const roomDiscordIds = [...new Set(playerRows.map(player => player.discord_user_id).filter(Boolean))];
       if (roomDiscordIds.length) {
-        const { data: roomProfiles, error: roomProfilesError } = await supabase
-          .from('profiles')
-          .select('id,discord_username,avatar_url,role,created_at')
-          .in('id', roomDiscordIds);
+        const { data, error: profilesError } = await supabase.from('profiles')
+          .select('id,discord_username,avatar_url,role,created_at').in('id', roomDiscordIds);
         if (requestId !== loadAllRequestRef.current) return;
-        if (roomProfilesError) setError(current => current || '방 계정 목록을 불러오지 못했습니다: ' + roomProfilesError.message);
-        else setProfiles(roomProfiles || []);
-      } else {
-        setProfiles([]);
+        if (profilesError) setError(current => current || '방 계정 목록을 불러오지 못했습니다: ' + profilesError.message);
+        else profileRows = data || [];
       }
     }
+    if (requestId !== loadAllRequestRef.current || !roomData) return;
 
-    if (teamResult.data) {
-      const loadedTeams = teamResult.data.map(team => ({
-        ...team,
-        roster_count: (playerResult.data || []).filter(player =>
-          player.team_id === team.id || player.captain_team_id === team.id
-        ).length
-      }));
-      setTeams(loadedTeams);
-      setBudgetInputs(prev => Object.fromEntries(loadedTeams.map(team => [
-        team.id,
-        prev[team.id] ?? String(Number(team.budget) + Number(team.spent || 0))
-      ])));
+    setRoom(roomData);
+    setGradePrices({ ...PRICE, ...(roomData.grade_prices || {}) });
+    setPlayers(playerRows);
+    setNicknameInputs(Object.fromEntries(playerRows.map(player => [player.id, player.name])));
+    setTeams(withRosterCounts(teamRows, playerRows));
+    setBudgetInputs(prev => Object.fromEntries(withRosterCounts(teamRows, playerRows).map(team => [
+      team.id, prev[team.id] ?? String(Number(team.budget) + Number(team.spent || 0))
+    ])));
+    setBids(bidRows);
+    setBidCount(bidTotal);
+    setHistory(historyRows);
+    setProfiles(profileRows);
+    if (snapshotStats) setAuctionStats(snapshotStats);
+  }
+
+  async function loadAll() {
+    if (!supabase || !roomId || document.visibilityState === 'hidden') return;
+    if (loadAllInFlightRef.current) {
+      loadAllQueuedRef.current = true;
+      return loadAllPromiseRef.current;
     }
-
-    if (bidResult.data) setBids(bidResult.data);
-    if (!bidCountResult.error) setBidCount(bidCountResult.count ?? 0);
-    if (historyResult.data) setHistory(historyResult.data);
-
-    const { data: statsData, error: statsError } = await supabase.rpc('get_auction_stats', { p_room_id: roomId });
-    if (requestId !== loadAllRequestRef.current) return;
-    if (statsError) {
-      setError(current => current || '경매 통계를 불러오지 못했습니다: ' + statsError.message);
-    } else if (statsData) {
-      setAuctionStats(Array.isArray(statsData) ? statsData[0] : statsData);
+    loadAllInFlightRef.current = true;
+    loadAllPromiseRef.current = (async () => {
+      await new Promise(resolve => window.setTimeout(resolve, Math.random() * 300));
+      if (document.visibilityState !== 'hidden') await performLoadAll();
+    })();
+    try {
+      await loadAllPromiseRef.current;
+    } catch (loadError) {
+      setError(current => current || '경매 데이터를 동기화하지 못했습니다: ' + loadError.message);
+    } finally {
+      loadAllInFlightRef.current = false;
+      loadAllPromiseRef.current = null;
+      if (loadAllQueuedRef.current && document.visibilityState !== 'hidden') {
+        loadAllQueuedRef.current = false;
+        await loadAll();
+      }
     }
   }
 
+  async function refreshAuctionStats() {
+    if (!supabase || !roomId || statsFetchInFlightRef.current || Date.now() - lastStatsFetchRef.current < 15000) return;
+    statsFetchInFlightRef.current = true;
+    lastStatsFetchRef.current = Date.now();
+    try {
+      const { data, error: statsError } = await supabase.rpc('get_auction_stats', { p_room_id: roomId });
+      if (!statsError && data) setAuctionStats(Array.isArray(data) ? data[0] : data);
+    } finally {
+      statsFetchInFlightRef.current = false;
+    }
+  }
   useEffect(() => {
     if (!supabase) {
       setAuthLoading(false);
@@ -343,22 +399,25 @@ function App() {
 
   async function loadGlobalOverview() {
     if (!supabase || !session?.user?.id) return;
-    const [playersResult, requestsResult, teamsResult] = await Promise.all([
-      supabase.from('players').select('*'),
-      supabase.from('room_access_requests').select('room_id,user_id,status'),
-      supabase.from('teams').select('room_id,captain_user_id')
-    ]);
-    if (playersResult.error || requestsResult.error || teamsResult.error) {
-      setError(current => current || '전체 운영 현황을 불러오지 못했습니다.');
+    const { data, error: overviewError } = await supabase.rpc('get_auction_global_overview');
+    if (overviewError) {
+      setError(current => current || '전체 운영 현황을 불러오지 못했습니다: ' + overviewError.message);
       return;
     }
-    setAllPlayers(playersResult.data || []);
-    setAllRoomRequests(requestsResult.data || []);
-    setAllTeams(teamsResult.data || []);
+    setAllPlayers(data?.players || []);
+    setAllRoomRequests(data?.requests || []);
+    setAllTeams(data?.teams || []);
   }
 
   useEffect(() => { if (session && supabase && roomId) loadAll(); }, [session?.user?.id, roomId]);
-  useEffect(() => { if (session?.user?.id && supabase) loadGlobalOverview(); }, [session?.user?.id]);
+  useEffect(() => {
+    if (!session?.user?.id || !supabase || !['dashboard', 'members'].includes(activeSection)) return;
+    loadGlobalOverview();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') loadGlobalOverview();
+    }, 300000);
+    return () => window.clearInterval(timer);
+  }, [session?.user?.id, activeSection]);
 
   useEffect(() => {
     let cancelled = false;
@@ -464,6 +523,18 @@ function App() {
     room?.auction_started_at, room?.last_bid_at, room?.first_bid_seconds, room?.rebid_seconds
   ]);
 
+  useEffect(() => {
+    if (!session?.user?.id || !supabase || !roomId) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') loadAll();
+    }, 300000);
+    return () => window.clearInterval(timer);
+  }, [session?.user?.id, roomId]);
+
+  useEffect(() => {
+    if (activeSection === 'auction') refreshAuctionStats();
+  }, [activeSection, roomId]);
+
   // 탭이 백그라운드였다가 돌아오거나 네트워크가 다시 연결되면 최신 상태를 다시 불러온다.
   useEffect(() => {
     if (!supabase || !session?.user?.id || !roomId) return;
@@ -488,145 +559,89 @@ function App() {
     return () => window.clearInterval(poll);
   }, [roomId, room?.status]);
 
-  // The server cron is the primary timeout worker. This browser check is a
-  // fallback so an open auction room can still finalize after the deadline.
-  useEffect(() => {
-    if (!supabase || !session || !roomId || room?.room_type !== 'auction'
-      || room?.status !== 'running' || !room?.current_player_id) return;
-
-    let active = true;
-    const checkTimeout = async () => {
-      if (!active || timeoutCheckInFlightRef.current) return;
-      const hasBid = Boolean(room.highest_team_id && room.last_bid_at);
-      const deadlineBase = hasBid ? room.last_bid_at : room.auction_started_at;
-      const duration = hasBid
-        ? Number(room.rebid_seconds ?? 35)
-        : Number(room.first_bid_seconds ?? 50);
-      const deadline = Date.parse(deadlineBase || '');
-      if (!Number.isFinite(deadline) || Date.now() + serverTimeOffsetMs < deadline + duration * 1000) return;
-
-      timeoutCheckInFlightRef.current = true;
-      try {
-        const { data, error: timeoutError } = await supabase.rpc(
-          'request_auction_timeout_check',
-          { p_room_id: roomId }
-        );
-        if (timeoutError) throw timeoutError;
-        if (active && data && !String(data).includes('아직 경매 시간이 남아')) await loadAll();
-      } catch (timeoutError) {
-        // Avoid noisy repeated errors; the next tick retries safely.
-        console.warn('Auction timeout fallback check failed:', timeoutError);
-      } finally {
-        timeoutCheckInFlightRef.current = false;
-      }
-    };
-
-    const timer = window.setInterval(checkTimeout, 1000);
-    checkTimeout();
-    return () => { active = false; window.clearInterval(timer); };
-  }, [
-    session?.user?.id, roomId, room?.room_type, room?.status, room?.current_player_id,
-    room?.highest_team_id, room?.last_bid_at, room?.auction_started_at,
-    room?.first_bid_seconds, room?.rebid_seconds, serverTimeOffsetMs
-  ]);
-
+  // Cron is primary. Only an admin or a room captain runs the browser fallback.
+  // Retry cadence backs off when another worker is already finalizing this room.
   useEffect(() => {
     if (!supabase || !session?.user?.id) return;
-    // Room-owned rows are filtered at the Realtime server so activity in
-    // unrelated rooms does not fan out into this browser or trigger full reloads.
-    const subscriptions = [
-      ['rooms', 'id', roomId],
-      ['teams', 'room_id', roomId],
-      ['players', 'room_id', roomId],
-      ['bids', 'room_id', roomId],
-      ['auction_history', 'room_id', roomId],
-      // Access applications are subscribed globally so admins see a new request
-      // immediately even when they are viewing a different room or the dashboard.
-      ['room_access_requests'],
-      ['profiles', 'id', session.user.id],
-      ['community_announcements'], ['event_announcements'],
-      ['tournament_results'], ['tournament_matches'],
-      ['spectator_events'], ['spectator_predictions'],
-      ['spectator_point_awards'], ['room_backups'],
-      ['room_audit_logs'], ['tournament_applications'],
-      ['tournaments'], ['auction_settings_history'],
-      ['lol_destruction_events'], ['lol_destruction_registrations'],
-      ['lol_destruction_riot_accounts'], ['lol_destruction_teams'],
-      ['lol_destruction_team_members'], ['lol_destruction_matches'],
-      ['lol_destruction_notifications'], ['lol_destruction_participant_history'],
-      ['lol_destruction_disciplinary_actions'], ['lol_destruction_discord_outbox']
-    ];
-    const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'room_access_requests', 'profiles']);
+    const subscriptions = [];
+    const currentTables = new Set(SECTION_TABLES[activeSection] || []);
+    if (['auction', 'balance'].includes(activeSection)) {
+      currentTables.add('rooms');
+    }
+    currentTables.add('profiles');
+    if (isAdmin || activeSection === 'access') currentTables.add('room_access_requests');
+
     const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
-    // Room directory changes are intentionally global: everyone must see newly
-    // created/renamed rooms, but changes to another room only refresh this small list.
+    // Room directory updates are infrequent and remain global; room-owned data is filtered below.
     channel.on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, payload => {
       const changedRoomId = payload.new?.id || payload.old?.id;
-      if (changedRoomId && changedRoomId !== roomId && !roomDirectoryRefreshTimerRef.current) {
+      if (changedRoomId === roomId && payload.eventType !== 'DELETE') {
+        setRoom(previous => (previous && previous.id === changedRoomId ? { ...previous, ...payload.new } : previous));
+      } else if (changedRoomId && !roomDirectoryRefreshTimerRef.current) {
         roomDirectoryRefreshTimerRef.current = window.setTimeout(() => {
           roomDirectoryRefreshTimerRef.current = null;
-          refreshRooms().catch(refreshError => {
-            setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
-          });
-        }, 100);
+          refreshRooms().catch(refreshError => setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message));
+        }, 150);
       }
     });
-    subscriptions.forEach(([table, filterColumn, filterValue]) => {
-      if (filterColumn && !filterValue) return;
+
+    currentTables.forEach(table => {
+      if (table === 'rooms') return;
       const config = { event: '*', schema: 'public', table };
-      if (filterColumn) config.filter = filterColumn + '=eq.' + filterValue;
+      if (['teams', 'players', 'bids', 'auction_history', 'room_access_requests'].includes(table)) {
+        if (!roomId) return;
+        config.filter = 'room_id=eq.' + roomId;
+      } else if (table === 'profiles') {
+        config.filter = 'id=eq.' + session.user.id;
+      }
       channel.on('postgres_changes', config, payload => {
-        if (payload.table === 'rooms' && payload.new?.id && payload.new.id === roomId) {
-          // 입찰가·마감 기준 시각은 전체 재조회(여러 쿼리)를 기다리지 않고 바로 반영한다.
-          setRoom(previous => (previous && previous.id === payload.new.id ? { ...previous, ...payload.new } : previous));
-        }
-        if (payload.table === 'auction_history' && isNewAuctionHistoryInsert(payload, roomId)) {
-          const historyId = String(payload.new.id);
-          if (!handledAuctionHistoryIdsRef.current.has(historyId)) {
-            handledAuctionHistoryIdsRef.current.add(historyId);
-            setCelebration(true);
-            if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
-            celebrationTimerRef.current = window.setTimeout(() => {
-              setCelebration(false);
-              celebrationTimerRef.current = null;
-            }, 3200);
-            setNotice(`${payload.new.player_name} → ${payload.new.team_name} 팀 ${payload.new.price}P 낙찰`);
-          }
-        }
-        realtimePendingTablesRef.current.add(payload.table);
-        // Fixed-window batching: a busy room cannot keep postponing refresh forever.
-        if (realtimeRefreshTimerRef.current) return;
-        realtimeRefreshTimerRef.current = window.setTimeout(() => {
-          const changedTables = [...realtimePendingTablesRef.current];
-          realtimePendingTablesRef.current.clear();
-          realtimeRefreshTimerRef.current = null;
-          changedTables.forEach(changedTable => {
-            window.dispatchEvent(new CustomEvent('baekya:data-changed', { detail: { table: changedTable } }));
+        const tableName = payload.table;
+        if (tableName === 'teams') {
+          setTeams(current => withRosterCounts(mergeRealtimeRows(current, payload, { sortBy: 'team_number' }), players));
+        } else if (tableName === 'players') {
+          setPlayers(current => {
+            const next = mergeRealtimeRows(current, payload, { sortBy: 'created_at' });
+            setTeams(currentTeams => withRosterCounts(currentTeams, next));
+            return next;
           });
-          if (changedTables.some(changedTable => roomRefreshTables.has(changedTable))) loadAll();
-          if (changedTables.some(changedTable => ['teams', 'players', 'room_access_requests'].includes(changedTable))
-            && ['dashboard', 'members', 'ops'].includes(activeSection)) loadGlobalOverview();
-          if (changedTables.some(changedTable => ['rooms', 'teams'].includes(changedTable))) {
-            refreshRooms().catch(refreshError => {
-              setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
-            });
+        } else if (tableName === 'bids') {
+          if (isNewRealtimeInsert(bids, payload)) setBidCount(count => count + 1);
+          setBids(current => mergeRealtimeRows(current, payload, { sortBy: 'created_at', descending: true, limit: 100 }));
+        } else if (tableName === 'auction_history') {
+          if (isNewAuctionHistoryInsert(payload, roomId)) {
+            const historyId = String(payload.new.id);
+            if (!handledAuctionHistoryIdsRef.current.has(historyId)) {
+              handledAuctionHistoryIdsRef.current.add(historyId);
+              setCelebration(true);
+              if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
+              celebrationTimerRef.current = window.setTimeout(() => {
+                setCelebration(false);
+                celebrationTimerRef.current = null;
+              }, 3200);
+              setNotice(`${payload.new.player_name} → ${payload.new.team_name} 팀 ${payload.new.price}P 낙찰`);
+            }
+            refreshAuctionStats();
           }
-        }, 70);
+          setHistory(current => mergeRealtimeRows(current, payload, { sortBy: 'created_at', descending: true, limit: 100 }));
+        } else if (tableName === 'room_access_requests') {
+          setAllRoomRequests(current => mergeRealtimeRows(current, payload, { sortBy: 'created_at', descending: true }));
+        } else if (tableName === 'profiles') {
+          setProfiles(current => mergeRealtimeRows(current, payload, { sortBy: 'created_at', descending: true }));
+          if (payload.new?.id === session.user.id) setProfile(current => ({ ...current, ...payload.new }));
+        }
+        window.dispatchEvent(new CustomEvent('baekya:data-changed', { detail: { table: tableName } }));
       });
     });
     channel.subscribe();
     return () => {
-      if (realtimeRefreshTimerRef.current) window.clearTimeout(realtimeRefreshTimerRef.current);
       if (roomDirectoryRefreshTimerRef.current) window.clearTimeout(roomDirectoryRefreshTimerRef.current);
       if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
       celebrationTimerRef.current = null;
       setCelebration(false);
-      realtimeRefreshTimerRef.current = null;
       roomDirectoryRefreshTimerRef.current = null;
-      realtimePendingTablesRef.current.clear();
       supabase.removeChannel(channel);
     };
-  }, [session?.user?.id, roomId, activeSection]);
+  }, [session?.user?.id, roomId, activeSection, isAdmin, players, bids]);
 
   async function login() {
     setError('');
