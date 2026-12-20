@@ -1,9 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Scale, Users, Save, WandSparkles, RefreshCw, ShieldCheck } from 'lucide-react';
 import DiscordTeamResults from './DiscordTeamResults.jsx';
-import { TEAM_BALANCE_GRADE_DEFAULTS } from './gradeConfig.js';
+import { TEAM_BALANCE_GRADE_DEFAULTS, getTeamBalanceDefaultScore } from './gradeConfig.js';
 
 const gradeDefault = TEAM_BALANCE_GRADE_DEFAULTS;
+
+function resolvePlayerScore(player, scores) {
+  const raw = scores[player.id] ?? player.skill_score ?? getTeamBalanceDefaultScore(player.grade);
+  if (raw === '' || raw === null || raw === undefined) return null;
+  const score = Number(raw);
+  return Number.isInteger(score) && score >= 0 && score <= 100 ? score : null;
+}
 
 export default function TeamBalance({ supabase, roomId, room, teams, players, history, isAdmin, onRefresh }) {
   const [scores, setScores] = useState({});
@@ -12,27 +19,28 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    setScores(Object.fromEntries(players.filter(p => p.status !== 'withdrawn').map(p => [p.id, Number(p.skill_score ?? gradeDefault[p.grade] ?? 50)])));
+    setScores(Object.fromEntries(players.filter(p => p.status !== 'withdrawn').map(p => [p.id, p.skill_score ?? getTeamBalanceDefaultScore(p.grade) ?? ''])));
   }, [players]);
 
   const activePlayers = players.filter(p => p.status !== 'withdrawn');
   const teamStats = useMemo(() => teams.map(team => {
     const roster = activePlayers.filter(p => p.team_id === team.id || p.captain_team_id === team.id);
-    return { ...team, roster, total: roster.reduce((sum, p) => sum + Number(scores[p.id] ?? p.skill_score ?? gradeDefault[p.grade] ?? 50), 0) };
+    return { ...team, roster, missingScoreCount: roster.filter(p => resolvePlayerScore(p, scores) === null).length, total: roster.reduce((sum, p) => sum + (resolvePlayerScore(p, scores) ?? 0), 0) };
   }), [teams, activePlayers, scores]);
 
   const hasAuction = history.length > 0 || activePlayers.some(p => !p.is_captain && p.status !== 'available');
-  const canBalance = isAdmin && room?.status === 'setup' && !hasAuction && teams.length >= 2;
-  const sortedPlayers = useMemo(() => [...activePlayers].sort((a,b) => Number(scores[b.id] ?? 0) - Number(scores[a.id] ?? 0) || a.name.localeCompare(b.name, 'ko')), [players, scores]);
+  const missingScorePlayers = activePlayers.filter(p => resolvePlayerScore(p, scores) === null);
+  const canBalance = isAdmin && room?.status === 'setup' && !hasAuction && teams.length >= 2 && missingScorePlayers.length === 0;
+  const sortedPlayers = useMemo(() => [...activePlayers].sort((a,b) => (resolvePlayerScore(b, scores) ?? -1) - (resolvePlayerScore(a, scores) ?? -1) || a.name.localeCompare(b.name, 'ko')), [activePlayers, scores]);
 
   async function saveScores() {
     for (const p of players.filter(p => p.status !== 'withdrawn')) {
-      const score = Number(scores[p.id]);
-      if (!Number.isInteger(score) || score < 0 || score > 100) throw new Error(p.name + ' 점수는 0~100 사이의 정수여야 합니다.');
+      const score = resolvePlayerScore(p, scores);
+      if (score === null) throw new Error(p.name + ' 선수의 점수를 확인할 수 없습니다. 등급을 확인하거나 점수를 직접 입력해 주세요.');
     }
     const scoreRows = players.filter(p => p.status !== 'withdrawn').map(p => ({
       player_id: p.id,
-      skill_score: Number(scores[p.id])
+      skill_score: resolvePlayerScore(p, scores)
     }));
     const { error: saveError } = await supabase.rpc('admin_update_room_player_skill_scores', {
       p_room_id: roomId,
@@ -87,19 +95,19 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
           {!activePlayers.length ? <div className="empty">먼저 관리자 설정에서 선수를 등록해 주세요.</div> : sortedPlayers.map(p => <div className="balance-player" key={p.id}>
             <span className={'grade ' + (p.is_captain ? 'TL' : p.grade)}>{p.is_captain ? 'TL' : p.grade}</span>
             <div className="grow"><strong>{p.name}{p.is_captain ? ' · 팀장' : ''}</strong><small>{p.is_captain ? '팀장 고정 배정' : '점수가 높을수록 팀 합계 계산에 더 크게 반영'}</small></div>
-            <label className="score-input"><span className="sr-only">{p.name} 점수</span><input aria-label={p.name + ' 점수'} type="number" min="0" max="100" step="1" value={scores[p.id] ?? 50} disabled={busy} onChange={e=>setScores(v=>({...v,[p.id]:e.target.value}))}/><small>점</small></label>
+            <label className="score-input"><span className="sr-only">{p.name} 점수</span><input aria-label={p.name + ' 점수'} type="number" min="0" max="100" step="1" value={scores[p.id] ?? ''} disabled={busy} onChange={e=>setScores(v=>({...v,[p.id]:e.target.value}))}/><small>점</small></label>
           </div>)}
           <div className="balance-buttons"><button className="btn ghost" type="button" disabled={busy || !activePlayers.length} onClick={handleSave}><Save size={15}/>{busy ? '처리 중…' : '점수 저장'}</button><button className="btn primary" type="button" disabled={busy || !canBalance || !players.length} onClick={handleBalance}><WandSparkles size={15}/>점수 균형 팀 자동 배정</button></div>
         </div>
         <div className="balance-team-list">
           <div className="balance-subhead"><strong>현재 팀별 합계</strong><button className="btn ghost balance-refresh" type="button" disabled={busy} onClick={onRefresh}><RefreshCw size={13}/>새로고침</button></div>
           {teamStats.map(team => <article className="balance-team" key={team.id}>
-            <div className="balance-team-head"><strong>{team.name}</strong><span><b>{team.total}</b>점</span></div>
+            <div className="balance-team-head"><strong>{team.name}</strong><span><b>{team.missingScoreCount ? '미설정' : team.total}</b>{team.missingScoreCount ? '' : '점'}</span></div>
             <div className="balance-meter"><span style={{width:Math.min(100,team.total/Math.max(1,teamStats.reduce((m,t)=>Math.max(m,t.total),0))*100)+'%'}}/></div>
             <p className="tiny">{team.roster.length}명 · 팀장 {team.captain_name || '미지정'}</p>
-            <div className="balance-roster">{team.roster.length ? team.roster.map(p=><span key={p.id}>{p.name} <b>{Number(scores[p.id] ?? p.skill_score ?? gradeDefault[p.grade] ?? 50)}</b></span>) : <span className="tiny">아직 배정된 선수가 없습니다.</span>}</div>
+            <div className="balance-roster">{team.roster.length ? team.roster.map(p=><span key={p.id}>{p.name} <b>{resolvePlayerScore(p, scores) ?? '미설정'}</b></span>) : <span className="tiny">아직 배정된 선수가 없습니다.</span>}</div>
           </article>)}
-          {teamStats.length > 1 && <p className="balance-difference">현재 최고·최저 팀 합계 차이: <strong>{Math.max(...teamStats.map(t=>t.total))-Math.min(...teamStats.map(t=>t.total))}점</strong></p>}
+          {teamStats.length > 1 && missingScorePlayers.length === 0 && <p className="balance-difference">현재 최고·최저 팀 합계 차이: <strong>{Math.max(...teamStats.map(t=>t.total))-Math.min(...teamStats.map(t=>t.total))}점</strong></p>}
         </div>
       </div>
       <p className="tiny balance-footnote">기본 점수는 GOD·S=100, A=80, B=60, C=40, D=20으로 시작하며 직접 변경할 수 있습니다. 자동 배정은 높은 점수 선수부터 현재 합계가 가장 낮은 팀에 배정하고, 팀장은 기존 팀에 유지됩니다. 팀원 수 제한도 적용됩니다.</p>
