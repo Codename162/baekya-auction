@@ -33,8 +33,54 @@ BEGIN
     FROM jsonb_array_elements(p_scores) AS item(value)
     WHERE jsonb_typeof(item.value) <> 'object'
        OR nullif(item.value->>'player_id', '') IS NULL
-       OR coalesce(item.value->>'skill_score', '') !~ '^[0-9]{1,3}$'
-       OR (item.value->>'skill_score')::integer NOT BETWEEN 0 AND 100
+       OR CASE
+            WHEN coalesce(item.value->>'skill_score', '') ~ '^[0-9]{1,3}
+  ) THEN
+    RAISE EXCEPTION '선수 ID 또는 점수 값이 올바르지 않습니다. 점수는 0~100 정수여야 합니다.';
+  END IF;
+
+  IF (
+    SELECT count(DISTINCT item.value->>'player_id')
+    FROM jsonb_array_elements(p_scores) AS item(value)
+  ) <> expected_count THEN
+    RAISE EXCEPTION '같은 선수가 중복으로 포함되어 있습니다.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(p_scores) AS item(value)
+    LEFT JOIN public.players p
+      ON p.id = (item.value->>'player_id')::uuid
+     AND p.room_id = p_room_id
+    WHERE p.id IS NULL OR p.status = 'withdrawn'
+  ) THEN
+    RAISE EXCEPTION '해당 방에서 점수를 변경할 수 없는 선수가 포함되어 있습니다.';
+  END IF;
+
+  UPDATE public.players p
+  SET skill_score = (item.value->>'skill_score')::integer
+  FROM jsonb_array_elements(p_scores) AS item(value)
+  WHERE p.id = (item.value->>'player_id')::uuid
+    AND p.room_id = p_room_id
+    AND p.status <> 'withdrawn';
+
+  GET DIAGNOSTICS updated_count = ROW_COUNT;
+  IF updated_count <> expected_count THEN
+    RAISE EXCEPTION '선수 점수 저장 중 대상 인원 수가 일치하지 않습니다.';
+  END IF;
+
+  RETURN '선수 ' || updated_count || '명의 점수를 저장했습니다.';
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.update_auction_player_skill_scores(uuid, jsonb)
+  FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.update_auction_player_skill_scores(uuid, jsonb)
+  TO authenticated;
+
+              THEN (item.value->>'skill_score')::integer NOT BETWEEN 0 AND 100
+            ELSE true
+          END
   ) THEN
     RAISE EXCEPTION '선수 ID 또는 점수 값이 올바르지 않습니다. 점수는 0~100 정수여야 합니다.';
   END IF;
