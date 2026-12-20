@@ -114,3 +114,30 @@ order by version, name;
 - [ ] CPU/DB 연결이 프로젝트 한도에 근접하거나 계속 상승하면 중지한다.
 - [ ] 429/5xx/timeout이 반복되면 VU를 늘리지 말고 원인을 먼저 조사한다.
 - [ ] 운영 프로젝트에서 부하 테스트·입찰 자동화·테스트 쓰기를 하지 않는다.
+
+
+## 9. 현재 확인한 운영 RLS 상태 (읽기 전용 조회)
+
+2026-12-21 확인한 `pg_policies` 결과 기준:
+
+| 테이블 | SELECT 정책 | 판정 |
+|---|---|---|
+| `profiles` | `profiles readable by authenticated`, `USING (true)` | 모든 로그인 사용자가 전체 profiles 행을 읽을 수 있음 |
+| `rooms` | `authenticated users can view room listings`, `USING (true)` | 로그인 사용자가 방 목록/행을 읽을 수 있음 |
+| `teams` | `has_room_part_access(room_id)` | 승인된 방 참가자만 읽음 |
+| `players` | `has_room_part_access(room_id)` | 승인된 방 참가자만 읽음 |
+| `bids` | `has_room_part_access(room_id)` | 승인된 방 참가자만 읽음 |
+| `auction_history` | `has_room_part_access(room_id)` | 승인된 방 참가자만 읽음 |
+
+운영 스키마에서 `profiles.game_profiles jsonb`와 `players.game_profiles jsonb`가 모두 확인됐다. 따라서 `profiles` 전체 SELECT 정책은 Riot ID가 포함될 수 있는 `profiles.game_profiles`를 모든 authenticated 사용자에게 노출할 수 있는 실제 위험이다. 이는 단순히 방 참가자 RLS만으로 막히지 않는다.
+
+### 권장 수정 설계 (별도 보안 검토 후 적용)
+
+1. `profiles`의 테이블 전체 SELECT 권한을 회수하고, 닉네임/아바타/역할 등 UI에 필요한 안전한 컬럼만 column-level GRANT 한다.
+2. `profiles` SELECT RLS는 본인 행 + 같은 승인 방의 멤버/팀장/관리자에게 필요한 공개 프로필 행으로 제한한다.
+3. `game_profiles`는 직접 SELECT 권한에서 제외한다. 방 단위 조회가 필요한 Riot ID는 `auth.uid()`와 `has_room_part_access(p_room_id)`를 검증하는 전용 RPC로만 필요한 게임/컬럼을 반환한다.
+4. RPC는 `SECURITY DEFINER`를 최소화하고, 불가피하면 고정 `search_path`, 명시적 auth/room 권한 검사, PUBLIC/anon EXECUTE 회수를 적용한다.
+5. `rooms`는 방 탐색 화면에서 필요한 공개 메타데이터만 별도 view/RPC로 제공하고, 현재 `USING(true)` 정책을 유지해야 하는지 확인한다.
+6. 프론트의 `profiles.select('*')` 사용처를 명시 컬럼으로 바꾼 뒤 권한을 축소한다. Postgres view는 기본적으로 RLS를 우회할 수 있으므로 PG15+에서는 `security_invoker = true`를 명시한다.
+
+이 PR에서는 운영 RLS를 변경하지 않았다. profiles 컬럼 권한 축소는 기존 UI/Discord OAuth/관리자 프로필 편집 경로를 함께 수정하고, 두 계정 이상의 권한 테스트 후 별도 마이그레이션으로 적용해야 한다.
