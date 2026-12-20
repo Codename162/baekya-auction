@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
+import { AUCTION_GRADE_START_PRICES as PRICE, AUCTION_GRADE_OPTIONS } from './gradeConfig.js';
 import { Orbit, Zap, ContactRound, Gem, Shield, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2, MoonStar, Swords } from 'lucide-react';
 import './style.css';
 import './baekya-remodel.css';
@@ -28,7 +29,6 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const defaultRoomId = import.meta.env.VITE_ROOM_ID;
 const supabase = url && anon ? createClient(url, anon) : null;
-const PRICE = { GOD: 10, S: 8, A: 6, B: 4, C: 3, D: 1 };
 const GAME_OPTIONS = ['리그 오브 레전드', '발로란트', '오버워치 2', '에이펙스 레전드', '배틀그라운드', '이터널 리턴', '기타'];
 const SECTION_PATHS = {
   dashboard: '/dashboard', hub: '/hub', profiles: '/players', account: '/account', tournament: '/results', destruction: '/destruction', matchmaking: '/matchmaking',
@@ -108,7 +108,7 @@ function App() {
   const currentGamePosition = currentGameProfile?.position || currentPlayer?.main_position || '';
   const currentGameRiotId = currentGameProfile?.riotId || '';
   const currentGameTier = currentGameProfile?.tier || currentPlayer?.tier || '';
-  const currentGameGrade = ['GOD','S','A','B','C','D'].includes(currentGameProfile?.grade) ? currentGameProfile.grade : '';
+  const currentGameGrade = AUCTION_GRADE_OPTIONS.includes(currentGameProfile?.grade) ? currentGameProfile.grade : '';
   const currentGameNotes = currentGameProfile?.notes?.trim() || '';
   const currentBidAmount = room?.current_bid == null ? null : Number(room.current_bid);
   const highestTeamId = room?.highest_team_id || null;
@@ -785,7 +785,7 @@ function App() {
     {activeSection === 'auction' && roomAccess !== true && <section className="panel access-required-panel"><h3>{roomAccess === null ? '방 접근 권한 확인 중' : '이 방은 승인이 필요합니다'}</h3><p className="muted">참여 신청 후 관리자의 승인을 받으면 경매와 선수 정보를 확인할 수 있습니다.</p>{roomAccess === false && <button type="button" className="btn primary" onClick={() => navigateSection('access')}>방 참여 신청하기</button>}</section>}
     {activeSection === 'auction' && roomAccess === true && <>
     <ParticipantPanel classification={roomParticipantClassification} applicantSummary={roomApplicantSummary} sessionUserId={session?.user?.id} onNavigate={navigateSection} />
-    <section className="panel grade-price-reference"><div className="panelhead"><div><h3>등급별 경매 시작가</h3><p className="tiny">현재 경매방에 저장된 시작가 기준</p></div><span className="pill">TEAM BUDGET {room?.budget_per_team ?? 100}P</span></div><div className="settings-grid">{['GOD','S','A','B','C','D'].map(grade=><div className="stat" key={grade}><small>{grade === 'GOD' ? 'GOD' : `${grade}등급`}</small><strong>{Number(room?.grade_prices?.[grade] ?? gradePrices[grade] ?? PRICE[grade])}P</strong></div>)}</div></section>
+    <section className="panel grade-price-reference"><div className="panelhead"><div><h3>등급별 경매 시작가</h3><p className="tiny">현재 경매방에 저장된 시작가 기준</p></div><span className="pill">TEAM BUDGET {room?.budget_per_team ?? 100}P</span></div><div className="settings-grid">{AUCTION_GRADE_OPTIONS.map(grade=><div className="stat" key={grade}><small>{grade === 'GOD' ? 'GOD' : `${grade}등급`}</small><strong>{Number(room?.grade_prices?.[grade] ?? gradePrices[grade] ?? PRICE[grade])}P</strong></div>)}</div></section>
      <section className="auction-progress-panel">
       <div className="panelhead"><div><h3>경매 진행 현황</h3><p className="tiny">선수별 진행 상태와 전체 처리율</p></div><span className="pill">{room?.status === 'running' ? 'LIVE' : room?.status === 'paused' ? 'PAUSED' : room?.status === 'finished' ? 'FINISHED' : 'READY'}</span></div>
       <div className="auction-progress-metrics">
@@ -862,7 +862,7 @@ function App() {
             <label className="field">팀 수<select value={String(teams.length)} disabled={busy} onChange={e=>{const count=Number(e.target.value);if(count===teams.length)return;if(window.confirm('팀 수를 '+count+'개로 변경할까요? 선수 배정·팀장 지정·입찰·낙찰 기록이 있는 방은 변경할 수 없습니다.'))action('set_auction_team_count',{p_room_id:roomId,p_team_count:count});}}>{Array.from({length:9},(_,i)=>i+2).map(n=><option key={n} value={n}>{n}개 팀</option>)}</select></label>
             <div className="admin-setting-subtitle"><h4>팀별 초기 예산</h4><span className="pill">{room?.status === 'setup' ? '수정 가능' : '잠김'}</span></div>
             {room?.status !== 'setup' && <p className="tiny">선수 배정·팀장 지정·입찰·낙찰 기록이 없는 경우에만 팀 수를 변경할 수 있습니다.</p>}
-            <form onSubmit={saveRoomSettings}><div className="settings-grid">{teams.map(t=><label className="field" key={t.id}>{t.name} 예산 (P)<input type="number" min="0" max="500" value={budgetInputs[t.id] ?? ''} disabled={busy || room?.status !== 'setup'} onChange={e=>setBudgetInputs(v=>({...v,[t.id]:e.target.value}))} required /></label>)}</div><div className="admin-setting-subtitle" style={{marginTop:18}}><h4>등급별 경매 시작가</h4><span className="pill">기본 GOD 10P · S 8P · A 6P · B 4P · C 3P · D 1P</span></div><div className="settings-grid">{['GOD','S','A','B','C','D'].map(grade=><label className="field" key={grade}>{grade}등급 시작가 (P)<input type="number" min="1" max="100" value={gradePrices[grade] ?? PRICE[grade]} disabled={busy || room?.status !== 'setup'} onChange={e=>setGradePrices(prev=>({...prev,[grade]:e.target.value}))} required /></label>)}</div><p className="tiny">저장한 등급별 시작가는 선수를 경매 목록에 올릴 때 자동 적용됩니다.</p><button className="btn primary" disabled={busy || room?.status !== 'setup'}>예산·등급별 시작가 저장</button></form>
+            <form onSubmit={saveRoomSettings}><div className="settings-grid">{teams.map(t=><label className="field" key={t.id}>{t.name} 예산 (P)<input type="number" min="0" max="500" value={budgetInputs[t.id] ?? ''} disabled={busy || room?.status !== 'setup'} onChange={e=>setBudgetInputs(v=>({...v,[t.id]:e.target.value}))} required /></label>)}</div><div className="admin-setting-subtitle" style={{marginTop:18}}><h4>등급별 경매 시작가</h4><span className="pill">기본 GOD 10P · S 8P · A 6P · B 4P · C 3P · D 1P</span></div><div className="settings-grid">{AUCTION_GRADE_OPTIONS.map(grade=><label className="field" key={grade}>{grade}등급 시작가 (P)<input type="number" min="1" max="100" value={gradePrices[grade] ?? PRICE[grade]} disabled={busy || room?.status !== 'setup'} onChange={e=>setGradePrices(prev=>({...prev,[grade]:e.target.value}))} required /></label>)}</div><p className="tiny">저장한 등급별 시작가는 선수를 경매 목록에 올릴 때 자동 적용됩니다.</p><button className="btn primary" disabled={busy || room?.status !== 'setup'}>예산·등급별 시작가 저장</button></form>
           </div>
         </section>
         <section className="settings-section admin-setting-card admin-setting-wide">
