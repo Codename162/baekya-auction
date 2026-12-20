@@ -21,8 +21,9 @@ export function classifyRoomPlayers(players = [], { game = null, captainUserIds 
     }
 
     const hasGameProfile = !game || (
-      Array.isArray(player.game_profiles) &&
-      player.game_profiles.some(item => item?.game === game)
+      typeof player.has_game_profile === 'boolean'
+        ? player.has_game_profile
+        : Array.isArray(player.game_profiles) && player.game_profiles.some(item => item?.game === game)
     );
 
     // A room without a selected game keeps the legacy eligibility rule:
