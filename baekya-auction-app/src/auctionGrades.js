@@ -11,6 +11,9 @@ export const DEFAULT_AUCTION_GRADE_PRICES = Object.freeze({
   D: 1
 });
 
+export const TEAM_BALANCE_SCORE_MIN = 0;
+export const TEAM_BALANCE_SCORE_MAX = 150;
+
 export const TEAM_BALANCE_GRADE_DEFAULTS = Object.freeze({
   GOD: 120,
   S: 100,
