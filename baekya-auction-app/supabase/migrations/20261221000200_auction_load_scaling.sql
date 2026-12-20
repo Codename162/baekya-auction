@@ -5,7 +5,6 @@
 CREATE OR REPLACE FUNCTION public.get_auction_room_snapshot(p_room_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
-STABLE
 SECURITY INVOKER
 SET search_path TO 'public', 'pg_temp'
 AS $function$
