@@ -339,6 +339,11 @@ DROP FUNCTION IF EXISTS public.resolve_auction_worker_failure(bigint);
 DROP FUNCTION IF EXISTS public.admin_update_auction_timers(uuid, integer, integer);
 DROP FUNCTION IF EXISTS public.get_auction_timer_settings_history(uuid);
 
+DROP VIEW IF EXISTS public.profile_directory;
+DROP POLICY IF EXISTS "profiles self and global admin read" ON public.profiles;
+CREATE POLICY "profiles readable by authenticated"
+ON public.profiles FOR SELECT TO authenticated USING (true);
+
 GRANT SELECT ON TABLE public.profiles TO authenticated;
 
 ALTER TABLE public.profiles
