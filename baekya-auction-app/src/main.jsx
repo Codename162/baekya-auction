@@ -218,6 +218,7 @@ function App() {
 
     // Snapshot RPC reduces initial/recovery synchronization to one round trip.
     // Until the new migration is applied, use the compatible REST fallback.
+    const snapshotStartedAt = Date.now();
     const { data: snapshot, error: snapshotError } = await supabase.rpc(
       'get_auction_room_snapshot', { p_room_id: roomId }
     );
@@ -285,7 +286,10 @@ function App() {
     }
     if (snapshot?.server_time) {
       const serverMs = Date.parse(snapshot.server_time);
-      if (Number.isFinite(serverMs)) setServerTimeOffsetMs(serverMs - Date.now());
+      if (Number.isFinite(serverMs)) {
+        const receivedAt = Date.now();
+        setServerTimeOffsetMs(serverMs - (snapshotStartedAt + (receivedAt - snapshotStartedAt) / 2));
+      }
     }
   }
 
