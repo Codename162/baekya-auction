@@ -4,7 +4,8 @@ import {
   AUCTION_GRADE_OPTIONS,
   AUCTION_GRADE_START_PRICES,
   TEAM_BALANCE_GRADE_DEFAULTS,
-  getAuctionGradeStartPrice
+  getAuctionGradeStartPrice,
+  getTeamBalanceDefaultScore
 } from './gradeConfig.js';
 
 test('defines the complete auction grade list and GOD starting price', () => {
@@ -23,4 +24,10 @@ test('uses valid room price overrides and rejects invalid prices', () => {
   assert.equal(getAuctionGradeStartPrice('GOD'), 10);
   assert.equal(getAuctionGradeStartPrice('GOD', { GOD: 14 }), 14);
   assert.equal(getAuctionGradeStartPrice('GOD', { GOD: 0 }), null);
+});
+
+test('does not silently assign a fallback score to an unknown grade', () => {
+  assert.equal(getTeamBalanceDefaultScore('GOD'), 100);
+  assert.equal(getTeamBalanceDefaultScore('S'), 100);
+  assert.equal(getTeamBalanceDefaultScore('UNKNOWN'), null);
 });
