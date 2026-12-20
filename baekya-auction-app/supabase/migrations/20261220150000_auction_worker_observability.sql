@@ -51,10 +51,6 @@ DECLARE
   v_error_code text;
   v_error_message text;
 BEGIN
-  INSERT INTO public.auction_worker_runs(status)
-  VALUES ('running')
-  RETURNING id INTO v_run_id;
-
   FOR room_row IN
     SELECT id
     FROM public.rooms
@@ -72,6 +68,11 @@ BEGIN
         v_error_message = MESSAGE_TEXT;
 
       v_failed := v_failed + 1;
+      IF v_run_id IS NULL THEN
+        INSERT INTO public.auction_worker_runs(started_at, status)
+        VALUES (clock_timestamp(), 'running')
+        RETURNING id INTO v_run_id;
+      END IF;
       INSERT INTO public.auction_worker_failures(
         run_id, room_id, error_code, error_message
       )
@@ -84,17 +85,18 @@ BEGIN
     END;
   END LOOP;
 
-  UPDATE public.auction_worker_runs
-  SET finished_at = clock_timestamp(),
-      rooms_checked = v_checked,
-      rooms_succeeded = v_succeeded,
-      rooms_failed = v_failed,
-      status = CASE
-        WHEN v_failed = 0 THEN 'succeeded'
-        WHEN v_succeeded > 0 THEN 'partial_failure'
-        ELSE 'failed'
-      END
-  WHERE id = v_run_id;
+  IF v_run_id IS NOT NULL THEN
+    UPDATE public.auction_worker_runs
+    SET finished_at = clock_timestamp(),
+        rooms_checked = v_checked,
+        rooms_succeeded = v_succeeded,
+        rooms_failed = v_failed,
+        status = CASE
+          WHEN v_succeeded > 0 THEN 'partial_failure'
+          ELSE 'failed'
+        END
+    WHERE id = v_run_id;
+  END IF;
 EXCEPTION WHEN OTHERS THEN
   GET STACKED DIAGNOSTICS
     v_error_code = RETURNED_SQLSTATE,
