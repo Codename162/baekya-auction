@@ -103,6 +103,7 @@ function App() {
   const loadAllQueuedRef = useRef(false);
   const loadAllPromiseRef = useRef(null);
   const lastStatsFetchRef = useRef(0);
+  const lastStatsRoomIdRef = useRef('');
   const statsFetchInFlightRef = useRef(false);
   const roomDirectoryRefreshTimerRef = useRef(null);
   const handledAuctionHistoryIdsRef = useRef(new Set());
@@ -201,6 +202,10 @@ function App() {
   async function performLoadAll() {
     if (!supabase || !roomId) return;
     const requestId = ++loadAllRequestRef.current;
+    if (lastStatsRoomIdRef.current !== roomId) {
+      lastStatsRoomIdRef.current = roomId;
+      lastStatsFetchRef.current = 0;
+    }
     let roomData = null;
     let teamRows = [];
     let playerRows = [];
@@ -271,7 +276,10 @@ function App() {
     setBidCount(bidTotal);
     setHistory(historyRows);
     setProfiles(profileRows);
-    if (snapshotStats) setAuctionStats(snapshotStats);
+    if (snapshotStats) {
+      setAuctionStats(snapshotStats);
+      lastStatsFetchRef.current = Date.now();
+    }
     if (snapshot?.server_time) {
       const serverMs = Date.parse(snapshot.server_time);
       if (Number.isFinite(serverMs)) setServerTimeOffsetMs(serverMs - Date.now());
@@ -539,7 +547,7 @@ function App() {
   }, [session?.user?.id, roomId]);
 
   useEffect(() => {
-    if (activeSection === 'auction') refreshAuctionStats(true);
+    if (activeSection === 'auction') refreshAuctionStats();
   }, [activeSection, roomId]);
 
   // 탭이 백그라운드였다가 돌아오거나 네트워크가 다시 연결되면 최신 상태를 다시 불러온다.
