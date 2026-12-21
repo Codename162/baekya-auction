@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Scale, Users, Save, WandSparkles, RefreshCw, ShieldCheck } from 'lucide-react';
 import DiscordTeamResults from './DiscordTeamResults.jsx';
+import { TEAM_BALANCE_GRADE_DEFAULTS as gradeDefault, TEAM_BALANCE_SCORE_MAX, TEAM_BALANCE_SCORE_MIN } from './auctionGrades.js';
 
-const gradeDefault = { GOD: 120, S: 100, A: 80, B: 60, C: 40, D: 20 };
 
 export default function TeamBalance({ supabase, roomId, room, teams, players, history, isAdmin, onRefresh }) {
   const [scores, setScores] = useState({});
@@ -25,13 +25,21 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
   const sortedPlayers = useMemo(() => [...activePlayers].sort((a,b) => Number(scores[b.id] ?? 0) - Number(scores[a.id] ?? 0) || a.name.localeCompare(b.name, 'ko')), [players, scores]);
 
   async function saveScores() {
-    for (const p of players.filter(p => p.status !== 'withdrawn')) {
-      const score = Number(scores[p.id]);
-      if (!Number.isInteger(score) || score < 0 || score > 100) throw new Error(p.name + ' 점수는 0~100 사이의 정수여야 합니다.');
-    }
-    const results = await Promise.all(players.filter(p => p.status !== 'withdrawn').map(p => supabase.from('players').update({ skill_score: Number(scores[p.id]) }).eq('id', p.id).eq('room_id', roomId)));
-    const failed = results.find(r => r.error);
-    if (failed?.error) throw failed.error;
+    const scoreRows = players
+      .filter(p => p.status !== 'withdrawn')
+      .map(p => {
+        const score = Number(scores[p.id]);
+        if (!Number.isInteger(score) || score < TEAM_BALANCE_SCORE_MIN || score > TEAM_BALANCE_SCORE_MAX) {
+          throw new Error(p.name + ' 점수는 ' + TEAM_BALANCE_SCORE_MIN + '~' + TEAM_BALANCE_SCORE_MAX + ' 사이의 정수여야 합니다.');
+        }
+        return { player_id: p.id, skill_score: score };
+      });
+    if (!scoreRows.length) return;
+    const { error: saveError } = await supabase.rpc('update_auction_player_skill_scores', {
+      p_room_id: roomId,
+      p_scores: scoreRows
+    });
+    if (saveError) throw saveError;
   }
 
   async function handleSave() {
@@ -70,7 +78,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
     {isAdmin && <>
       <div className="balance-rules">
         <div><Users size={16}/><span>팀 수 <strong>{teams.length}</strong></span></div>
-        <div><Scale size={16}/><span>선수 점수 <strong>0~100점</strong></span></div>
+        <div><Scale size={16}/><span>선수 점수 <strong>{TEAM_BALANCE_SCORE_MIN}~{TEAM_BALANCE_SCORE_MAX}점</strong></span></div>
         <div><ShieldCheck size={16}/><span>팀장 <strong>현재 팀 유지</strong></span></div>
       </div>
       {(room?.status !== 'setup' || hasAuction) && <div className="balance-warning">점수 배정은 경매 시작 전 준비 상태에서만 사용할 수 있어. 경매 기록이 있는 방은 기존 배정 보호를 위해 잠겨 있어.</div>}
@@ -80,7 +88,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
           {!activePlayers.length ? <div className="empty">먼저 관리자 설정에서 선수를 등록해 주세요.</div> : sortedPlayers.map(p => <div className="balance-player" key={p.id}>
             <span className={'grade ' + (p.is_captain ? 'TL' : p.grade)}>{p.is_captain ? 'TL' : p.grade}</span>
             <div className="grow"><strong>{p.name}{p.is_captain ? ' · 팀장' : ''}</strong><small>{p.is_captain ? '팀장 고정 배정' : '점수가 높을수록 팀 합계 계산에 더 크게 반영'}</small></div>
-            <label className="score-input"><span className="sr-only">{p.name} 점수</span><input aria-label={p.name + ' 점수'} type="number" min="0" max="100" step="1" value={scores[p.id] ?? 50} disabled={busy} onChange={e=>setScores(v=>({...v,[p.id]:e.target.value}))}/><small>점</small></label>
+            <label className="score-input"><span className="sr-only">{p.name} 점수</span><input aria-label={p.name + ' 점수'} type="number" min={TEAM_BALANCE_SCORE_MIN} max={TEAM_BALANCE_SCORE_MAX} step="1" value={scores[p.id] ?? 50} disabled={busy} onChange={e=>setScores(v=>({...v,[p.id]:e.target.value}))}/><small>점</small></label>
           </div>)}
           <div className="balance-buttons"><button className="btn ghost" type="button" disabled={busy || !activePlayers.length} onClick={handleSave}><Save size={15}/>{busy ? '처리 중…' : '점수 저장'}</button><button className="btn primary" type="button" disabled={busy || !canBalance || !players.length} onClick={handleBalance}><WandSparkles size={15}/>점수 균형 팀 자동 배정</button></div>
         </div>
@@ -95,7 +103,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
           {teamStats.length > 1 && <p className="balance-difference">현재 최고·최저 팀 합계 차이: <strong>{Math.max(...teamStats.map(t=>t.total))-Math.min(...teamStats.map(t=>t.total))}점</strong></p>}
         </div>
       </div>
-      <p className="tiny balance-footnote">기본 점수는 S=100, A=80, B=60, C=40, D=20으로 시작하며 직접 바꿀 수 있어. 자동 배정은 높은 점수 선수부터 현재 합계가 가장 낮은 팀에 배정하고, 팀장은 기존 팀에 유지해. 팀원 수 제한도 적용돼.</p>
+      <p className="tiny balance-footnote">기본 점수는 GOD=120, S=100, A=80, B=60, C=40, D=20으로 시작하며 직접 바꿀 수 있어. 자동 배정은 높은 점수 선수부터 현재 합계가 가장 낮은 팀에 배정하고, 팀장은 기존 팀에 유지해. 팀원 수 제한도 적용돼.</p>
     </>}
   </section>
   <DiscordTeamResults supabase={supabase} room={room} teams={teams} players={players} isAdmin={isAdmin} />
