@@ -1,0 +1,309 @@
+/* BAEKYA mobile-first usability layer
+   Loaded after the existing theme/layout styles so desktop remains unchanged. */
+:root {
+  --by-mobile-tap: 44px;
+  --by-mobile-gutter: 12px;
+}
+@media (max-width: 760px) {
+  html, body, #root, .app { width: 100%; min-width: 320px; }
+  body { -webkit-tap-highlight-color: transparent; }
+  .main {
+    width: 100%;
+    padding: 14px var(--by-mobile-gutter) calc(34px + env(safe-area-inset-bottom));
+  }
+  .app > header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    padding: 9px var(--by-mobile-gutter);
+    padding-top: max(9px, env(safe-area-inset-top));
+    background: rgba(9, 13, 29, .96);
+    backdrop-filter: blur(18px);
+  }
+  .brand { min-width: 0; gap: 9px; }
+  .brand-moon { width: 36px; height: 36px; border-radius: 12px; }
+  .brand h1 { font-size: 14px; line-height: 1.15; }
+  .brand p { margin-top: 2px; font-size: 9px; }
+  .head-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+  .head-actions > .pill {
+    display: none;
+  }
+  .head-actions > .room-picker {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    flex-direction: row;
+    font-size: 10px;
+  }
+  .head-actions > .room-picker select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: var(--by-mobile-tap);
+    padding: 9px 34px 9px 11px;
+  }
+  .head-actions > .btn {
+    min-width: var(--by-mobile-tap);
+    min-height: var(--by-mobile-tap);
+    padding: 9px 11px;
+  }
+  .main .hero {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    margin: 4px 0 14px;
+  }
+  .hero h2 { font-size: clamp(23px, 6.5vw, 29px); line-height: 1.2; }
+  .hero p { font-size: 12px; line-height: 1.55; }
+  .hero .status { align-self: flex-start; white-space: normal; }
+  .navigation-area {
+    margin-bottom: 14px;
+    padding: 11px;
+    border-radius: 15px;
+  }
+  .navigation-heading { gap: 5px; margin-bottom: 10px; }
+  .navigation-heading h3 { font-size: 14px; }
+  .navigation-heading > p { font-size: 10px; line-height: 1.4; }
+  .grouped-feature-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .grouped-feature-tabs .nav-group {
+    min-width: 0;
+    padding: 9px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+  .grouped-feature-tabs .nav-group-heading {
+    min-height: 30px;
+    gap: 3px;
+  }
+  .grouped-feature-tabs .nav-group-heading > strong { font-size: 11px; }
+  .grouped-feature-tabs .nav-group-heading > span { font-size: 8px; }
+  .grouped-feature-tabs .nav-group-items,
+  .grouped-feature-tabs .nav-group-play .nav-group-items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .grouped-feature-tabs .feature-tab {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    min-width: 0;
+    min-height: 54px;
+    gap: 2px 6px;
+    padding: 7px 6px;
+    border-radius: 9px;
+    text-align: left;
+  }
+  .grouped-feature-tabs .feature-tab svg {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 17px;
+    height: 17px;
+    padding: 0;
+  }
+  .grouped-feature-tabs .feature-tab span {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    font-size: 10px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .grouped-feature-tabs .feature-tab small {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    font-size: 8px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .navigation-area-collapsed .grouped-feature-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 1px 1px 7px;
+    margin: 0 -2px;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .navigation-area-collapsed .grouped-feature-tabs > .nav-group {
+    flex: 0 0 min(78vw, 258px);
+    scroll-snap-align: start;
+  }
+  .navigation-area-collapsed .grouped-feature-tabs .feature-tab {
+    min-height: 52px;
+  }
+  .admin-navigation { margin-top: 12px; }
+  .admin-feature-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .admin-feature-tabs .feature-tab {
+    min-height: 54px;
+    padding: 8px;
+  }
+  .workspace-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .workspace-toolbar .section-home-button {
+    min-height: var(--by-mobile-tap);
+    flex: 0 0 auto;
+  }
+  .workspace-toolbar-label { font-size: 9px; }
+  .section-workspace { min-width: 0; scroll-margin-top: 12px !important; }
+  .panel, .stat, .auction, .team, .playerrow { min-width: 0; }
+  .panel { padding: 12px; border-radius: 13px; }
+  .panelhead {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 11px;
+  }
+  .panelhead h3 { font-size: 14px; }
+  .panelhead .pill { max-width: 100%; font-size: 9px; white-space: normal; }
+  .columns, .columns.lower, .balance-content, .member-management {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px;
+  }
+  .auction { padding: 12px; border-radius: 13px; }
+  .auction-playerhead { align-items: flex-start; gap: 10px; }
+  .auction-profile-frame { flex: 0 0 58px; width: 58px; height: 58px; }
+  .auction-player-avatar, .auction-profile-frame .avatar {
+    width: 58px;
+    height: 58px;
+    border-radius: 13px;
+  }
+  .auction-player-identity { min-width: 0; }
+  .auction-player-identity h2 { font-size: 19px; overflow-wrap: anywhere; }
+  .auction-player-subline { font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+  .auction-player-details { gap: 5px; }
+  .auction-detail-chip { max-width: 100%; font-size: 9px; overflow-wrap: anywhere; }
+  .price { align-items: flex-start; gap: 8px; margin: 15px 0 11px; }
+  .price > div { min-width: 0; }
+  .price strong { font-size: 28px; }
+  .price .highest { max-width: 46%; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+  .auction-countdown { font-size: 29px !important; }
+  .bid-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .bid-controls .field { min-width: 0; font-size: 10px; }
+  .bid-next { min-width: 0; min-height: 64px; padding: 9px; }
+  .bid-next strong { font-size: 19px; }
+  .auction-live .btn.full {
+    min-height: 50px;
+    font-size: 13px;
+    font-weight: 850;
+  }
+  .auction-live .btn.primary.full {
+    position: sticky;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 12;
+    box-shadow: 0 8px 24px rgba(0,0,0,.42), 0 0 0 1px rgba(188,178,255,.15);
+  }
+  .auction-progress-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .auction-insights, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .auction-insights .stat, .stats .stat { padding: 10px; }
+  .auction-insights .stat strong, .stats .stat strong { font-size: 19px; overflow-wrap: anywhere; }
+  .teams { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .team { padding: 11px; }
+  .teamtop { align-items: center; }
+  .teamtop strong { min-width: 0; font-size: 12px; }
+  .money { font-size: 18px; }
+  .team-roster-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .roster-card { min-width: 0; }
+  .playerlist { gap: 7px; }
+  .playerrow { align-items: center; gap: 8px; padding: 9px; }
+  .playerrow .grow { min-width: 0; overflow-wrap: anywhere; }
+  .playerrow .btn { flex: 0 0 auto; min-height: var(--by-mobile-tap); padding: 8px 10px; }
+  .buttonrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .buttonrow .btn { min-height: var(--by-mobile-tap); }
+  .admin-tools .buttonrow .btn { min-width: 0; }
+  .field { min-width: 0; }
+  .field input, .field select, .field textarea, input, select, textarea {
+    max-width: 100%;
+    min-height: var(--by-mobile-tap);
+    font-size: 16px;
+  }
+  .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .settings-grid .stat { min-width: 0; padding: 10px; }
+  .table-wrap, .table-scroll, .hub-table-wrap, .overflow-x-auto {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  table { min-width: 560px; }
+  .room-selection-list { gap: 7px; }
+  .room-selection-card { min-width: 0; padding: 10px; gap: 8px; }
+  .room-selection-card-info { min-width: 0; overflow-wrap: anywhere; }
+  .dashboard-hero-v2 { min-height: 0; padding: 20px 15px 48px; }
+  .dashboard-space-grid, .game-space-grid, .profile-space-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .dashboard-space-card { min-width: 0; min-height: 140px; padding: 11px; }
+  .dashboard-space-card > strong { font-size: 13px; }
+  .dashboard-space-card > p { font-size: 9px; overflow-wrap: anywhere; }
+  .dashboard-bottom-actions { grid-template-columns: minmax(0, 1fr); }
+  .hub-grid, .hub-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-card { min-width: 0; padding: 12px; }
+  .adminform { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .adminform .field { min-width: 0; }
+  .spectator-admin-actions { grid-template-columns: minmax(0, 1fr); }
+  .balance-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .balance-player { flex-wrap: wrap; }
+  .balance-player .score-input { margin-left: auto; }
+  .login, .setup { width: calc(100% - 24px); margin: 5vh auto; padding: 22px 16px; }
+  footer { padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (max-width: 420px) {
+  :root { --by-mobile-gutter: 9px; }
+  .app > header { padding-left: 9px; padding-right: 9px; }
+  .main { padding-left: 9px; padding-right: 9px; }
+  .grouped-feature-tabs .nav-group { padding: 7px; }
+  .grouped-feature-tabs .feature-tab { grid-template-columns: 19px minmax(0, 1fr); padding: 6px 5px; }
+  .grouped-feature-tabs .feature-tab span { font-size: 9px; }
+  .grouped-feature-tabs .feature-tab small { font-size: 7px; }
+  .auction-player-identity h2 { font-size: 17px; }
+  .price strong { font-size: 25px; }
+  .dashboard-space-grid, .game-space-grid, .profile-space-grid, .hub-grid, .hub-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .room-selection-card { flex-wrap: wrap; }
+  .room-selection-status { margin-left: auto; }
+}
+@media (max-width: 360px) {
+  .head-actions { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .grouped-feature-tabs { grid-template-columns: minmax(0, 1fr); }
+  .grouped-feature-tabs .nav-group-items,
+  .grouped-feature-tabs .nav-group-play .nav-group-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .navigation-area-collapsed .grouped-feature-tabs { display: flex; }
+  .navigation-area-collapsed .grouped-feature-tabs > .nav-group { flex-basis: 84vw; }
+  .auction-playerhead { align-items: center; }
+  .bid-controls { grid-template-columns: minmax(0, 1fr); }
+}
