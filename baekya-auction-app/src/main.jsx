@@ -25,6 +25,7 @@ import { isNewAuctionHistoryInsert } from './auctionEvents.js';
 import { DEFAULT_AUCTION_GRADE_PRICES as PRICE } from './auctionGrades.js';
 import { isNewRealtimeInsert, mergeRealtimeRows, withRosterCounts } from './realtimeMerge.js';
 import './layout-scale.css';
+import './mobile-optimization.css';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
