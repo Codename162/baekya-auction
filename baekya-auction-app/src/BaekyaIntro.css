@@ -55,3 +55,19 @@
   .baekya-intro .intro-hero-art { height:190px; }
   .baekya-intro .intro-trust { font-size:9px; }
 }
+
+
+/* Main-site style navigation shared by visitors and signed-in entry flow */
+.baekya-intro .intro-nav { width:100%; max-width:none; padding-left:max(28px,calc((100vw - 1320px)/2)); padding-right:max(28px,calc((100vw - 1320px)/2)); gap:26px; }
+.baekya-intro .intro-nav nav { flex:1; justify-content:center; align-items:center; gap:clamp(12px,1.7vw,25px); white-space:nowrap; }
+.baekya-intro .intro-nav nav a,.baekya-intro .intro-nav nav button { appearance:none; border:0; padding:8px 0; background:transparent; color:#c5c0d8; font:inherit; font-size:12px; font-weight:650; text-decoration:none; cursor:pointer; transition:color .18s ease; }
+.baekya-intro .intro-nav nav a:hover,.baekya-intro .intro-nav nav button:hover { color:#fff; }
+.baekya-intro .intro-nav nav .intro-home-link { color:#c7baff; }
+@media(max-width:1050px) and (min-width:761px) { .baekya-intro .intro-nav { gap:16px; padding-left:20px; padding-right:20px; } .baekya-intro .intro-nav nav { gap:13px; } .baekya-intro .intro-nav nav a,.baekya-intro .intro-nav nav button { font-size:11px; } }
+@media(max-width:760px) {
+  .baekya-intro .intro-nav { height:auto; min-height:0; padding:12px 16px 0; display:grid; grid-template-columns:1fr auto; gap:10px 12px; }
+  .baekya-intro .intro-nav nav { grid-column:1 / -1; display:flex; width:calc(100vw - 32px); justify-content:flex-start; gap:22px; overflow-x:auto; overflow-y:hidden; padding:0 0 12px; scrollbar-width:none; }
+  .baekya-intro .intro-nav nav::-webkit-scrollbar { display:none; }
+  .baekya-intro .intro-nav nav a,.baekya-intro .intro-nav nav button { flex:0 0 auto; font-size:11px; }
+  .baekya-intro .intro-login { padding:9px 11px; }
+}
