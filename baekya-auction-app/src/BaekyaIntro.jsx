@@ -18,10 +18,19 @@ const features = [
 ];
 
 export default function BaekyaIntro({ onLogin }) {
-  return <main className="baekya-intro">
+  return <main className="baekya-intro" id="top">
     <header className="intro-nav">
       <a className="intro-brand" href="/" aria-label="백야 홈"><span className="intro-moon">☾</span><span><b>BAEKYA</b><small>COMMUNITY</small></span></a>
-      <nav><a href="#about">소개</a><a href="#features">주요 기능</a><a href="#schedule">대회 일정</a></nav>
+      <nav aria-label="백야 주요 메뉴">
+        <a className="intro-home-link" href="#top">홈</a>
+        <a href="#about">커뮤니티 소개</a>
+        <button type="button" onClick={onLogin}>게임</button>
+        <button type="button" onClick={onLogin}>경매</button>
+        <button type="button" onClick={onLogin}>팀 편성</button>
+        <a href="#schedule">롤 멸망전</a>
+        <button type="button" onClick={onLogin}>내전 매칭</button>
+        <button type="button" onClick={onLogin}>멤버 프로필</button>
+      </nav>
       <button className="intro-login" onClick={onLogin}>Discord 로그인 <ArrowRight size={15}/></button>
     </header>
 
