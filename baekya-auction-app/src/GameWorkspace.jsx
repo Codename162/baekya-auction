@@ -114,7 +114,7 @@ export default function GameWorkspace({ gameKey, onNavigate, rooms = [] }) {
 
     <section className="game-space-section game-space-rooms">
       <div className="game-space-section-head">
-        <div><span>LIVE GAME ROOMS</span><h2>현재 ${game.name} 방</h2></div>
+        <div><span>LIVE GAME ROOMS</span><h2>현재 {game.name} 방</h2></div>
         <p>이 게임으로 생성된 경매방을 바로 확인하고 입장할 수 있습니다.</p>
       </div>
       {gameRooms.length ? <div className="game-space-room-list">
