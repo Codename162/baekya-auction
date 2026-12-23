@@ -443,3 +443,12 @@ thead th{background:#11182b}
  .app-nav-dropdown,.app-nav-group.admin .app-nav-dropdown {grid-template-columns:1fr}
  .app-nav-dropdown-heading {grid-column:1}
 }
+
+
+.community-guide-link {
+ display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:0;
+ border:0;background:transparent;color:#bcb1ff;font-size:11px;font-weight:750;cursor:pointer
+}
+.community-guide-link:hover {color:#fff}
+.community-guide-link span {font-size:15px;transition:transform .15s}
+.community-guide-link:hover span {transform:translateX(3px)}
