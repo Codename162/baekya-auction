@@ -444,3 +444,5 @@ thead th{background:#11182b}
  .workspace-toolbar-label{display:none}
  .workspace-toolbar .section-home-button{width:100%;justify-content:flex-start}
 }
+
+.nav-search-empty{margin:10px 3px 0;padding:12px;border:1px dashed #aeb8e52b;border-radius:10px;color:#9da8c8;font-size:11px;text-align:center}
