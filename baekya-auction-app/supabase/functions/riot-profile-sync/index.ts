@@ -87,7 +87,24 @@ async function getCurrentSoloGames(puuid: string, apiKey: string) {
   throw new AppError("too_many_matches_to_count", 422);
 }
 
-async function getRiotProfileById(riotId: string, apiKey: string) {
+
+async function getLifetimeSoloGames(puuid: string, apiKey: string) {
+  let total = 0;
+  const pageSize = 100;
+  const maxPages = 10;
+  for (let page = 0; page < maxPages; page++) {
+    const url = new URL(`https://asia.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids`);
+    url.searchParams.set("queue", String(QUEUE_ID));
+    url.searchParams.set("start", String(page * pageSize));
+    url.searchParams.set("count", String(pageSize));
+    const ids = await riotJson(url.toString(), apiKey, "lifetime_match_history_lookup");
+    if (!Array.isArray(ids)) throw new AppError("riot_api_unavailable", 502);
+    total += ids.length;
+    if (ids.length < pageSize || total >= 1000) return Math.min(total, 1000);
+  }
+  return 1000;
+}
+\nasync function getRiotProfileById(riotId: string, apiKey: string) {
   const splitAt = riotId.lastIndexOf("#");
   if (splitAt < 1 || splitAt === riotId.length - 1) throw new AppError("riot_id_invalid");
   const gameName = riotId.slice(0, splitAt).trim();
@@ -118,12 +135,12 @@ async function getRiotProfileByPuuid(puuid: string, apiKey: string) {
     ? entries.find((entry: any) => entry.queueType === "RANKED_SOLO_5x5")
     : null;
   const tier = soloEntry ? tierLabel(soloEntry.tier, soloEntry.rank) : "언랭크";
-  const soloGames = await getCurrentSoloGames(puuid, apiKey);
+  const soloGames = await getCurrentSoloGames(puuid, apiKey);\n  const lifetimeSoloGames = await getLifetimeSoloGames(puuid, apiKey);
   return {
     puuid,
     riot_id: `${account.gameName}#${account.tagLine}`,
     tier,
-    current_season_solo_games: soloGames,
+    current_season_solo_games: soloGames,\n    lifetime_solo_games: lifetimeSoloGames,
     wins: soloEntry?.wins ?? 0,
     losses: soloEntry?.losses ?? 0,
     league_points: soloEntry?.leaguePoints ?? 0,
@@ -167,7 +184,7 @@ function accountPayload(profile: Record<string, any>) {
     puuid: profile.puuid,
     riot_id: profile.riot_id,
     tier: profile.tier,
-    current_season_solo_games: profile.current_season_solo_games,
+    current_season_solo_games: profile.current_season_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,
     wins: profile.wins,
     losses: profile.losses,
     league_points: profile.league_points,
@@ -228,7 +245,7 @@ Deno.serve(async (req: Request) => {
 
       const accountUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
       accountUrl.searchParams.set("user_id", `eq.${registration.user_id}`);
-      accountUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season");
+      accountUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season,lifetime_solo_games");
       accountUrl.searchParams.set("limit", "1");
       const linkedAccounts = await restRows(accountUrl, dbHeaders);
       const linked = linkedAccounts?.[0];
@@ -254,7 +271,7 @@ Deno.serve(async (req: Request) => {
         tier: profile.tier,
         peak_tier: profile.peak_tier,
         peak_season: profile.peak_season,
-        current_season_solo_games: profile.current_season_solo_games,
+        current_season_solo_games: profile.current_season_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,
         wins: profile.wins,
         losses: profile.losses,
         league_points: profile.league_points,
@@ -304,7 +321,7 @@ Deno.serve(async (req: Request) => {
 
       const oldUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
       oldUrl.searchParams.set("user_id", `eq.${targetUserId}`);
-      oldUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season");
+      oldUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season,lifetime_solo_games");
       oldUrl.searchParams.set("limit", "1");
       const oldRows = await restRows(oldUrl, dbHeaders);
       const old = oldRows?.[0];
@@ -333,7 +350,7 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({
           riot_id: profile.riot_id, puuid: profile.puuid, tier: profile.tier,
           peak_tier: profile.peak_tier, peak_season: profile.peak_season,
-          current_season_solo_games: profile.current_season_solo_games,
+          current_season_solo_games: profile.current_season_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,
           wins: profile.wins, losses: profile.losses, league_points: profile.league_points,
           last_synced_at: profile.last_synced_at, updated_at: new Date().toISOString(),
           ...(old?.tier && old.tier !== profile.tier ? { tier_changed_at: new Date().toISOString() } : {}),
@@ -585,7 +602,7 @@ Deno.serve(async (req: Request) => {
         puuid: profile.puuid,
         tier: profile.tier,
         rank_score: rankScore,
-        current_season_solo_games: profile.current_season_solo_games,
+        current_season_solo_games: profile.current_season_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,
         ranked_wins: profile.wins,
         ranked_losses: profile.losses,
         league_points: profile.league_points,
@@ -656,7 +673,7 @@ Deno.serve(async (req: Request) => {
     const rawProfile = await getRiotProfileById(riotId, riotKey);
     const linkedByUserUrl = new URL(`${supabaseUrl}/rest/v1/lol_destruction_riot_accounts`);
     linkedByUserUrl.searchParams.set("user_id", `eq.${userId}`);
-    linkedByUserUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season");
+    linkedByUserUrl.searchParams.set("select", "user_id,puuid,riot_id,tier,peak_tier,peak_season,lifetime_solo_games");
     linkedByUserUrl.searchParams.set("limit", "1");
     const linkedByUser = (await restRows(linkedByUserUrl, dbHeaders))?.[0];
     if (linkedByUser && linkedByUser.puuid !== rawProfile.puuid) {
@@ -715,7 +732,7 @@ Deno.serve(async (req: Request) => {
       preferred_positions: preferredPositions,
       tier: profile.tier, tier_at_registration: profile.tier,
       peak_tier: profile.peak_tier, peak_season: profile.peak_season,
-      current_season_solo_games: profile.current_season_solo_games,
+      current_season_solo_games: profile.current_season_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,\n         lifetime_solo_games: profile.lifetime_solo_games,
       wins: profile.wins, losses: profile.losses, league_points: profile.league_points,
       last_synced_at: profile.last_synced_at,
       verification_status: "pending", penalty_points: 0,
