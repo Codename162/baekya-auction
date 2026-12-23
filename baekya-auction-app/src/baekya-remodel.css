@@ -388,3 +388,22 @@ thead th{background:#11182b}
 @media (prefers-reduced-motion: reduce) {
   .baekya-app-sidebar *, .section-workspace * { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+
+/* Explicit grid placement keeps the page title and admin tools in the content flow */
+@media (min-width: 1100px) {
+  .main:has(> .baekya-app-sidebar) > .baekya-app-sidebar { grid-column:1; grid-row:1 / span 2; }
+  .main:has(> .baekya-app-sidebar) > .hero { grid-column:2; grid-row:1; min-width:0; }
+  .main:has(> .baekya-app-sidebar) > .section-workspace { grid-column:2; grid-row:2; }
+  .main:has(> .baekya-app-sidebar) > .admin-navigation { grid-column:1; grid-row:3; min-width:0; }
+}
+@media (min-width: 701px) and (max-width: 1099px) {
+  .main:has(> .baekya-app-sidebar) > .hero,
+  .main:has(> .baekya-app-sidebar) > .section-workspace,
+  .main:has(> .baekya-app-sidebar) > .admin-navigation { grid-column:auto; grid-row:auto; }
+}
+@media (max-width: 700px) {
+  .main:has(> .baekya-app-sidebar) > .hero,
+  .main:has(> .baekya-app-sidebar) > .section-workspace,
+  .main:has(> .baekya-app-sidebar) > .admin-navigation { grid-column:auto; grid-row:auto; }
+}
