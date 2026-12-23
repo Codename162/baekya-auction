@@ -1,6 +1,6 @@
 -- Remove all ranked-game-count scoring modifiers from LoL destruction.
 -- Keep the collected Riot statistics and all participant/team/match records intact.
--- The only score used by the server is the tier + assigned-position point table.
+-- Server score uses tier + assigned-position points, minus the lifetime-game advantage.
 
 do $migration$
 declare
