@@ -268,3 +268,123 @@ thead th{background:#11182b}
   .baekya-app-sidebar .nav-group-heading{flex-direction:row;align-items:center}
   .baekya-app-sidebar .feature-tab small{display:block}
 }
+
+
+/* ONNJ-style app composition: persistent game navigation + focused content */
+@media (min-width: 1100px) {
+  .main:has(> .baekya-app-sidebar) {
+    display: grid;
+    grid-template-columns: minmax(232px, 258px) minmax(0, 1fr);
+    align-items: start;
+    column-gap: clamp(16px, 2vw, 26px);
+    row-gap: 18px;
+    max-width: 1680px;
+    padding-top: 22px;
+  }
+  .main:has(> .baekya-app-sidebar) > .baekya-app-sidebar {
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky;
+    top: 92px;
+    max-height: calc(100vh - 108px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: 13px;
+    border-radius: 17px;
+    scrollbar-width: thin;
+    scrollbar-color: #7469b8 transparent;
+  }
+  .main:has(> .baekya-app-sidebar) > .section-workspace {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    width: 100%;
+    scroll-margin-top: 90px;
+  }
+  .baekya-app-sidebar .navigation-heading {
+    display: block;
+    margin-bottom: 12px;
+    padding: 3px 4px 11px;
+    border-bottom: 1px solid var(--line);
+  }
+  .baekya-app-sidebar .navigation-heading > p {
+    margin-top: 7px;
+    text-align: left;
+    line-height: 1.55;
+  }
+  .baekya-app-sidebar .feature-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .baekya-app-sidebar .nav-group {
+    padding: 9px;
+    border-radius: 12px;
+    background: #080d1a55;
+  }
+  .baekya-app-sidebar .nav-group-heading {
+    align-items: center;
+    margin-bottom: 7px;
+  }
+  .baekya-app-sidebar .nav-group-items { gap: 4px; }
+  .baekya-app-sidebar .feature-tab {
+    min-height: 45px;
+    padding: 7px 8px;
+    grid-template-columns: 25px minmax(0, 1fr);
+    column-gap: 7px;
+  }
+  .baekya-app-sidebar .feature-tab svg { width: 16px; height: 16px; }
+  .baekya-app-sidebar .feature-tab span { font-size: 10px; }
+  .baekya-app-sidebar .feature-tab small { font-size: 8px; }
+  .section-workspace > .workspace-toolbar {
+    position: sticky;
+    top: 76px;
+    z-index: 2;
+    margin: 0 0 14px;
+    padding: 8px 0;
+    background: linear-gradient(180deg, #080b17f5 70%, transparent);
+    backdrop-filter: blur(10px);
+  }
+}
+@media (min-width: 1500px) {
+  .main:has(> .baekya-app-sidebar) { grid-template-columns: 270px minmax(0, 1fr); }
+}
+@media (min-width: 701px) and (max-width: 1099px) {
+  .main:has(> .baekya-app-sidebar) { display: block; }
+  .baekya-app-sidebar { margin-bottom: 18px; }
+  .baekya-app-sidebar .feature-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .main:has(> .baekya-app-sidebar) { display: flex; flex-direction: column; gap: 13px; }
+  .baekya-app-sidebar { position: relative; top: auto; margin: 0; padding: 11px; }
+  .baekya-app-sidebar .navigation-heading { margin-bottom: 9px; }
+  .baekya-app-sidebar .navigation-heading > p { font-size: 9px; }
+  .baekya-app-sidebar .feature-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 0 0 5px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .baekya-app-sidebar .nav-group {
+    flex: 0 0 min(76vw, 230px);
+    padding: 8px;
+    scroll-snap-align: start;
+  }
+  .baekya-app-sidebar .nav-group-items { gap: 5px; }
+  .baekya-app-sidebar .feature-tab { min-height: 43px; }
+  .section-workspace { width: 100%; min-width: 0; }
+  .section-workspace > .workspace-toolbar {
+    position: relative;
+    top: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .baekya-app-sidebar *, .section-workspace * { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
