@@ -809,7 +809,7 @@ function App() {
             <button hidden={!navMatches('백야 통합 허브 활동 리그 알림 안전')} type="button" className={activeSection === 'hub' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('hub')}><Activity size={19}/><span>백야 통합 허브</span><small>활동 · 리그 · 알림 · 안전</small></button>
           </div>
         </div>
-        <div className="nav-group nav-group-games" hidden={!navGroupMatches(['리그 오브 레전드','멸망전','내전','기록','발로란트','경매','멤버','오버워치','팀 구성','스팀','게임 모임','로블록스','팰월드','서버'])}>
+        <div className="nav-group nav-group-games" hidden={!navGroupMatches(['리그 오브 레전드','롤','LOL','멸망전','내전','기록','발로란트','경매','멤버','오버워치','팀 구성','스팀','게임 모임','로블록스','팰월드','서버'])}>
           <div className="nav-group-heading"><span>GAME SPACES</span><strong>게임별 공간 <em>GAMES</em></strong></div>
           <div className="nav-group-items">
             <button hidden={!navMatches('리그 오브 레전드 멸망전 내전 기록 롤 LOL')} type="button" className={activeSection === 'game-lol' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('game-lol')}><Swords size={19}/><span>리그 오브 레전드</span><small>멸망전 · 내전 · 기록</small></button>
@@ -820,7 +820,7 @@ function App() {
             <button hidden={!navMatches('팰월드 서버 파티 소식 PALWORLD')} type="button" className={activeSection === 'game-palworld' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('game-palworld')}><MoonStar size={19}/><span>팰월드</span><small>서버 · 파티 · 소식</small></button>
           </div>
         </div>
-        <div className="nav-group nav-group-play" hidden={!navGroupMatches(['선수 경매','입찰','낙찰','팀 운영','팀 구성','밸런스','팀 배정','롤 멸망전','참가','검증','대진','내전 매칭','파티','모집','매칭'])}>
+        <div className="nav-group nav-group-play" hidden={!navGroupMatches(['선수 경매','입찰','낙찰','팀 운영','팀 구성','밸런스','팀 배정','팀배정','점수','롤 멸망전','참가','검증','대진','내전 매칭','파티','모집','매칭'])}>
           <div className="nav-group-heading"><span>PLAY & MATCH</span><strong>게임 운영 <em>GAME</em></strong></div>
           <div className="nav-group-items">
             <button hidden={!navMatches('선수 경매 입찰 낙찰 팀 운영')} type="button" className={activeSection === 'auction' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('auction')}><Gavel size={19}/><span>선수 경매</span><small>입찰 · 낙찰 · 팀 운영</small></button>
@@ -845,6 +845,7 @@ function App() {
           </div>
         </div>
       </nav>
+      <p className="nav-search-empty" hidden={!normalizedNavQuery || navGroupMatches(['통합 홈','백야 운영 현황','백야 통합 허브','활동','리그','알림','안전','리그 오브 레전드','롤','LOL','멸망전','내전','기록','발로란트','경매','멤버','오버워치','팀 구성','팀배정','점수','스팀','게임 모임','로블록스','팰월드','서버','선수 경매','입찰','낙찰','팀 운영','밸런스','팀 배정','참가','검증','대진','내전 매칭','파티','모집','매칭','선수 프로필','티어','전적','내 프로필','계정','게임 정보','대회 기록','경기 결과','MVP','관전 이벤트','승리 팀','MVP 예측','방 참여 신청','참여 권한','승인 상태','멤버 관리','닉네임','기록 백업','변경 이력','복구','방 관리','경매방','팀배정방','운영 센터','진행 현황','사전 점검'])}>검색 결과가 없습니다. 다른 단어로 검색해 주세요.</p>
       {isAdmin && <div className="admin-navigation" hidden={!!normalizedNavQuery && !navGroupMatches(['멤버 관리 닉네임 계정','기록 백업 변경 이력 복구','방 관리 경매방 팀배정방','운영 센터 진행 현황 사전 점검'])}>
         <div className="navigation-heading admin-navigation-heading"><div><span className="navigation-kicker">ADMIN CONTROL</span><h3>운영 도구</h3></div><p>관리자 계정 전용 · 일반 멤버와 팀장에게는 표시되지 않습니다</p></div>
         <nav className="feature-tabs admin-feature-tabs" aria-label="관리자 전용 기능">
