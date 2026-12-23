@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
-import { calculateTeamScore, SCORING_RULES, positionScore } from './destructionScoring.js';
+import { calculateTeamScore, SCORING_RULES, positionScore, lifetimeGameAdvantage } from './destructionScoring.js';
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
 import { balanceDestructionTeams } from './destructionTeamBalancer.js';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
@@ -227,7 +227,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     candidates.forEach(row => {
       const effectiveTier = row.peak_tier || row.tier;
       const averageBaseScore = ['TOP','JUNGLE','MID','ADC','SUPPORT'].reduce((sum, position) => sum + (positionScore(effectiveTier, position) || 0), 0) / 5;
-      const averageScore = averageBaseScore;
+      const lifetimeGames = Number(row.lifetime_solo_games ?? 0);\n      const gameAdvantage = lifetimeGameAdvantage(lifetimeGames);\n      const averageScore = averageBaseScore - gameAdvantage;
       if (!averageBaseScore) {
         unverified.push(row.riot_id || row.id);
         return;
@@ -240,7 +240,7 @@ export default function DestructionOperations({ supabase, session, profile, even
         tier: row.tier,
         peakTier: row.peak_tier,
         score: averageScore,
-        baseScore: averageBaseScore,
+        baseScore: averageBaseScore,\n        lifetimeGames,\n        gameAdvantage,
         preferredPositions: row.preferred_positions || [],
         partyId: party?.partyId || null,
         partyName: party?.partyName || '',
@@ -570,7 +570,7 @@ export default function DestructionOperations({ supabase, session, profile, even
             </div>)}
           </article>)}
         </div>
-        <p className="tiny">모집 마감 후 모든 팀이 100점 이하이고 참가 정보가 확인되면 확정할 수 있습니다. 기존 파티원은 함께 유지되며, 확정 시 파티 명단이 AI 팀으로 전환됩니다. 개인 점수는 시즌 최고 티어의 배정 포지션 점수만으로 계산합니다. 랭크 판수는 점수에 반영하지 않습니다.</p>
+        <p className="tiny">모집 마감 후 모든 팀이 100점 이하이고 참가 정보가 확인되면 확정할 수 있습니다. 기존 파티원은 함께 유지되며, 확정 시 파티 명단이 AI 팀으로 전환됩니다. 개인 점수는 시즌 최고 티어의 배정 포지션 점수만으로 계산합니다. 누적 솔로 랭크 500판 이상 -1점, 1,000판 이상 -2점 어드밴티지를 적용합니다.</p>
       </>}
     </section>}
 
@@ -665,7 +665,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       <div className="destruction-tier-points">
         {Object.entries(SCORING_RULES.positionPoints).map(([tier, values]) => <div className="field" key={tier}><strong>{SCORING_RULES.tierLabels[tier]}</strong><span>{values.join(' · ')}</span></div>)}
       </div>
-      <p className="tiny">최종 개인 점수 = 시즌 최고 티어의 배정 포지션 점수. 랭크 판수에 따른 가산·감점은 적용하지 않습니다. 5인 팀 총합 100점 이하 승인 가능, 초과 시 승인 불가.</p>
+      <p className="tiny">최종 개인 점수 = 시즌 최고 티어의 배정 포지션 점수. 누적 솔로 랭크 500판 이상 -1점, 1,000판 이상 -2점 어드밴티지를 적용합니다. 5인 팀 총합 100점 이하 승인 가능, 초과 시 승인 불가.</p>
     </section>}
 
     {isAdmin && <section className="destruction-create destruction-discipline">
