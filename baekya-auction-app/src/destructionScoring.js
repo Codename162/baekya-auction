@@ -56,3 +56,8 @@ export function calculateTeamScore(members=[]) {
   return {players:assigned.members,complete,valid,totalScore,eligible:valid&&totalScore<=100,limit:100};
 }
 export const SCORING_RULES = { version:6, teamSize:5, teamLimit:100, positions:POSITION_LABELS, tierLabels:TIER_LABELS, positionPoints:POINTS };
+
+export function lifetimeGameAdvantage(lifetimeSoloGames) {
+  const games = Math.max(0, Number(lifetimeSoloGames) || 0);
+  return games >= 1000 ? 2 : games >= 500 ? 1 : 0;
+}
