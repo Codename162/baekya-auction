@@ -79,7 +79,7 @@ const GAME_SPACES = {
 
 export default function GameWorkspace({ gameKey, onNavigate }) {
   const game = GAME_SPACES[gameKey] || GAME_SPACES.lol;
-  return <main className={`game-space game-space-${game.tone}`}>
+  return <section className={`game-space game-space-${game.tone}`}>
     <section className="game-space-hero">
       <div className="game-space-orbit" aria-hidden="true"><span>☾</span><i/><b/></div>
       <div className="game-space-copy">
@@ -114,5 +114,5 @@ export default function GameWorkspace({ gameKey, onNavigate }) {
         <button type="button" onClick={() => onNavigate('hub')}>통합 허브 보기 <ArrowRight size={15}/></button>
       </article>
     </section>
-  </main>;
+  </section>;
 }
