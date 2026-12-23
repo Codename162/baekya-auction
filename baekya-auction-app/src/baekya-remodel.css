@@ -407,3 +407,40 @@ thead th{background:#11182b}
   .main:has(> .baekya-app-sidebar) > .section-workspace,
   .main:has(> .baekya-app-sidebar) > .admin-navigation { grid-column:auto; grid-row:auto; }
 }
+
+
+/* Simpler navigation and consistent interaction layer */
+.baekya-app-sidebar [hidden],
+.baekya-app-sidebar .nav-group[hidden],
+.baekya-app-sidebar .feature-tab[hidden],
+.admin-navigation[hidden] { display:none !important; }
+.nav-search{
+  display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px;
+  min-height:42px;margin:0 0 13px;padding:0 10px;border:1px solid #aeb8e52b;
+  border-radius:11px;background:#080e1c;color:#9fa9c8;
+}
+.nav-search svg{width:16px;height:16px;color:#aaa0ff}
+.nav-search input{width:100%;min-width:0;height:38px;padding:0;border:0;outline:0;background:transparent;color:#f2f2ff;font-size:12px}
+.nav-search input:focus{outline:0;box-shadow:none}
+.nav-search input::placeholder{color:#7f89a8}
+.nav-search button{padding:5px 7px;border:1px solid #aeb8e51e;border-radius:7px;background:#ffffff08;color:#aeb8d5;font-size:10px}
+.nav-search button:disabled{opacity:.35}
+.nav-search:focus-within{border-color:#a99dff88;box-shadow:0 0 0 3px #9586ff15}
+.baekya-app-sidebar .nav-group{transition:background .18s,border-color .18s}
+.baekya-app-sidebar .feature-tab{min-width:0}
+.baekya-app-sidebar .feature-tab span{overflow:hidden;text-overflow:ellipsis}
+.baekya-app-sidebar .feature-tab small{overflow:hidden;text-overflow:ellipsis}
+.workspace-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.workspace-toolbar-label{color:#9da8c8;font-size:11px;letter-spacing:.04em}
+.workspace-toolbar-label span{padding:0 6px;color:#6d7695}
+.hero{gap:16px}
+.hero>div:first-child{min-width:0}
+.hero h2{line-height:1.2}
+.panel,.stat{box-shadow:0 8px 24px #02040b26}
+@media(max-width:700px){
+ .nav-search{margin-bottom:9px}
+ .nav-search input{font-size:13px}
+ .baekya-app-sidebar .nav-group{flex-basis:min(78vw,245px)}
+ .workspace-toolbar-label{display:none}
+ .workspace-toolbar .section-home-button{width:100%;justify-content:flex-start}
+}
