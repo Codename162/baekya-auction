@@ -925,24 +925,6 @@ function App() {
     {isAdmin && showAdmin && <div className="panel admin-panel admin-settings-panel">
       <div className="panelhead admin-settings-header"><div><p className="eyebrow">BAEKYA CONTROL CENTER</p><h3>관리자 설정</h3><p className="tiny">방 생성부터 팀 구성, 참가자 관리까지 한곳에서 설정합니다.</p></div><button className="btn ghost" onClick={()=>setShowAdmin(false)}>닫기</button></div>
       <div className="admin-settings-grid">
-        <section className="settings-section room-management-section admin-setting-card admin-setting-wide">
-          <div className="admin-setting-title"><div><span className="admin-setting-index">01 · ROOM</span><h3>방 생성 및 관리</h3><p className="tiny">새 경매 또는 점수 팀배정 방을 만들고 종료된 방을 정리합니다.</p></div><span className="pill">{rooms.length}개 방</span></div>
-          <form onSubmit={createRoom} className="adminform room-create-form">
-            <label className="field">방 종류<select value={newRoomType} onChange={e=>setNewRoomType(e.target.value)}><option value="auction">선수 경매방</option><option value="balance">점수 팀배정방</option></select></label>
-            {newRoomType === 'auction' && <label className="field">경매 게임<select value={newRoomGame} onChange={e=>setNewRoomGame(e.target.value)} required>{GAME_OPTIONS.map(game => <option key={game} value={game}>{game}</option>)}</select><small className="tiny">선택한 게임의 선수 프로필만 경매 대상에 포함됩니다.</small></label>}
-            <label className="field">새 방 이름<input value={newRoomName} onChange={e=>setNewRoomName(e.target.value)} placeholder="예: 백야 롤 내전 2회차" maxLength={60} required /></label>
-            <label className="field">팀별 예산 (P)<input type="number" min="1" max="500" value={newRoomBudget} onChange={e=>setNewRoomBudget(e.target.value)} required /></label>
-            <label className="field">팀당 인원<input type="number" min="2" max="10" value={newRoomTeamSize} onChange={e=>setNewRoomTeamSize(e.target.value)} required /></label>
-            <label className="field">팀 수<input type="number" min="2" max="10" value={newRoomTeamCount} onChange={e=>setNewRoomTeamCount(e.target.value)} required /></label>
-            <button className="btn primary" disabled={busy}><Plus size={16}/> {newRoomType === 'balance' ? '새 점수 팀배정방 만들기' : '새 선수 경매방 만들기'}</button>
-          </form>
-          <p className="tiny admin-setting-note">새 방은 준비 상태로 생성되며 입력한 팀 수만큼 팀이 자동으로 만들어집니다. 선수는 Discord 로그인으로 자동 등록됩니다.</p>
-          <div className="room-cleanup-section">
-            <div className="admin-setting-subtitle"><h4>종료된 방 정리</h4><span className="pill">{rooms.filter(r=>r.status==='finished').length}개</span></div>
-            <p className="tiny">삭제하면 해당 방의 선수·팀·입찰·낙찰 기록도 영구 삭제됩니다.</p>
-            {rooms.filter(r=>r.status==='finished').length ? <div className="playerlist">{rooms.filter(r=>r.status==='finished').map(r=><div className="playerrow" key={r.id}><div className="grow"><strong>{r.name}</strong><small>종료 · {new Date(r.created_at).toLocaleDateString('ko-KR')} 생성</small></div><button type="button" className="btn danger" disabled={busy} onClick={()=>deleteRoom(r)}>삭제</button></div>)}</div> : <div className="empty">삭제할 종료된 방이 없습니다.</div>}
-          </div>
-        </section>
         <section className="settings-section admin-setting-card">
           <div className="admin-setting-title"><div><span className="admin-setting-index">02 · CAPTAIN</span><h3>팀장 지정</h3><p className="tiny">현재 선택된 방의 팀에 Discord 사용자를 배정합니다.</p></div></div>
           <form onSubmit={assignCaptain} className="adminform admin-setting-form">
