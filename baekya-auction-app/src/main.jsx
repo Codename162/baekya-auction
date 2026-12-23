@@ -790,52 +790,27 @@ function App() {
   if (authLoading) return <main className="login"><div className="logo"><img src="/favicon.png?v=20261202-3" alt="백야 로고" /></div><p className="eyebrow">BAEKYA COMMUNITY</p><h1>BAEKYA <span>HUB</span></h1><p className="muted lead">로그인 상태를 확인하고 있습니다…</p></main>;
   if (!session) return <main className="login"><div className="logo"><img src="/favicon.png?v=20261202-3" alt="백야 로고" /></div><p className="eyebrow">BAEKYA COMMUNITY · LEAGUE OF LEGENDS</p><h1>BAEKYA <span>HUB</span></h1><p className="muted lead">팀장을 맡고, 포인트를 전략적으로 사용해<br/>우리 팀의 승리를 만들어 보세요.</p><button className="btn primary loginbtn" onClick={login}><Shield size={18}/> Discord로 로그인</button>{error && <p className="error">{error}</p>}<p className="tiny">디스코드 인증은 Supabase OAuth 설정이 완료된 뒤 작동합니다.</p></main>;
 
-  return <div className="app"><header><div className="brand"><div className="moon brand-moon" aria-label="백야 달빛 문양"><MoonStar size={27} strokeWidth={1.65} /></div><div><h1>BAEKYA <span>HUB</span></h1><p>백야 통합 게임 운영 시스템</p></div></div><div className="head-actions"><span className="pill">{profile?.discord_username || session.user.user_metadata?.full_name || session.user.email}</span>{(activeSection === 'auction' || activeSection === 'balance') && <label className="room-picker"><span>{['balance','balanceProfiles'].includes(activeSection) ? '팀배정방' : '경매방'}</span><select aria-label={['balance','balanceProfiles'].includes(activeSection) ? '팀배정방 선택' : '경매방 선택'} value={rooms.some(r=>r.id===roomId && r.room_type===(['balance','balanceProfiles'].includes(activeSection)?'balance':'auction')) ? roomId : ''} onChange={e=>{setRoomId(e.target.value);setShowAdmin(false);setError('');setNotice('');}}><option value="" disabled>방 선택</option>{rooms.filter(r=>r.room_type===(activeSection==='balance'?'balance':'auction')).map(r=><option key={r.id} value={r.id}>{r.name} · {r.status==='setup'?'준비':r.status==='running'?'진행 중':r.status==='paused'?'일시정지':'종료'}</option>)}</select></label>}{isAdmin && <button className="btn ghost" onClick={()=>setShowAdmin(v=>!v)}><SlidersHorizontal size={16}/> 관리자</button>}<button className="btn ghost" onClick={loadAll}><RefreshCw size={16}/></button><button className="btn ghost" onClick={logout}><LogOut size={16}/></button></div></header>
-    <main className={`main section-${activeSection} role-${isAdmin ? "admin" : myTeam ? "captain" : "member"}`}><section className={`navigation-area ${activeSection !== 'dashboard' ? 'navigation-area-collapsed' : ''}`}>
-      <div className="navigation-heading"><div><span className="navigation-kicker">PLAYER SPACE</span><h3>기능 메뉴</h3></div><p>{isAdmin ? "관리자 권한 · 전체 기능 이용 가능" : myTeam ? "팀장 권한 · 경매 입찰 및 팀 관련 기능 이용 가능" : "일반 멤버 권한 · 조회 및 이벤트 참여 기능 이용 가능"}</p></div>
-      <nav className="feature-tabs public-feature-tabs grouped-feature-tabs" aria-label="일반 이용 기능">
-        <div className="nav-group nav-group-home">
-          <div className="nav-group-heading"><span>HOME</span><strong>시작하기</strong></div>
-          <div className="nav-group-items">
-            <button type="button" className={activeSection === 'dashboard' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('dashboard')}><LayoutDashboard size={19}/><span>통합 홈</span><small>백야 운영 현황</small></button>
-            <button type="button" className={activeSection === 'hub' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('hub')}><Activity size={19}/><span>백야 통합 허브</span><small>활동 · 리그 · 알림 · 안전</small></button>
-          </div>
-        </div>
-        <div className="nav-group nav-group-play">
-          <div className="nav-group-heading"><span>PLAY & MATCH</span><strong>게임 운영 <em>GAME</em></strong></div>
-          <div className="nav-group-items">
-            <button type="button" className={activeSection === 'auction' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('auction')}><Gavel size={19}/><span>선수 경매</span><small>입찰 · 낙찰 · 팀 운영</small></button>
-            <button type="button" className={activeSection === 'balance' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('balance')}><Scale size={19}/><span>팀 구성</span><small>자동 밸런스 · 팀 배정</small></button>
-            <button type="button" className={activeSection === 'destruction' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('destruction')}><Swords size={19}/><span>롤 멸망전</span><small>참가 · 검증 · 대진</small></button>
-            <button type="button" className={activeSection === 'matchmaking' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('matchmaking')}><UsersRound size={19}/><span>내전 매칭</span><small>파티 · 모집 · 매칭</small></button>
-          </div>
-        </div>
-        <div className="nav-group nav-group-players">
-          <div className="nav-group-heading"><span>PLAYER DATA</span><strong>프로필 & 기록 <em>PROFILE</em></strong></div>
-          <div className="nav-group-items">
-            <button type="button" className={activeSection === 'profiles' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('profiles')}><UsersRound size={19}/><span>선수 프로필</span><small>게임별 티어 · 전적 · 낙찰</small></button>
-            <button type="button" className={activeSection === 'account' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('account')}><UserRound size={19}/><span>내 프로필</span><small>내 계정 · 게임 정보</small></button>
-            <button type="button" className={activeSection === 'tournament' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('tournament')}><Trophy size={19}/><span>대회 기록</span><small>경기 결과 · MVP</small></button>
-          </div>
-        </div>
-        <div className="nav-group nav-group-community">
-          <div className="nav-group-heading"><span>COMMUNITY</span><strong>커뮤니티 <em>SPACE</em></strong></div>
-          <div className="nav-group-items">
-            <button type="button" className={activeSection === 'events' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('events')}><Telescope size={19}/><span>관전 이벤트</span><small>승리 팀 · MVP 예측</small></button>
-            <button type="button" className={activeSection === 'access' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('access')}><DoorOpen size={19}/><span>방 참여 신청</span><small>참여 권한 · 승인 상태</small></button>
-          </div>
-        </div>
-      </nav>
-      {isAdmin && <div className="admin-navigation">
-        <div className="navigation-heading admin-navigation-heading"><div><span className="navigation-kicker">ADMIN CONTROL</span><h3>운영 도구</h3></div><p>관리자 계정 전용 · 일반 멤버와 팀장에게는 표시되지 않습니다</p></div>
-        <nav className="feature-tabs admin-feature-tabs" aria-label="관리자 전용 기능">
-          <button type="button" className={activeSection === 'members' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('members') }><UsersRound size={19}/><span>멤버 관리</span><small>닉네임 · 계정</small></button>
-          <button type="button" className={activeSection === 'tools' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('tools') }><ClipboardList size={19}/><span>기록 · 백업</span><small>변경 이력 · 복구</small></button>
-          <button type="button" className={activeSection === 'rooms' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('rooms') }><Building2 size={19}/><span>방 관리</span><small>경매방 · 팀배정방</small></button>
-          <button type="button" className={activeSection === 'ops' ? 'feature-tab active' : 'feature-tab'} onClick={() => navigateSection('ops') }><Settings2 size={19}/><span>운영 센터</span><small>진행 현황 · 사전 점검</small></button>
-        </nav>
-      </div>}
-    </section>
+  return <div className="app"><header><div className="brand"><div className="moon brand-moon" aria-label="백야 달빛 문양"><MoonStar size={27} strokeWidth={1.65} /></div><div><h1>BAEKYA <span>HUB</span></h1><p>백야 통합 게임 운영 시스템</p></div></div><div className="head-actions"><span className="pill">{profile?.discord_username || session.user.user_metadata?.full_name || session.user.email}</span>{(activeSection === 'auction' || activeSection === 'balance') && <label className="room-picker"><span>{['balance','balanceProfiles'].includes(activeSection) ? '팀배정방' : '경매방'}</span><select aria-label={['balance','balanceProfiles'].includes(activeSection) ? '팀배정방 선택' : '경매방 선택'} value={rooms.some(r=>r.id===roomId && r.room_type===(['balance','balanceProfiles'].includes(activeSection)?'balance':'auction')) ? roomId : ''} onChange={e=>{setRoomId(e.target.value);setShowAdmin(false);setError('');setNotice('');}}><option value="" disabled>방 선택</option>{rooms.filter(r=>r.room_type===(activeSection==='balance'?'balance':'auction')).map(r=><option key={r.id} value={r.id}>{r.name} · {r.status==='setup'?'준비':r.status==='running'?'진행 중':r.status==='paused'?'일시정지':'종료'}</option>)}</select></label>}{isAdmin && <button className="btn ghost" onClick={()=>setShowAdmin(v=>!v)}><SlidersHorizontal size={16}/> 관리자</button>}<button className="btn ghost" onClick={loadAll}><RefreshCw size={16}/></button><button className="btn ghost" onClick={logout}><LogOut size={16}/></button></div><nav className="app-top-navigation" aria-label="백야 주요 메뉴"><div className="app-top-navigation-scroll">
+<button type="button" className={activeSection === 'dashboard' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('dashboard')}><LayoutDashboard size={15}/>홈</button>
+<button type="button" className={activeSection === 'hub' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('hub')}><Activity size={15}/>통합 허브</button><span className="app-top-divider"/>
+<button type="button" className={activeSection === 'game-lol' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('game-lol')}><Swords size={15}/>리그 오브 레전드</button>
+<button type="button" className={activeSection === 'game-valorant' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('game-valorant')}><Telescope size={15}/>발로란트</button>
+<button type="button" className={activeSection === 'game-overwatch' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('game-overwatch')}><Shield size={15}/>오버워치</button>
+<button type="button" className={activeSection === 'game-steam' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('game-steam')}><Orbit size={15}/>스팀</button>
+<button type="button" className={activeSection === 'game-roblox' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('game-roblox')}><Gem size={15}/>로블록스</button>
+<button type="button" className={activeSection === 'game-palworld' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('game-palworld')}><MoonStar size={15}/>팰월드</button><span className="app-top-divider"/>
+<button type="button" className={activeSection === 'auction' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('auction')}><Gavel size={15}/>선수 경매</button>
+<button type="button" className={activeSection === 'balance' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('balance')}><Scale size={15}/>팀 구성</button>
+<button type="button" className={activeSection === 'destruction' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('destruction')}><Swords size={15}/>롤 멸망전</button>
+<button type="button" className={activeSection === 'matchmaking' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('matchmaking')}><UsersRound size={15}/>내전 매칭</button><span className="app-top-divider"/>
+<button type="button" className={activeSection === 'profiles' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('profiles')}><UsersRound size={15}/>선수 프로필</button>
+<button type="button" className={activeSection === 'account' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('account')}><UserRound size={15}/>내 프로필</button>
+<button type="button" className={activeSection === 'tournament' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('tournament')}><Trophy size={15}/>대회 기록</button>
+<button type="button" className={activeSection === 'events' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('events')}><Telescope size={15}/>관전 이벤트</button>
+<button type="button" className={activeSection === 'access' ? 'app-top-link active' : 'app-top-link'} onClick={() => navigateSection('access')}><DoorOpen size={15}/>방 참여 신청</button>
+{isAdmin && <><span className="app-top-divider admin-divider"/><button type="button" className={activeSection === 'members' ? 'app-top-link active admin' : 'app-top-link admin'} onClick={() => navigateSection('members')}><UsersRound size={15}/>멤버 관리</button><button type="button" className={activeSection === 'rooms' ? 'app-top-link active admin' : 'app-top-link admin'} onClick={() => navigateSection('rooms')}><Building2 size={15}/>방 관리</button><button type="button" className={activeSection === 'tools' ? 'app-top-link active admin' : 'app-top-link admin'} onClick={() => navigateSection('tools')}><ClipboardList size={15}/>기록·백업</button><button type="button" className={activeSection === 'ops' ? 'app-top-link active admin' : 'app-top-link admin'} onClick={() => navigateSection('ops')}><Settings2 size={15}/>운영 센터</button></>}
+</div></nav></header>
+    <main className={`main section-${activeSection} role-${isAdmin ? "admin" : myTeam ? "captain" : "member"}`}>
     <section className="hero"><div><p className="eyebrow">BAEKYA COMMUNITY · SEASON 01</p><h2>{activeSection === 'hub' ? '백야 통합 허브' : activeSection === 'ops' ? '대회 진행 통합 대시보드' : activeSection === 'dashboard' ? '일반 이용 기능' : activeSection === 'members' ? '멤버 관리' : activeSection === 'profiles' ? '선수 프로필' : activeSection === 'account' ? '내 프로필 설정' : activeSection === 'tournament' ? '대회 전적 관리' : activeSection === 'destruction' ? '롤 멸망전' : activeSection === 'matchmaking' ? '내전 매칭' : activeSection === 'tools' ? '변경 기록 · 데이터 백업' : activeSection === 'rooms' ? '방 관리' : activeSection === 'auction' ? '선수 영입 경매' : activeSection === 'balance' ? '점수 기반 팀 배정' : '관전 이벤트'}</h2><p className="muted">{activeSection === 'hub' ? '활동 기록, 알림, 멸망전 리그, AI 밸런스와 데이터 안전을 통합 관리합니다.' : activeSection === 'ops' ? '방별 진행 상황과 운영 전 점검 항목을 확인합니다.' : activeSection === 'dashboard' ? '경매·팀 배정·멸망전·내전 매칭을 한곳에서 이용하세요.' : activeSection === 'members' ? '현재 경매방의 선수 닉네임과 디스코드 가입 계정을 관리합니다.' : activeSection === 'profiles' ? '게임별 프로필, 소속 팀, 낙찰가와 대회 MVP 기록을 확인합니다.' : activeSection === 'account' ? '본인 계정의 표시 이름과 프로필 사진을 직접 수정합니다.' : activeSection === 'tournament' ? '대회별 경기 결과, 팀 순위, 승패와 MVP 기록을 관리합니다.' : activeSection === 'destruction' ? '이번 시즌 솔로 랭크 판수와 티어를 기준으로 참가자를 검증하고 관리합니다.' : activeSection === 'matchmaking' ? '백야 회원이 직접 내전 방을 만들고 참가자를 모집해 팀을 구성합니다.' : activeSection === 'tools' ? '팀장·선수·설정 변경 이력을 확인하고 방별 백업과 복구를 관리합니다.' : activeSection === 'rooms' ? '선수 경매방과 점수 팀배정방을 각각 생성하고 관리합니다.' : activeSection === 'auction' ? '팀장들이 포인트를 걸고 선수를 영입합니다.' : activeSection === 'balance' ? '선수별 점수를 입력하고 팀별 총점이 비슷하도록 자동 배정합니다.' : '승리 팀과 MVP를 예측하고 이벤트 포인트를 획득하세요.'}</p></div><div className={`status ${room?.status==='running'?'live':''}`}>● {room?.status==='running'?'경매 진행 중':room?.status==='paused'?'일시정지':room?.status==='finished'?'경매 종료':'준비 중'}</div></section>
     
     {celebration && <div className="auction-celebration" role="status" aria-live="polite"><div className="celebration-orb"><Crown size={34}/></div><p>BAEKYA AUCTION</p><h2>낙찰 완료</h2><span>우리 팀의 새로운 선수가 합류했습니다</span><div className="celebration-stars" aria-hidden="true">✦　✧　✦　✧　✦</div></div>}
@@ -957,17 +932,6 @@ function PublicDashboard({ room, rooms, teams, players, history, allPlayers = []
   const finishedRooms = rooms.filter(item => item.status === 'finished').length;
   const registeredPlayers = new Set(allPlayers.map(player => player.discord_user_id).filter(Boolean)).size;
   const statusLabel = status => ({ setup: '준비', running: '진행 중', paused: '일시정지', finished: '종료' }[status] || '미확인');
-  const gameActions = [
-    { key: 'auction', icon: <Gavel/>, title: '선수 경매', desc: '실시간 입찰과 팀별 선수 영입', tag: 'AUCTION', tone: 'violet' },
-    { key: 'balance', icon: <Scale/>, title: '팀 구성', desc: '티어와 점수를 반영한 자동 밸런스', tag: 'TEAM BALANCE', tone: 'blue' },
-    { key: 'destruction', icon: <Swords/>, title: '롤 멸망전', desc: '참가 검증부터 AI 팀 편성과 경기까지', tag: 'LOL EVENT', tone: 'rose' },
-    { key: 'matchmaking', icon: <UsersRound/>, title: '내전 매칭', desc: '파티 모집과 자동 팀 매칭', tag: 'MATCHMAKING', tone: 'cyan' }
-  ];
-  const profileActions = [
-    { key: 'profiles', icon: <UsersRound/>, title: '선수 프로필', desc: '멤버별 게임 정보와 전적 확인', tag: 'PLAYER DATABASE' },
-    { key: 'account', icon: <UserRound/>, title: '내 프로필', desc: '내 계정과 게임 프로필 관리', tag: 'MY PROFILE' },
-    { key: 'tournament', icon: <Trophy/>, title: '대회 기록', desc: '경기 결과와 MVP 기록 확인', tag: 'HISTORY' }
-  ];
   return <section className="admin-dashboard public-dashboard redesigned-dashboard">
     <div className="dashboard-hero-v2">
       <div className="dashboard-hero-copy">
@@ -991,26 +955,6 @@ function PublicDashboard({ room, rooms, teams, players, history, allPlayers = []
       <div className="stat"><div className="stat-icon"><BadgeCheck/></div><small>종료된 방</small><strong>{finishedRooms}개</strong><span>완료된 대회·경매 기록</span></div>
     </div>
 
-    <section className="dashboard-space-block game-space-block">
-      <div className="dashboard-section-heading"><div><span>01 · PLAY & COMPETE</span><h3>게임 운영</h3><p>팀을 만들고, 경기를 시작하고, 함께 경쟁하는 공간입니다.</p></div><span className="dashboard-section-mark">GAME SPACE</span></div>
-      <div className="dashboard-space-grid game-space-grid">
-        {gameActions.map(item => <button type="button" key={item.key} className={'dashboard-space-card ' + item.tone} onClick={() => onNavigate(item.key)}>
-          <span className="dashboard-card-top"><span className="dashboard-card-icon">{item.icon}</span><small>{item.tag}</small></span>
-          <strong>{item.title}</strong><p>{item.desc}</p><span className="dashboard-card-link">기능 열기 <span>↗</span></span>
-        </button>)}
-      </div>
-    </section>
-
-    <section className="dashboard-space-block profile-space-block">
-      <div className="dashboard-section-heading"><div><span>02 · PLAYER & RECORDS</span><h3>프로필 · 기록</h3><p>멤버의 게임 정보와 백야에서 쌓은 활동 기록을 관리합니다.</p></div><span className="dashboard-section-mark">PLAYER SPACE</span></div>
-      <div className="dashboard-space-grid profile-space-grid">
-        {profileActions.map(item => <button type="button" key={item.key} className="dashboard-space-card profile-card" onClick={() => onNavigate(item.key)}>
-          <span className="dashboard-card-top"><span className="dashboard-card-icon">{item.icon}</span><small>{item.tag}</small></span>
-          <strong>{item.title}</strong><p>{item.desc}</p><span className="dashboard-card-link">확인하기 <span>↗</span></span>
-        </button>)}
-      </div>
-    </section>
-
     <section className="dashboard-room-section">
       <div className="dashboard-section-heading"><div><span>03 · CURRENT ACTIVITY</span><h3>진행 중인 게임</h3><p>현재 참여할 수 있는 방과 운영 상태입니다.</p></div><span className="dashboard-section-mark">{rooms.length} ROOMS</span></div>
       <div className="panel dashboard-recent admin-room-progress-panel">
@@ -1029,10 +973,7 @@ function PublicDashboard({ room, rooms, teams, players, history, allPlayers = []
       </div>
     </section>
 
-    <div className="dashboard-bottom-actions">
-      <button type="button" className="dashboard-utility-link" onClick={() => onNavigate('events')}><Gem/><span><strong>관전 이벤트</strong><small>승리 팀과 MVP 예측에 참여</small></span><b>↗</b></button>
-      <button type="button" className="dashboard-utility-link" onClick={() => onNavigate('access')}><DoorOpen/><span><strong>방 참여 신청</strong><small>경매·팀 구성 방의 참여 권한 확인</small></span><b>↗</b></button>
-    </div>
+
   </section>;
 }
 
@@ -1042,17 +983,6 @@ function AdminDashboard({ rooms, allPlayers = [], allTeams = [], allRoomRequests
   const finishedRooms = rooms.filter(item => item.status === 'finished').length;
   const registeredPlayers = new Set(allPlayers.map(player => player.discord_user_id).filter(Boolean)).size;
   const statusLabel = status => ({ setup: '준비', running: '진행 중', paused: '일시정지', finished: '종료' }[status] || '미확인');
-  const adminActions = [
-    { key: 'rooms', icon: <Plus/>, title: '대회 방 관리', desc: '경매방과 팀 구성방 생성 및 관리', tag: 'ROOM CONTROL' },
-    { key: 'members', icon: <ContactRound/>, title: '멤버 관리', desc: '참가자 승인과 팀장 지정', tag: 'MEMBER CONTROL' },
-    { key: 'ops', icon: <Activity/>, title: '운영 점검', desc: '대회 시작 전 누락 항목과 진행 상태 확인', tag: 'OPERATIONS' },
-    { key: 'tools', icon: <History/>, title: '기록 · 백업', desc: '변경 이력과 방별 데이터 복구', tag: 'DATA & BACKUP' }
-  ];
-  const playerActions = [
-    { key: 'profiles', icon: <UsersRound/>, title: '선수 프로필', desc: '게임별 정보와 소속·경매 이력 확인', tag: 'PLAYER DATABASE' },
-    { key: 'tournament', icon: <Trophy/>, title: '대회 결과', desc: '경기 결과, 순위와 MVP 기록', tag: 'MATCH RECORDS' },
-    { key: 'access', icon: <DoorOpen/>, title: '방 참여 승인', desc: '멤버별 방 접근 권한 관리', tag: 'ACCESS CONTROL' }
-  ];
   return <section className="admin-dashboard redesigned-dashboard admin-dashboard-v2">
     <div className="dashboard-hero-v2 admin-hero-v2">
       <div className="dashboard-hero-copy"><p className="eyebrow">BAEKYA ADMIN · CONTROL ROOM</p><h3>운영의 중심, 백야 컨트롤룸</h3><p>게임 진행 상황부터 멤버와 기록까지 한곳에서 관리합니다.</p><div className="dashboard-hero-actions"><button type="button" className="btn primary" onClick={() => onNavigate('rooms')}>새 게임 방 관리 <Plus size={16}/></button><button type="button" className="btn ghost" onClick={() => onNavigate('ops')}>운영 점검 열기 <Activity size={16}/></button></div></div>
@@ -1066,18 +996,6 @@ function AdminDashboard({ rooms, allPlayers = [], allTeams = [], allRoomRequests
       <div className="stat"><div className="stat-icon"><Activity/></div><small>진행 중인 방</small><strong>{runningRooms}개</strong><span>전체 {rooms.length}개 방</span></div>
       <div className="stat"><div className="stat-icon"><BadgeCheck/></div><small>종료된 방</small><strong>{finishedRooms}개</strong><span>완료된 대회·경매 기록</span></div>
     </div>
-    <section className="dashboard-space-block game-space-block">
-      <div className="dashboard-section-heading"><div><span>01 · GAME OPERATIONS</span><h3>게임 운영</h3><p>대회와 게임 진행을 위한 관리자 기능입니다.</p></div><span className="dashboard-section-mark">OPERATIONS</span></div>
-      <div className="dashboard-space-grid game-space-grid admin-action-grid">
-        {adminActions.map(item => <button type="button" key={item.key} className="dashboard-space-card violet" onClick={() => onNavigate(item.key)}><span className="dashboard-card-top"><span className="dashboard-card-icon">{item.icon}</span><small>{item.tag}</small></span><strong>{item.title}</strong><p>{item.desc}</p><span className="dashboard-card-link">관리하기 <span>↗</span></span></button>)}
-      </div>
-    </section>
-    <section className="dashboard-space-block profile-space-block">
-      <div className="dashboard-section-heading"><div><span>02 · PLAYER & RECORDS</span><h3>프로필 · 기록 관리</h3><p>선수 데이터와 경기 기록, 참여 권한을 관리합니다.</p></div><span className="dashboard-section-mark">PLAYER SPACE</span></div>
-      <div className="dashboard-space-grid profile-space-grid">
-        {playerActions.map(item => <button type="button" key={item.key} className="dashboard-space-card profile-card" onClick={() => onNavigate(item.key)}><span className="dashboard-card-top"><span className="dashboard-card-icon">{item.icon}</span><small>{item.tag}</small></span><strong>{item.title}</strong><p>{item.desc}</p><span className="dashboard-card-link">관리하기 <span>↗</span></span></button>)}
-      </div>
-    </section>
     <section className="dashboard-room-section">
       <div className="dashboard-section-heading"><div><span>03 · ROOM MONITOR</span><h3>전체 방 모니터링</h3><p>방별 선수 수와 진행 상태를 확인하고 바로 입장합니다.</p></div><button type="button" className="btn ghost" onClick={() => onNavigate('rooms')}>모든 방 관리</button></div>
       <div className="panel dashboard-recent admin-room-progress-panel">
