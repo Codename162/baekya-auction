@@ -18,6 +18,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const [error, setError] = useState('');
   const [matchRooms, setMatchRooms] = useState([]);
   const [members, setMembers] = useState([]);
+  const [communityProfiles, setCommunityProfiles] = useState([]);
   const [roundResults, setRoundResults] = useState([]);
   const [matchProfiles, setMatchProfiles] = useState([]);
   const [tournamentParticipants, setTournamentParticipants] = useState([]);
@@ -46,7 +47,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       if (roomResponse.error) throw roomResponse.error;
       const nextMatchRooms = roomResponse.data || [];
       const roomIds = nextMatchRooms.map(row => row.id);
-      const [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse] = await Promise.all([
+      const [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse, communityProfileResponse] = await Promise.all([
         roomIds.length ? supabase.from('community_match_members')
           .select('id,match_room_id,user_id,member_role,status,team_number,joined_at,primary_position,secondary_position,assigned_position')
           .in('match_room_id', roomIds) : Promise.resolve({ data:[], error:null }),
@@ -63,10 +64,11 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
           .eq('user_id', userId).order('created_at', { ascending:false }).limit(100),
         supabase.from('tournament_results')
           .select('id,title,winner,mvp,mvp_user_id,created_at')
-          .eq('mvp_user_id', userId).order('created_at', { ascending:false }).limit(50)
+          .eq('mvp_user_id', userId).order('created_at', { ascending:false }).limit(50),
+        supabase.from('profiles').select('id,discord_username,avatar_url,role,points,grade,game_profiles,created_at').order('points', { ascending:false }).limit(500)
       ]);
       if (requestId !== loadSequence.current) return;
-      const softErrors = [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse]
+      const softErrors = [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse, communityProfileResponse]
         .filter(result => result?.error);
       if (softErrors.length) throw softErrors[0].error;
       const nextMembers = memberResponse.data || [];
@@ -112,6 +114,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       if (requestId !== loadSequence.current) return;
       setMatchRooms(nextMatchRooms);
       setMembers(nextMembers);
+      setCommunityProfiles(communityProfileResponse.data || []);
       setRoundResults(roundResponse.data || []);
       setMatchProfiles(ratingResponse.data || []);
       setTournamentParticipants(participantResponse.data || []);
@@ -144,6 +147,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       }, 120);
     };
     const channel = supabase.channel('baekya-hub-' + userId)
+      .on('postgres_changes', { event:'*', schema:'public', table:'profiles' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_rooms' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_members' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_round_results' }, schedule)
@@ -185,6 +189,9 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const tabs = [
     { id:'overview', label:'통합 현황', icon:<Activity size={16}/> },
     { id:'activity', label:'활동 기록', icon:<Trophy size={16}/> },
+    { id:'members', label:'멤버', icon:<Users size={16}/> },
+    { id:'leaderboard', label:'리더보드', icon:<Crown size={16}/> },
+    { id:'matches', label:'경기 기록', icon:<Swords size={16}/> },
     { id:'notifications', label:'알림 센터', icon:<Bell size={16}/>, count:unread },
     { id:'league', label:'멸망전 리그', icon:<Medal size={16}/> },
     { id:'balance', label:'AI 밸런스', icon:<WandSparkles size={16}/> },
@@ -234,6 +241,57 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       <div className="hub-metrics compact"><div className="stat"><small>경기</small><strong>{activity.games}판</strong></div><div className="stat"><small>승률</small><strong>{activity.winRate}%</strong></div><div className="stat"><small>MVP</small><strong>{activity.mvpCount}회</strong></div><div className="stat"><small>낙찰</small><strong>{activity.auctionCount}회</strong></div></div>
       {activity.activity.map(item => <div className="hub-list-row" key={item.id}><span className={'hub-event-dot ' + item.type}/><div className="grow"><strong>{item.title}</strong><small>{item.detail || '상세 정보 없음'}</small></div><time>{timeAgo(item.created_at)}</time></div>)}
       {!activity.activity.length && <div className="empty">아직 기록이 없습니다.</div>}
+    </div>}
+
+    {tab === 'members' && <div className="panel hub-card">
+      <div className="panelhead"><div><h3><Users size={18}/> 백야 멤버</h3><p className="tiny">Discord 계정에 연결된 멤버 프로필과 게임 정보를 확인합니다.</p></div><span className="pill">{communityProfiles.length}명</span></div>
+      <div className="hub-member-grid">
+        {communityProfiles.map(member => {
+          const games = Array.isArray(member.game_profiles) ? member.game_profiles : [];
+          return <article className="hub-member-card" key={member.id}>
+            <div className="hub-member-head">
+              {member.avatar_url ? <img src={member.avatar_url} alt="" loading="lazy"/> : <span className="hub-member-avatar"><Users size={18}/></span>}
+              <div><strong>{member.discord_username || '이름 미등록'}</strong><small>{member.role === 'admin' ? '운영진' : member.role === 'captain' ? '팀장' : '멤버'}</small></div>
+            </div>
+            <div className="hub-member-meta"><span>{member.grade || '등급 미정'}</span><b>{Number(member.points || 0).toLocaleString('ko-KR')} P</b></div>
+            <div className="hub-member-games">{games.slice(0,3).map((game,index)=><span key={game.game || index}>{game.game || '게임'} · {game.tier || game.rank || '티어 미등록'}</span>)}{!games.length && <span>등록된 게임 프로필 없음</span>}</div>
+          </article>;
+        })}
+      </div>
+      {!communityProfiles.length && <div className="empty">표시할 멤버가 없습니다.</div>}
+      <p className="tiny hub-privacy-note">멤버 정보는 로그인한 백야 사용자에게만 표시됩니다. 비로그인 공개 페이지에는 계정 정보가 노출되지 않습니다.</p>
+    </div>}
+
+    {tab === 'leaderboard' && <div className="panel hub-card">
+      <div className="panelhead"><div><h3><Crown size={18}/> 백야 포인트 리더보드</h3><p className="tiny">현재 프로필에 저장된 포인트 기준으로 정렬합니다.</p></div><span className="pill">TOP {Math.min(communityProfiles.length,100)}</span></div>
+      <div className="hub-table-wrap"><table className="hub-table"><thead><tr><th>순위</th><th>멤버</th><th>등급</th><th>포인트</th></tr></thead><tbody>
+        {[...communityProfiles].sort((a,b)=>Number(b.points||0)-Number(a.points||0)).slice(0,100).map((member,index)=><tr key={member.id}><td>{index===0?'👑':index+1}</td><td>{member.discord_username || '이름 미등록'}</td><td>{member.grade || '—'}</td><td><strong>{Number(member.points||0).toLocaleString('ko-KR')} P</strong></td></tr>)}
+      </tbody></table></div>
+      {!communityProfiles.length && <div className="empty">집계할 멤버 데이터가 없습니다.</div>}
+    </div>}
+
+    {tab === 'matches' && <div className="panel hub-card">
+      <div className="panelhead"><div><h3><Swords size={18}/> 경기 기록</h3><p className="tiny">등록된 내전 라운드와 멸망전 경기 결과를 최신순으로 표시합니다.</p></div><span className="pill">{roundResults.length + destructionMatches.length}건</span></div>
+      <div className="hub-match-records">
+        {destructionMatches.map(match => {
+          const event = destructionEvents.find(item => item.id === match.event_id);
+          const teamA = destructionTeams.find(item => item.id === match.team_a_id);
+          const teamB = destructionTeams.find(item => item.id === match.team_b_id);
+          const confirmed = match.result_status === 'confirmed' || match.status === 'finished';
+          return <article className="hub-match-record" key={match.id}>
+            <div><small>{event?.title || '롤 멸망전'} · {match.scheduled_at ? dateLabel(match.scheduled_at) : timeAgo(match.updated_at || match.created_at)}</small><strong>{teamA?.name || '팀 A'} <b>{match.score_a ?? '—'} : {match.score_b ?? '—'}</b> {teamB?.name || '팀 B'}</strong></div>
+            <span className={'hub-match-status ' + (confirmed?'confirmed':'pending')}>{confirmed?'결과 확정':'진행/확인 중'}</span>
+          </article>;
+        })}
+        {roundResults.map(result => {
+          const roomItem = matchRooms.find(item => item.id === result.match_room_id);
+          return <article className="hub-match-record" key={result.id}>
+            <div><small>{roomItem?.title || '백야 내전'} · {result.played_at ? dateLabel(result.played_at) : timeAgo(result.created_at)}</small><strong>{result.round_label || (result.round_number+'라운드')} · {result.team_a_number}팀 vs {result.team_b_number}팀</strong></div>
+            <span className="hub-match-status confirmed">{result.winner_team_number ? result.winner_team_number+'팀 승리' : '결과 등록'}</span>
+          </article>;
+        })}
+      </div>
+      {!roundResults.length && !destructionMatches.length && <div className="empty">아직 등록된 경기 기록이 없습니다.</div>}
     </div>}
 
     {tab === 'notifications' && <div className="panel hub-card"><div className="panelhead"><div><h3><Bell size={18}/> 알림 센터</h3><p className="tiny">현재 저장된 멸망전 참가·파티·출석·경기 알림을 모았습니다.</p></div>{unread>0 && <button className="btn ghost" type="button" onClick={markAllRead}><CheckCheck size={15}/> 모두 읽음</button>}</div>
