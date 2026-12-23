@@ -20,6 +20,8 @@ $old$;
       v_player_score := public.lol_destruction_position_score(
         coalesce(nullif(v_registration.peak_tier, ''), v_registration.tier),
         v_position
+      ) - public.lol_destruction_lifetime_advantage(
+        coalesce(v_registration.lifetime_solo_games, 0)
       );
 $new$;
 begin
@@ -27,8 +29,7 @@ begin
     into v_definition;
 
   if position(v_new in v_definition) > 0
-     and position('lol_destruction_game_penalty' in v_definition) = 0
-     and position('lol_destruction_lifetime_advantage' in v_definition) > 0\n     and position('lol_destruction_game_penalty' in v_definition) = 0 then
+     and position('lol_destruction_game_penalty' in v_definition) = 0 then
     return;
   end if;
 
@@ -44,4 +45,4 @@ $migration$;
 comment on function public.lol_destruction_game_penalty(text, integer)
 is 'Deprecated: no longer used by LoL destruction team scoring.';
 comment on function public.lol_destruction_lifetime_advantage(integer)
-is 'Deprecated: no longer used by LoL destruction team scoring.';
+is 'LoL destruction scoring advantage: 500+ lifetime solo games -1 point; 1,000+ -2 points.';
