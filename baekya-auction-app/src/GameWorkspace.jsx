@@ -90,6 +90,8 @@ const roomStatusLabel = status => ({ setup: '준비', running: '진행 중', pau
 
 export default function GameWorkspace({ gameKey, onNavigate, rooms = [] }) {
   const game = GAME_SPACES[gameKey] || GAME_SPACES.lol;
+  const acceptedNames = GAME_ROOM_NAMES[gameKey] || [];
+  const gameRooms = rooms.filter(room => acceptedNames.some(name => String(room.game || '').toLowerCase() === name.toLowerCase()));
   return <section className={`game-space game-space-${game.tone}`}>
     <section className="game-space-hero">
       <div className="game-space-orbit" aria-hidden="true"><span>☾</span><i/><b/></div>
