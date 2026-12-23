@@ -417,3 +417,53 @@
  .app .signed-enter {padding:7px}
  .app .signed-home-actions {gap:12px;flex-wrap:wrap}
 }
+
+
+/* Final navigation contract: brand/actions row + one horizontal feature bar; no feature tiles in dashboard. */
+.app .site-topbar {position:sticky;top:0;z-index:100;background:rgba(9,9,17,.97);backdrop-filter:blur(18px);border-bottom:1px solid rgba(195,185,255,.15)}
+.app .site-topbar > header {
+  display:flex !important;flex-wrap:wrap !important;align-items:center;
+  width:100%;max-width:1440px;min-height:0;margin:0 auto;padding:0 28px;
+  gap:0 18px;background:transparent;border:0;box-shadow:none;
+}
+.app .site-topbar > header > .brand {order:1;flex:0 0 auto;min-height:58px}
+.app .site-topbar > header > .head-actions {order:2;flex:0 0 auto;margin-left:auto;min-height:58px}
+.app .site-topbar > header > .app-primary-nav {
+  order:3;display:block !important;visibility:visible !important;opacity:1 !important;
+  flex:1 0 100%;width:100%;min-width:0;min-height:44px;margin:0;
+  padding:0;border:0;border-top:1px solid rgba(195,185,255,.1);
+  border-radius:0;background:transparent;box-shadow:none;overflow:visible;
+}
+.app .site-topbar > header > .app-primary-nav:before {display:none}
+.app .site-topbar > header > .app-primary-nav .app-primary-nav-scroll {
+  display:flex !important;align-items:center;gap:4px;width:100%;min-width:0;
+  overflow-x:auto;overflow-y:hidden;padding:5px 0;scrollbar-width:none;
+}
+.app .site-topbar > header > .app-primary-nav .app-primary-nav-scroll::-webkit-scrollbar {display:none}
+.app .site-topbar > header > .app-primary-nav .app-nav-link {
+  display:inline-flex !important;align-items:center;justify-content:center;
+  flex:0 0 auto;min-height:32px;padding:6px 10px;border:1px solid transparent;
+  border-radius:7px;background:transparent;color:#c9c2dc;
+  font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;
+}
+.app .site-topbar > header > .app-primary-nav .app-nav-link:hover,
+.app .site-topbar > header > .app-primary-nav .app-nav-link.active {
+  color:#fff;background:rgba(145,121,222,.16);border-color:rgba(190,174,255,.25);
+}
+.app .site-topbar > header > .app-primary-nav .app-nav-divider {
+  display:block;flex:0 0 1px;width:1px;height:18px;margin:0 4px;background:rgba(195,185,255,.18)
+}
+.app .site-topbar > header > .app-primary-nav .app-nav-link.admin {color:#d5c8ff}
+.app .main.section-dashboard > .hero {display:none !important}
+.app .main.section-dashboard .signed-link-grid,
+.app .main.section-dashboard .signed-admin-links {display:none !important}
+.app .main.section-dashboard .signed-home-hero {margin-top:28px}
+.app .main.section-dashboard .signed-section-title {margin-top:0}
+@media(max-width:760px) {
+ .app .site-topbar > header {padding:0 12px;gap:0 8px}
+ .app .site-topbar > header > .brand {min-height:52px}
+ .app .site-topbar > header > .head-actions {min-height:52px;gap:4px}
+ .app .site-topbar > header > .app-primary-nav {min-height:41px}
+ .app .site-topbar > header > .app-primary-nav .app-primary-nav-scroll {gap:2px;padding:4px 0}
+ .app .site-topbar > header > .app-primary-nav .app-nav-link {min-height:31px;padding:5px 8px;font-size:10px}
+}
