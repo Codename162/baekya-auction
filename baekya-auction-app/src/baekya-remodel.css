@@ -362,3 +362,84 @@ thead th{background:#11182b}
   .app-nav-dropdown {width:min(270px,calc(100vw - 24px));max-height:65vh}
   .app-nav-group.admin .app-nav-dropdown {right:0;left:auto}
 }
+
+
+/* Community landing content replaces all signed-in control-room dashboards. */
+.baekya-community-intro {display:flex;flex-direction:column;gap:28px;max-width:1180px;margin:0 auto;padding:8px 0 30px}
+.community-intro-hero {
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:30px;
+  min-height:300px;padding:clamp(28px,5vw,58px);overflow:hidden;
+  border:1px solid rgba(166,155,255,.24);border-radius:24px;
+  background:radial-gradient(ellipse at 85% 15%,rgba(116,94,207,.28),transparent 36%),linear-gradient(120deg,#111a35 0%,#11172c 52%,#171431 100%);
+  box-shadow:0 22px 55px rgba(0,0,0,.24);
+}
+.community-intro-hero:after {content:"";position:absolute;inset:auto -10% -65% 30%;height:280px;border-radius:50%;background:rgba(100,121,214,.12);filter:blur(45px);pointer-events:none}
+.community-intro-copy {position:relative;z-index:1;max-width:720px}
+.community-intro-eyebrow,.community-intro-heading>span {color:#b8adff;font-size:10px;font-weight:850;letter-spacing:.2em}
+.community-intro-copy h2 {margin:14px 0 13px;color:#f4f3ff;font-size:clamp(28px,4.4vw,46px);line-height:1.22;letter-spacing:-.045em}
+.community-intro-copy h2 em {color:#b9b0ff;font-style:normal}
+.community-intro-copy>p {color:#aeb8d2;font-size:14px;line-height:1.9}
+.community-intro-actions {display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.community-intro-emblem {position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;flex:0 0 210px;width:210px;height:210px;border:1px solid rgba(188,178,255,.28);border-radius:50%;color:#c8c0ff;background:radial-gradient(circle,rgba(139,121,225,.2),rgba(11,17,36,.2) 68%);box-shadow:0 0 65px rgba(132,111,228,.14),inset 0 0 35px rgba(151,135,255,.1)}
+.community-emblem-ring {position:absolute;inset:12px;border:1px dashed rgba(192,183,255,.28);border-radius:50%}
+.community-intro-emblem strong {font-size:25px;letter-spacing:.18em}
+.community-intro-emblem small {font-size:8px;letter-spacing:.18em;color:#8e99bd}
+.community-intro-section {padding:25px;border:1px solid rgba(169,179,222,.14);border-radius:19px;background:linear-gradient(145deg,rgba(19,26,48,.9),rgba(12,18,34,.9))}
+.community-intro-heading {margin-bottom:18px}
+.community-intro-heading h3 {margin:6px 0;color:#f0efff;font-size:21px}
+.community-intro-heading p {margin:0;color:#929dbb;font-size:12px}
+.community-intro-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.community-intro-cards article {min-height:155px;padding:19px;border:1px solid rgba(169,179,222,.13);border-radius:14px;background:rgba(5,10,24,.32)}
+.community-card-icon {display:grid;place-items:center;width:35px;height:35px;border:1px solid rgba(171,158,255,.25);border-radius:10px;color:#b8adff;background:rgba(142,122,235,.12)}
+.community-intro-cards h4 {margin:14px 0 6px;color:#e9e9f8;font-size:14px}
+.community-intro-cards p {margin:0;color:#929dbb;font-size:11px;line-height:1.8}
+.community-game-links {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.community-game-links button {display:grid;grid-template-columns:32px 1fr;grid-template-rows:auto auto;align-items:center;gap:3px 10px;padding:13px;border:1px solid rgba(169,179,222,.14);border-radius:12px;background:rgba(5,10,24,.35);text-align:left;color:#e9e9f8;cursor:pointer}
+.community-game-links button:hover {border-color:rgba(174,158,255,.42);background:rgba(139,121,225,.12)}
+.community-game-links svg {grid-row:1/3;width:22px;height:22px;color:#b8adff}
+.community-game-links span {font-size:12px;font-weight:750}
+.community-game-links small {color:#929dbb;font-size:10px}
+.community-intro-footer {display:flex;align-items:center;gap:18px;padding:20px 24px;border:1px solid rgba(169,179,222,.14);border-radius:16px;background:linear-gradient(100deg,rgba(28,35,67,.8),rgba(17,22,42,.8))}
+.community-intro-footer>span {color:#b8adff;font-size:9px;font-weight:850;letter-spacing:.16em}
+.community-intro-footer strong {flex:1;color:#ecebff;font-size:16px}
+@media(max-width:760px) {
+ .baekya-community-intro {gap:16px;padding:0 0 22px}
+ .community-intro-hero {min-height:0;padding:25px 20px;border-radius:17px}
+ .community-intro-emblem {flex-basis:110px;width:110px;height:110px}
+ .community-intro-emblem svg {width:42px;height:42px}
+ .community-intro-emblem strong {font-size:17px}
+ .community-intro-emblem small {font-size:6px}
+ .community-intro-copy h2 {font-size:27px}
+ .community-intro-copy>p {font-size:12px}
+ .community-intro-section {padding:18px}
+ .community-intro-cards {grid-template-columns:1fr}
+ .community-intro-cards article {min-height:0}
+ .community-game-links {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .community-intro-footer {flex-wrap:wrap;gap:9px}
+ .community-intro-footer strong {flex-basis:100%;order:2}
+ .community-intro-footer button {margin-left:auto}
+ .desktop-only {display:none}
+}
+
+/* Dropdown panels expand in document flow: they push page content down, never cover it. */
+.app > header {overflow:visible !important}
+.app > header > .app-top-navigation {overflow:visible !important;min-height:0 !important}
+.app-top-navigation-scroll {display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 12px;overflow:visible !important;min-height:44px}
+.app-nav-group {position:static;display:block;flex:0 0 auto}
+.app-nav-group[open] {display:grid;grid-template-columns:minmax(0,1fr);flex:1 0 100%;width:100%;min-width:0}
+.app-nav-group > summary {min-height:43px}
+.app-nav-dropdown,.app-nav-group.admin .app-nav-dropdown {
+ position:static;grid-column:1/-1;width:100%;max-height:none;overflow:visible;
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+ margin:0 0 12px;padding:12px;border-radius:12px;
+ border:1px solid rgba(168,158,230,.25);background:rgba(12,16,38,.97);
+ box-shadow:0 12px 28px rgba(0,0,0,.2);backdrop-filter:blur(18px)
+}
+.app-nav-dropdown-heading {grid-column:1/-1}
+.app-dropdown-item {min-width:0}
+@media(max-width:760px) {
+ .app-top-navigation-scroll {gap:0 4px}
+ .app-nav-group[open] {flex-basis:100%}
+ .app-nav-dropdown,.app-nav-group.admin .app-nav-dropdown {grid-template-columns:1fr}
+ .app-nav-dropdown-heading {grid-column:1}
+}
