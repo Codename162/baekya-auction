@@ -307,3 +307,110 @@
   .auction-playerhead { align-items: center; }
   .bid-controls { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* BAEKYA layout polish: prevent text, controls, lists and cards from colliding. */
+*,*::before,*::after {box-sizing:border-box}
+html,body,#root,.app {width:100%;max-width:100%;min-width:320px}
+body {overflow-x:hidden}
+.app {overflow-x:clip}
+.app :where(main,section,article,aside,header,footer,div,form,fieldset) {min-width:0}
+.app :where(h1,h2,h3,h4,h5,p,span,strong,small,label,a,li,td,th,summary) {
+  overflow-wrap:anywhere;word-break:normal
+}
+.app :where(h1,h2,h3,h4,p) {max-width:100%;line-height:1.45}
+.app :where(p) {margin-block:6px 10px;line-height:1.7}
+.app :where(small) {line-height:1.5}
+.app .main {
+  width:min(100%,1320px);max-width:100%;margin-inline:auto;
+  padding:clamp(16px,2.2vw,30px) clamp(12px,2.5vw,32px) 48px;
+  display:flex;flex-direction:column;gap:18px
+}
+.app .main > * {width:100%;max-width:100%;min-width:0}
+.app .main > .hero {
+  display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;
+  gap:14px 22px;padding:clamp(18px,2.4vw,28px);
+  margin:0;border-radius:18px
+}
+.app .hero > div {flex:1 1 260px;min-width:0}
+.app .hero h2 {margin:5px 0 8px;font-size:clamp(22px,3vw,30px);line-height:1.25;letter-spacing:-.025em}
+.app .hero p {max-width:760px;margin:0;line-height:1.7}
+.app :where(.panel,.card,.settings-section,.settings-grid .stat,.stat,.community-intro-section) {
+  min-width:0;max-width:100%;overflow-wrap:anywhere
+}
+.app .panel {padding:clamp(13px,1.7vw,20px);margin:0}
+.app :where(.panelhead,.section-heading,.profile-tools,.player-profiles-intro,.admin-settings-header,.dashboard-section-heading) {
+  display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;
+  gap:9px 14px;min-width:0;margin-bottom:12px
+}
+.app :where(.panelhead h2,.panelhead h3,.section-heading h2,.section-heading h3) {
+  min-width:0;margin:0;line-height:1.35
+}
+.app :where(.grid,.stats,.stat-grid,.settings-grid,.admin-settings-grid,.team-roster-cards,.profile-grid,.hub-grid,.hub-shortcuts,.dashboard-space-grid,.game-space-grid,.profile-space-grid,.community-intro-cards,.community-game-links) {
+  min-width:0;max-width:100%;gap:clamp(8px,1.2vw,14px)
+}
+.app :where(.grid > *, .stats > *, .stat-grid > *, .settings-grid > *, .admin-settings-grid > *, .team-roster-cards > *, .profile-grid > *, .hub-grid > *, .hub-shortcuts > *, .dashboard-space-grid > *, .game-space-grid > *, .profile-space-grid > *, .community-intro-cards > *, .community-game-links > *) {
+  min-width:0;max-width:100%
+}
+.app :where(.settings-grid,.admin-settings-grid,.team-roster-cards,.community-intro-cards) {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))
+}
+.app :where(.stat strong,.stat span,.panel p,.panel label,.room-selection-card-info,.auction-player-identity,.roster-card,.profile-card) {
+  min-width:0;overflow-wrap:anywhere
+}
+.app :where(.room-selection-card,.roster-card,.auction-player-identity,.team-roster-cards > *, .profile-grid > *) {
+  max-width:100%;min-width:0
+}
+.app :where(.room-selection-card,.balance-player,.auction-playerhead,.auction-player-identity,.buttonrow,.form-row,.field-row) {
+  flex-wrap:wrap;gap:8px
+}
+.app :where(button,.btn,input,select,textarea) {max-width:100%;min-width:0}
+.app :where(button,.btn) {line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.app :where(input,select,textarea) {width:100%;min-width:0}
+.app :where(.buttonrow,.actions,.head-actions,.admin-actions,.bid-controls) {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px
+}
+.app :where(.buttonrow > *, .actions > *, .head-actions > *, .admin-actions > *) {min-width:0}
+.app :where(.table-wrap,.table-scroll,.overflow-x-auto,.hub-table-wrap) {
+  width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch
+}
+.app table {width:100%;border-collapse:separate;border-spacing:0}
+.app th,.app td {padding:10px 12px;line-height:1.5;vertical-align:middle}
+.app :where(.pill,.badge,.status,.tag) {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.app .app-top-navigation-scroll {min-width:0;max-width:100%}
+.app .app-nav-dropdown {min-width:0}
+.app .app-dropdown-item {min-width:0;white-space:normal}
+.app .app-dropdown-item span,.app .app-dropdown-item small {display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.app .head-actions {min-width:0;max-width:100%}
+.app .brand {min-width:0;max-width:100%}
+.app .brand h1 {white-space:normal;overflow-wrap:normal}
+.app .brand p {white-space:normal}
+.app .baekya-community-intro {width:100%;max-width:100%;min-width:0}
+.app .community-intro-hero {min-width:0;max-width:100%;flex-wrap:wrap}
+.app .community-intro-copy {min-width:0;max-width:100%}
+.app .community-intro-emblem {flex-shrink:1}
+.app .community-intro-cards article {min-width:0;overflow-wrap:anywhere}
+.app .community-intro-footer {min-width:0;flex-wrap:wrap}
+.app .community-intro-footer strong {min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px) {
+ .app .main {gap:14px;padding:14px 12px 30px}
+ .app .main > .hero {padding:17px 15px;border-radius:14px}
+ .app .panel {padding:13px}
+ .app :where(.settings-grid,.admin-settings-grid,.team-roster-cards,.community-intro-cards) {grid-template-columns:minmax(0,1fr)}
+ .app .community-intro-cards {grid-template-columns:minmax(0,1fr)}
+ .app .community-intro-hero {gap:18px}
+ .app .community-intro-emblem {margin-inline:auto}
+ .app :where(.panelhead,.section-heading,.profile-tools,.player-profiles-intro,.admin-settings-header,.dashboard-section-heading) {align-items:flex-start}
+ .app :where(.buttonrow,.actions,.head-actions,.admin-actions) {width:100%}
+ .app :where(.buttonrow > button,.actions > button) {flex:1 1 auto}
+}
+@media(max-width:420px) {
+ .app .main {padding-inline:9px}
+ .app .hero h2 {font-size:22px}
+ .app :where(.panel,.settings-section) {border-radius:12px}
+ .app .app-top-navigation-scroll {gap:0 2px}
+ .app .app-nav-group > summary {padding-inline:8px;font-size:11px}
+ .app .app-nav-dropdown {padding:9px}
+ .app .head-actions .btn {padding:7px 9px}
+}
