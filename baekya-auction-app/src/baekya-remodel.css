@@ -612,18 +612,7 @@ thead th{background:#11182b}
     font-size: 11px;
   }
   .baekya-top-navigation .feature-tab svg { width: 15px; height: 15px; }
-  .baekya-top-navigation .nav-search {
-    order: 2;
-    flex: 0 0 38px;
-    width: 38px;
-    min-width: 38px;
-    height: 38px;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-  }
-  .baekya-top-navigation .nav-search input,
-  .baekya-top-navigation .nav-search button { display: none; }
+  .baekya-top-navigation .nav-search { display: none; }
   .baekya-top-navigation .admin-navigation {
     order: 3;
     flex: 0 0 auto;
