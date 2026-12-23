@@ -832,3 +832,53 @@ thead th{background:#11182b}
   .site-topbar .admin-navigation { display: none; }
   .baekya-announcement { min-height: 27px; font-size: 10px; }
 }
+
+
+/* Final single-row header: brand, navigation, search and account actions. */
+.site-topbar > header {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 0 16px;
+}
+.site-topbar .navigation-area {
+  order: 2;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: auto;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.site-topbar .navigation-area .nav-search { order: 2; flex: 0 1 230px; min-width: 145px; margin-left: auto; }
+.site-topbar .navigation-area nav.feature-tabs { order: 1; flex: 1 1 auto; min-width: 0; }
+.site-topbar .head-actions { order: 3; margin-left: 0; }
+.site-topbar .brand { order: 1; }
+.site-topbar .feature-tab { padding-left: 8px; padding-right: 8px; }
+.site-topbar .feature-tab span { font-size: 12px; }
+.baekya-announcement { min-height: 28px; }
+@media (max-width: 1120px) {
+  .site-topbar > header { gap: 8px; padding: 0 10px; }
+  .site-topbar .navigation-area { gap: 4px; }
+  .site-topbar .navigation-area .nav-search { flex-basis: 150px; min-width: 120px; }
+  .site-topbar .feature-tab { padding-left: 6px; padding-right: 6px; }
+  .site-topbar .feature-tab span { font-size: 10px; }
+}
+@media (max-width: 760px) {
+  .site-topbar > header { flex-wrap: wrap; gap: 5px; padding: 6px 8px; }
+  .site-topbar .navigation-area { order: 3; flex: 1 1 100%; width: 100%; min-height: 40px; }
+  .site-topbar .navigation-area nav.feature-tabs { flex: 1 1 100%; width: 100%; }
+  .site-topbar .navigation-area .nav-search { display: none; }
+  .site-topbar .head-actions { margin-left: auto; }
+  .site-topbar .feature-tab { min-height: 40px; }
+}
