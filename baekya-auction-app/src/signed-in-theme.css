@@ -1,0 +1,200 @@
+/* Signed-in BAEKYA surfaces share the public landing page's midnight-violet design language. */
+.app {
+  --intro-bg:#090911;
+  --intro-panel:#12121e;
+  --intro-line:rgba(195,185,255,.13);
+  --intro-text:#f4f1ff;
+  --intro-muted:#a7a2bb;
+  --intro-accent:#b9aaff;
+  min-height:100vh;
+  color:var(--intro-text);
+  background:
+    radial-gradient(ellipse at 75% 0%,rgba(95,73,164,.16),transparent 34%),
+    radial-gradient(ellipse at 12% 42%,rgba(68,57,115,.08),transparent 36%),
+    #090911;
+}
+.app .site-topbar {
+  position:sticky;
+  top:0;
+  z-index:50;
+  background:rgba(8,9,17,.92);
+  border-bottom:1px solid var(--intro-line);
+  box-shadow:0 12px 34px rgba(0,0,0,.2);
+  backdrop-filter:blur(18px);
+}
+.app .site-topbar > header {
+  width:100%;
+  max-width:1380px;
+  min-height:72px;
+  margin:0 auto;
+  padding:0 clamp(16px,3vw,36px);
+  display:flex;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:clamp(10px,1.8vw,26px);
+}
+.app .site-topbar .brand { order:1; flex:0 0 auto; gap:10px; }
+.app .site-topbar .brand-moon {
+  width:38px;height:38px;border:0;border-radius:50%;
+  background:radial-gradient(circle at 38% 34%,#d9d0ff 0,#8874c9 34%,#28213e 72%);
+  box-shadow:0 0 26px rgba(176,157,255,.2);
+}
+.app .site-topbar .brand-moon img { width:100%;height:100%;object-fit:contain; }
+.app .site-topbar .brand h1 { margin:0;color:#f4f1ff;font-size:15px;letter-spacing:.17em;font-weight:850; }
+.app .site-topbar .brand h1 span { color:#b9aaff; }
+.app .site-topbar .brand p { margin:2px 0 0;color:#a7a2bb;font-size:9px;letter-spacing:.07em; }
+.app .site-topbar > header > .app-primary-nav {
+  order:2;
+  flex:1 1 auto;
+  width:auto;
+  min-width:0;
+  max-width:none;
+  min-height:54px;
+  margin:0;
+  padding:0;
+  display:flex;
+  align-items:center;
+  overflow:hidden;
+  border:0;
+  border-radius:0;
+  border-top:0;
+  background:transparent;
+  box-shadow:none;
+}
+.app .app-primary-nav .app-primary-nav-scroll {
+  display:flex;align-items:center;gap:clamp(2px,.45vw,7px);
+  width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;
+  padding:8px 0;scrollbar-width:none;
+}
+.app .app-primary-nav .app-primary-nav-scroll::-webkit-scrollbar { display:none; }
+.app .app-primary-nav .app-nav-link {
+  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:36px;padding:8px clamp(7px,.8vw,12px);
+  border:1px solid transparent;border-radius:8px;background:transparent;
+  color:#c5c0d8;font-size:11px;font-weight:650;white-space:nowrap;
+}
+.app .app-primary-nav .app-nav-link svg { width:14px;height:14px;color:#a99acb; }
+.app .app-primary-nav .app-nav-link:hover { color:#fff;background:rgba(185,170,255,.08);border-color:rgba(195,185,255,.12); }
+.app .app-primary-nav .app-nav-link.active {
+  color:#fff;background:rgba(135,112,224,.15);
+  border-color:rgba(191,177,255,.28);box-shadow:inset 0 -2px #b9aaff;
+}
+.app .app-primary-nav .app-nav-link.active svg { color:#d4caff; }
+.app .app-primary-nav .app-nav-link.admin { color:#d7caff; }
+.app .app-primary-nav .app-nav-divider { height:20px;background:var(--intro-line);margin:0 3px; }
+.app .site-topbar > header > .head-actions {
+  order:3;flex:0 0 auto;display:flex;align-items:center;gap:6px;margin-left:0;min-height:54px;
+}
+.app .site-topbar .head-actions > .pill {
+  max-width:150px;padding:7px 10px;border:1px solid var(--intro-line);
+  border-radius:999px;background:rgba(255,255,255,.035);
+  color:#d8d1ec;font-size:10px;
+}
+.app .site-topbar .head-actions .btn {
+  min-height:34px;padding:7px 9px;border:1px solid var(--intro-line);
+  border-radius:8px;background:rgba(255,255,255,.035);color:#ded9ef;
+}
+.app .site-topbar .head-actions .btn:hover { border-color:rgba(185,170,255,.4);background:rgba(135,112,224,.12); }
+.app .site-topbar .head-actions .btn svg { width:14px;height:14px; }
+.app .site-topbar .baekya-announcement {
+  min-height:30px;padding:5px 16px;
+  border-top:1px solid rgba(195,185,255,.07);
+  background:rgba(18,18,30,.88);color:#c8c0dd;
+  font-size:10px;font-weight:600;
+}
+.app .main {
+  width:100%;max-width:1380px;margin:0 auto;
+  padding:34px clamp(16px,3vw,36px) 68px;
+}
+.app .hero {
+  margin:0 0 24px;padding:0 0 22px;
+  border-bottom:1px solid var(--intro-line);
+}
+.app .hero .eyebrow,.app .eyebrow,.app .navigation-kicker {
+  color:#b9aaff;font-size:10px;letter-spacing:.17em;font-weight:800;
+}
+.app .hero h2 {
+  margin:10px 0 7px;color:#f4f1ff;
+  font-size:clamp(27px,3.2vw,39px);line-height:1.2;letter-spacing:-.045em;
+}
+.app .hero .muted,.app .muted { color:#a7a2bb; }
+.app .panel,.app .stat,.app .hub-card,.app .hub-shortcut,.app .dashboard-action,
+.app .team,.app .playerrow,.app .spectator-event,.app .balance-team,
+.app .admin-tools,.app .settings-section,.app .member-accounts {
+  border:1px solid var(--intro-line);
+  border-radius:13px;
+  background:linear-gradient(145deg,rgba(29,26,45,.92),rgba(16,16,27,.96));
+  box-shadow:0 14px 38px rgba(0,0,0,.16);
+}
+.app .panel { padding:18px; }
+.app .panel:hover,.app .hub-card:hover,.app .dashboard-action:hover {
+  border-color:rgba(185,170,255,.32);
+}
+.app .stat { padding:17px;border-radius:12px; }
+.app .stat-icon,.app .hub-shortcut>svg:first-child { color:#b9aaff; }
+.app .stat small,.app .stat span,.app .panel p,.app .hub-card p { color:#a7a2bb; }
+.app .auction {
+  border-color:rgba(185,170,255,.3);
+  background:radial-gradient(circle at 90% 0%,rgba(185,170,255,.12),transparent 42%),linear-gradient(135deg,#29223e,#151522);
+}
+.app .hub-hero,.app .dashboard-welcome {
+  border:1px solid rgba(185,170,255,.2);border-radius:14px;
+  background:radial-gradient(circle at 85% 10%,rgba(185,170,255,.14),transparent 38%),linear-gradient(120deg,#211b32,#12121e 72%);
+}
+.app .hub-tab,.app .hub-shortcut,.app .hub-balance-team,.app .team,.app .playerrow {
+  border-color:var(--intro-line);background:rgba(10,10,18,.62);color:#eeeaff;
+}
+.app .hub-tab.active { background:rgba(135,112,224,.2);border-color:rgba(185,170,255,.42);color:#fff; }
+.app .field,.app label { color:#c9c2d8; }
+.app .field input,.app .field select,.app .field textarea,
+.app .room-picker select,.app .nickname-editor input,.app .score-input input,
+.app input,.app select,.app textarea {
+  background:#0c0b15;border:1px solid rgba(195,185,255,.18);
+  border-radius:8px;color:#f4f1ff;
+}
+.app input:focus,.app select:focus,.app textarea:focus {
+  outline:0;border-color:#b9aaff;box-shadow:0 0 0 3px rgba(185,170,255,.12);
+}
+.app input::placeholder,.app textarea::placeholder { color:#77718b; }
+.app .btn { border-radius:8px;border-color:rgba(195,185,255,.2);background:rgba(255,255,255,.04);color:#e8e2f6; }
+.app .btn:hover { border-color:rgba(185,170,255,.5);background:rgba(135,112,224,.12); }
+.app .btn.primary {
+  border:0;background:linear-gradient(120deg,#7662c7,#9b86e9);
+  color:#fff;box-shadow:0 8px 22px rgba(100,79,174,.2);
+}
+.app .pill,.app .status { border:1px solid var(--intro-line);background:rgba(255,255,255,.04);color:#d8d1e8; }
+.app .status.live { border-color:rgba(118,217,177,.3);color:#9ce8c7;background:rgba(22,69,52,.2); }
+.app .empty { border:1px dashed rgba(195,185,255,.2);border-radius:12px;background:rgba(12,11,21,.65);color:#a7a2bb; }
+.app .alert { border-color:rgba(241,138,167,.3);background:rgba(90,36,54,.22); }
+.app .success { border-color:rgba(118,217,177,.3);background:rgba(22,69,52,.2); }
+.app table { color:#eeeaff; }
+.app thead th { background:#191526;color:#b9aaff;border-bottom:1px solid var(--intro-line); }
+.app td { color:#ded8ed;border-bottom:1px solid rgba(195,185,255,.08); }
+.app tr:hover td { background:rgba(185,170,255,.045); }
+.app .hub-table-wrap,.app .table-wrap,.app .overflow-x-auto { border-color:var(--intro-line); }
+.app .hub-shortcut:hover,.app .hub-tab:hover { border-color:rgba(185,170,255,.4); }
+.app .hub-gap { background:rgba(255,255,255,.06); }
+.app .login,.app .setup { background:#12121e;color:#f4f1ff;border-color:var(--intro-line); }
+.app :focus-visible { outline:2px solid #c8bdff;outline-offset:3px; }
+@media(max-width:1100px) {
+  .app .site-topbar > header { gap:8px;padding:0 14px; }
+  .app .site-topbar .brand p { display:none; }
+  .app .site-topbar .brand h1 { font-size:13px; }
+  .app .app-primary-nav .app-nav-link { padding:7px 7px;font-size:10px; }
+  .app .site-topbar .head-actions > .pill { display:none; }
+}
+@media(max-width:760px) {
+  .app .site-topbar > header { min-height:0;flex-wrap:wrap;gap:0 8px;padding:0 12px; }
+  .app .site-topbar > header > .brand { min-height:54px; }
+  .app .site-topbar > header > .head-actions { min-height:54px;margin-left:auto; }
+  .app .site-topbar > header > .app-primary-nav {
+    order:4;flex:1 1 100%;width:100%;min-height:42px;
+    margin:0;padding:0;border-top:1px solid rgba(195,185,255,.1);
+  }
+  .app .app-primary-nav .app-primary-nav-scroll { padding:5px 0;gap:2px; }
+  .app .app-primary-nav .app-nav-link { min-height:32px;padding:6px 9px;font-size:10px; }
+  .app .site-topbar .baekya-announcement { display:none; }
+  .app .main { padding:25px 14px 44px; }
+  .app .hero { margin-bottom:18px;padding-bottom:16px; }
+  .app .panel { padding:14px; }
+}
