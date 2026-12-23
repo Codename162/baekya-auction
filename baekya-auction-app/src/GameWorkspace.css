@@ -42,3 +42,18 @@
 .game-space-info button{display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--game-accent) 35%,transparent);border-radius:9px;background:var(--game-glow);color:var(--game-accent);font-size:11px;font-weight:800}
 @media(max-width:720px){.game-space-hero{min-height:230px}.game-space-orbit{right:-100px;opacity:.6}.game-space-mark{width:76px;height:76px;border-radius:19px}.game-space-mark strong{font-size:15px}.game-space-mark small{font-size:7px}.game-space-mark svg{width:20px}.game-space-section-head{align-items:flex-start;flex-direction:column}.game-space-bottom{grid-template-columns:1fr}}
 @media(max-width:520px){.game-space{gap:16px}.game-space-hero{padding:20px 17px;align-items:flex-end}.game-space-mark{position:absolute;right:17px;top:18px;width:58px;height:58px;gap:3px;opacity:.85}.game-space-mark strong{font-size:12px}.game-space-mark small{font-size:6px}.game-space-copy{max-width:100%}.game-space-eyebrow{font-size:8px}.game-space-index{margin-top:26px}.game-space-hero h1{font-size:30px}.game-space-description{font-size:11px;padding-right:3px}.game-space-tags span{font-size:9px;padding:6px 8px}.game-space-actions{grid-template-columns:1fr;gap:8px}.game-space-action{min-height:72px;padding:12px}.game-space-info{padding:16px}}
+
+.game-space-room-list{display:grid;gap:9px}
+.game-space-room{display:flex;align-items:center;gap:12px;min-width:0;padding:13px 14px;border:1px solid #aeb8e522;border-radius:13px;background:linear-gradient(145deg,#151d31,#0d1425)}
+.game-space-room-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border:1px solid color-mix(in srgb,var(--game-accent) 30%,transparent);border-radius:11px;background:var(--game-glow);color:var(--game-accent)}
+.game-space-room-copy{display:grid;gap:4px;min-width:0;flex:1}
+.game-space-room-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.game-space-room-copy small{color:#9fa8c2;font-size:10px}
+.game-space-room-status{padding:5px 8px;border:1px solid #aeb8e522;border-radius:99px;color:#b9bfd4;font-size:9px;white-space:nowrap}
+.game-space-room-status.is-live{border-color:#76d9b155;background:#16453455;color:#a9edcf}
+.game-space-room>button{display:inline-flex;align-items:center;gap:6px;flex:none;padding:8px 10px;border:1px solid color-mix(in srgb,var(--game-accent) 32%,transparent);border-radius:9px;background:var(--game-glow);color:var(--game-accent);font-size:10px;font-weight:800}
+.game-space-room-empty{display:grid;justify-items:center;gap:7px;padding:27px 18px;border:1px dashed #aeb8e533;border-radius:14px;background:#0d142580;color:#aab1ca;text-align:center}
+.game-space-room-empty>svg{color:var(--game-accent)}
+.game-space-room-empty strong{color:#e3e5f5;font-size:12px}
+.game-space-room-empty span{font-size:10px;line-height:1.6}
+@media(max-width:520px){.game-space-room{gap:8px;padding:10px}.game-space-room-icon{width:32px;height:32px}.game-space-room-copy strong{font-size:11px}.game-space-room-status{display:none}.game-space-room>button{padding:7px 8px}}
