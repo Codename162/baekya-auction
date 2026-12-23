@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
-import { calculateTeamScore, SCORING_RULES, positionScore, gameCountPenalty, lifetimeGameAdvantage } from './destructionScoring.js';
+import { calculateTeamScore, SCORING_RULES, positionScore } from './destructionScoring.js';
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
 import { balanceDestructionTeams } from './destructionTeamBalancer.js';
 import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
@@ -131,8 +131,6 @@ export default function DestructionOperations({ supabase, session, profile, even
         riot_id: member.riot_id,
         tier: registration?.tier || member.tier,
         peakTier: registration?.peak_tier || member.peak_tier,
-        games: registration?.current_season_solo_games ?? member.current_season_solo_games,
-        lifetimeGames: registration?.lifetime_solo_games ?? member.lifetime_solo_games ?? 0,
         preferredPositions: registration?.preferred_positions || [],
       };
     }));
@@ -229,12 +227,8 @@ export default function DestructionOperations({ supabase, session, profile, even
     candidates.forEach(row => {
       const effectiveTier = row.peak_tier || row.tier;
       const averageBaseScore = ['TOP','JUNGLE','MID','ADC','SUPPORT'].reduce((sum, position) => sum + (positionScore(effectiveTier, position) || 0), 0) / 5;
-      const games = Number(row.current_season_solo_games ?? 0);
-      const gamePenalty = gameCountPenalty(effectiveTier, games);
-      const lifetimeGames = Number(row.lifetime_solo_games ?? 0);
-      const gameAdvantage = lifetimeGameAdvantage(lifetimeGames);
-      const averageScore = averageBaseScore + gamePenalty - gameAdvantage;
-      if (!averageBaseScore || gamePenalty === null) {
+      const averageScore = averageBaseScore;
+      if (!averageBaseScore) {
         unverified.push(row.riot_id || row.id);
         return;
       }
@@ -247,10 +241,6 @@ export default function DestructionOperations({ supabase, session, profile, even
         peakTier: row.peak_tier,
         score: averageScore,
         baseScore: averageBaseScore,
-        gamePenalty,
-        gameAdvantage,
-        lifetimeGames,
-        games,
         preferredPositions: row.preferred_positions || [],
         partyId: party?.partyId || null,
         partyName: party?.partyName || '',
@@ -568,7 +558,7 @@ export default function DestructionOperations({ supabase, session, profile, even
           <span><strong>{balanceDraft.teamCount}팀</strong><small>자동 구성</small></span>
           <span><strong>{balanceDraft.scoreSpread}점</strong><small>팀 점수 차이</small></span>
           <span><strong>{balanceDraft.eligibleTeams}/{balanceDraft.teamCount}</strong><small>100점 이하 팀</small></span>
-          {balanceDraft.unverifiedCount > 0 && <span><strong>{balanceDraft.unverifiedCount}명</strong><small>티어·판수 확인 필요</small></span>}
+          {balanceDraft.unverifiedCount > 0 && <span><strong>{balanceDraft.unverifiedCount}명</strong><small>티어 확인 필요</small></span>}
         </div>
         <div className="destruction-ai-team-grid">
           {balanceDraft.teams.map(team => <article className="destruction-ai-team" key={team.teamNumber}>
@@ -576,11 +566,11 @@ export default function DestructionOperations({ supabase, session, profile, even
             {team.members.map(member => <div className="destruction-ai-member" key={member.id}>
               <span className="destruction-ai-role">{({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서폿' })[member.assignedPosition]}</span>
               <span className="grow"><strong>{member.name}</strong><small>{member.partyName ? `파티 · ${member.partyName}` : '개인 참가'}{member.positionPreferenceMatched ? ' · 희망 포지션 반영' : ' · 포지션 조정'}</small></span>
-              <strong>{member.baseScore} + {member.gamePenalty} - {member.gameAdvantage} = {member.score}점</strong><small>{member.games}판 · 시즌 패널티 / 누적 {member.lifetimeGames}판 어드밴티지</small>
+              <strong>{member.score}점</strong>
             </div>)}
           </article>)}
         </div>
-        <p className="tiny">모집 마감 후 모든 팀이 100점 이하이고 참가 정보가 확인되면 확정할 수 있습니다. 기존 파티원은 함께 유지되며, 확정 시 파티 명단이 AI 팀으로 전환됩니다. 개인 점수는 통합 티어·배정 포지션 점수에 이번 시즌 공통 패널티를 더하고, 전체 누적 솔로 랭크 판수 어드밴티지를 차감해 계산합니다.</p>
+        <p className="tiny">모집 마감 후 모든 팀이 100점 이하이고 참가 정보가 확인되면 확정할 수 있습니다. 기존 파티원은 함께 유지되며, 확정 시 파티 명단이 AI 팀으로 전환됩니다. 개인 점수는 시즌 최고 티어의 배정 포지션 점수만으로 계산합니다. 랭크 판수는 점수에 반영하지 않습니다.</p>
       </>}
     </section>}
 
@@ -675,19 +665,7 @@ export default function DestructionOperations({ supabase, session, profile, even
       <div className="destruction-tier-points">
         {Object.entries(SCORING_RULES.positionPoints).map(([tier, values]) => <div className="field" key={tier}><strong>{SCORING_RULES.tierLabels[tier]}</strong><span>{values.join(' · ')}</span></div>)}
       </div>
-      <div className="destruction-game-penalties">
-        <strong>모든 티어 공통 · 이번 시즌 솔로 랭크 판수 패널티</strong>
-        <p className="tiny">일반 게임·자유 랭크·칼바람 제외. 모든 티어에 동일하게 적용합니다.</p>
-        <div className="destruction-penalty-table">
-          <div className="destruction-penalty-row"><strong>공통 패널티</strong>{['0~9판 +4점','10~24판 +3점','25~49판 +2점','50~99판 +1점','100판 이상 0점'].map((label,index)=><span key={index}>{label}</span>)}</div>
-        </div>
-        <strong>전체 누적 솔로 랭크 판수 어드밴티지</strong>
-        <div className="destruction-penalty-table">
-          <div className="destruction-penalty-row"><strong>500~999판</strong><span>-1점</span></div>
-          <div className="destruction-penalty-row"><strong>1,000판 이상</strong><span>-2점</span></div>
-        </div>
-      </div>
-      <p className="tiny">최종 개인 점수 = 통합 티어의 배정 포지션 점수 + 이번 시즌 판수 패널티 - 전체 누적 솔로 랭크 판수 어드밴티지. 5인 팀 총합 100점 이하 승인 가능, 초과 시 승인 불가.</p>
+      <p className="tiny">최종 개인 점수 = 시즌 최고 티어의 배정 포지션 점수. 랭크 판수에 따른 가산·감점은 적용하지 않습니다. 5인 팀 총합 100점 이하 승인 가능, 초과 시 승인 불가.</p>
     </section>}
 
     {isAdmin && <section className="destruction-create destruction-discipline">
