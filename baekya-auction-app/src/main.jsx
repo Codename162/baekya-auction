@@ -930,8 +930,12 @@ function CommunityIntro({ onNavigate }) {
     <div className="community-intro-section"><div className="community-intro-heading"><span>ABOUT BAEKYA</span><h3>백야를 소개합니다</h3><p>처음 방문한 멤버도 편하게 어울릴 수 있는 공간을 지향합니다.</p></div>
       <div className="community-intro-cards"><article><div className="community-card-icon"><UsersRound/></div><h4>함께하는 친목</h4><p>게임을 함께 즐기고, 자연스럽게 대화하며 새로운 인연을 만들어 보세요.</p></article><article><div className="community-card-icon"><Swords/></div><h4>다양한 게임</h4><p>여러 게임의 파티와 내전을 열어 멤버들과 함께 플레이할 수 있습니다.</p></article><article><div className="community-card-icon"><Trophy/></div><h4>이벤트와 대회</h4><p>커뮤니티 이벤트와 대회에 참여하고 함께한 순간을 기록해 보세요.</p></article></div>
     </div>
-    <div className="community-intro-section community-games-section"><div className="community-intro-heading"><span>PLAY TOGETHER</span><h3>백야에서 만날 수 있는 게임</h3><p>관심 있는 게임 공간을 선택해 관련 기능을 둘러보세요.</p></div>
-      <div className="community-game-links"><button onClick={() => onNavigate('game-lol')}><Swords/><span>리그 오브 레전드</span><small>내전 · 멸망전</small></button></div>
+    <div className="community-intro-section community-guide-section"><div className="community-intro-heading"><span>GETTING STARTED</span><h3>백야 이용 안내</h3><p>처음 오셨다면 아래 순서대로 백야를 이용해 보세요.</p></div>
+      <div className="community-intro-cards">
+        <article><div className="community-card-icon"><UsersRound/></div><h4>내 프로필 설정</h4><p>사용할 닉네임과 게임 정보를 등록하고 나를 소개해 보세요.</p><button type="button" className="community-guide-link" onClick={() => onNavigate('account')}>프로필 설정하기 <span>→</span></button></article>
+        <article><div className="community-card-icon"><Swords/></div><h4>함께할 멤버 찾기</h4><p>백야 멤버들과 소통하고 함께 플레이할 사람들을 만나보세요.</p><button type="button" className="community-guide-link" onClick={() => onNavigate('profiles')}>멤버 둘러보기 <span>→</span></button></article>
+        <article><div className="community-card-icon"><Trophy/></div><h4>내전과 이벤트 참여</h4><p>모집 중인 내전과 커뮤니티 이벤트에 참여해 즐거운 시간을 보내세요.</p><button type="button" className="community-guide-link" onClick={() => onNavigate('matchmaking')}>참여하러 가기 <span>→</span></button></article>
+      </div>
     </div>
     <div className="community-intro-footer"><span>BAEKYA COMMUNITY</span><strong>좋은 사람들과, 좋은 게임을.</strong><button type="button" className="btn ghost" onClick={() => onNavigate('profiles')}>멤버 둘러보기 <UsersRound size={15}/></button></div>
   </section>;
