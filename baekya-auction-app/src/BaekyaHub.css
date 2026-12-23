@@ -24,3 +24,28 @@
 .baekya-hub .hub-event-dot{box-shadow:0 0 12px rgba(168,148,255,.25)}
 @media(max-width:760px){.baekya-hub .hub-hero{align-items:flex-start;flex-direction:column}.baekya-hub .hub-hero-actions{width:100%;justify-content:space-between}.baekya-hub .hub-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.baekya-hub .hub-grid{grid-template-columns:1fr}.baekya-hub .hub-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.baekya-hub{gap:12px}.baekya-hub .hub-hero{padding:17px}.baekya-hub .hub-tabs{margin-right:-2px}.baekya-hub .hub-tab{padding:9px 11px}.baekya-hub .hub-shortcuts{grid-template-columns:1fr}.baekya-hub .hub-metrics .stat{padding:13px}}
+
+/* Member directory, points leaderboard and match history */
+.baekya-hub .hub-member-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:11px;margin-top:14px}
+.baekya-hub .hub-member-card{min-width:0;padding:14px;border:1px solid rgba(195,185,255,.14);border-radius:13px;background:linear-gradient(145deg,rgba(35,31,55,.78),rgba(15,18,30,.92))}
+.baekya-hub .hub-member-head{display:flex;align-items:center;gap:10px;min-width:0}
+.baekya-hub .hub-member-head img,.baekya-hub .hub-member-avatar{width:40px;height:40px;flex:none;border-radius:50%;object-fit:cover;background:#342e56;display:grid;place-items:center;color:#c9beff}
+.baekya-hub .hub-member-head div{display:grid;gap:3px;min-width:0}
+.baekya-hub .hub-member-head strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.baekya-hub .hub-member-head small,.baekya-hub .hub-member-games{font-size:10px;color:var(--hub-muted)}
+.baekya-hub .hub-member-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 9px;padding-top:10px;border-top:1px solid var(--hub-line);font-size:11px}
+.baekya-hub .hub-member-meta b{color:#d2c8ff;font-size:13px}
+.baekya-hub .hub-member-games{display:flex;flex-wrap:wrap;gap:5px}
+.baekya-hub .hub-member-games span{padding:5px 7px;border-radius:7px;background:#ffffff08;border:1px solid #ffffff0d}
+.baekya-hub .hub-privacy-note{margin-top:14px;padding-top:10px;border-top:1px solid var(--hub-line)}
+.baekya-hub .hub-match-records{display:grid;gap:8px;margin-top:12px}
+.baekya-hub .hub-match-record{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid var(--hub-line);border-radius:11px;background:#ffffff04}
+.baekya-hub .hub-match-record>div{display:grid;gap:5px;min-width:0}
+.baekya-hub .hub-match-record small{color:var(--hub-muted);font-size:10px}
+.baekya-hub .hub-match-record strong{font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.baekya-hub .hub-match-record strong b{color:#d2c8ff}
+.baekya-hub .hub-match-status{flex:none;padding:5px 8px;border-radius:99px;font-size:10px;border:1px solid #ffffff18}
+.baekya-hub .hub-match-status.confirmed{color:#8ce2bd;border-color:#8ce2bd35;background:#8ce2bd0c}
+.baekya-hub .hub-match-status.pending{color:#f0d18b;border-color:#f0d18b35;background:#f0d18b0c}
+@media(max-width:520px){.baekya-hub .hub-match-record{align-items:flex-start;flex-direction:column}.baekya-hub .hub-member-grid{grid-template-columns:1fr 1fr}.baekya-hub .hub-member-card{padding:11px}}
+@media(max-width:380px){.baekya-hub .hub-member-grid{grid-template-columns:1fr}}
