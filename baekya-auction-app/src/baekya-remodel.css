@@ -623,3 +623,212 @@ thead th{background:#11182b}
   .baekya-top-navigation .admin-feature-tabs .feature-tab span { display: none; }
   .baekya-top-navigation .admin-feature-tabs .feature-tab svg { margin: 0; }
 }
+
+
+/* Reference-inspired compact top navigation bar. */
+.site-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  color: #f7f8ff;
+  background: #14295d;
+  border-bottom: 1px solid rgba(255,255,255,.13);
+  box-shadow: 0 5px 22px rgba(0,0,0,.22);
+}
+.site-topbar > header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 1600px;
+  min-height: 54px;
+  margin: 0 auto;
+  padding: 0 20px;
+  background: linear-gradient(90deg,#14275a,#1b326d 60%,#14275a);
+}
+.site-topbar .brand { flex: 0 0 auto; gap: 9px; min-width: max-content; }
+.site-topbar .brand-moon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: rgba(255,255,255,.08);
+}
+.site-topbar .brand-moon img { display: block; width: 25px; height: 25px; object-fit: contain; }
+.site-topbar .brand h1 { margin: 0; color: #fff; font-size: 16px; font-weight: 900; letter-spacing: -.045em; }
+.site-topbar .brand h1 span { color: #d8e5ff; }
+.site-topbar .brand p { display: none; }
+.site-topbar .head-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; margin-left: auto; }
+.site-topbar .head-actions > .pill { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-topbar .head-actions .btn {
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 9px;
+  color: #fff;
+  background: rgba(255,255,255,.07);
+}
+.site-topbar .navigation-area {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 1600px;
+  min-height: 46px;
+  margin: 0 auto;
+  padding: 0 18px;
+  border: 0;
+  border-top: 1px solid rgba(255,255,255,.08);
+  border-radius: 0;
+  background: #172d63;
+  box-shadow: none;
+}
+.site-topbar .navigation-heading { display: none; }
+.site-topbar .nav-search {
+  order: 3;
+  display: flex;
+  align-items: center;
+  flex: 0 1 260px;
+  min-width: 170px;
+  height: 34px;
+  margin: 0 0 0 auto;
+  padding: 0 8px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 9px;
+  background: #fff;
+  color: #7c8498;
+}
+.site-topbar .nav-search input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  border: 0;
+  outline: 0;
+  color: #25304b;
+  background: transparent;
+  font-size: 12px;
+}
+.site-topbar .nav-search button {
+  flex: 0 0 auto;
+  min-height: 27px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  background: #24458d;
+  font-size: 11px;
+  font-weight: 800;
+}
+.site-topbar nav.feature-tabs {
+  order: 1;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.site-topbar .nav-group { display: contents; }
+.site-topbar .nav-group[hidden] { display: none; }
+.site-topbar .nav-group-heading { display: none; }
+.site-topbar .nav-group-items { display: contents; }
+.site-topbar .feature-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: rgba(255,255,255,.82);
+  background: transparent;
+  white-space: nowrap;
+}
+.site-topbar .feature-tab svg { display: none; }
+.site-topbar .feature-tab span { color: inherit; font-size: 12px; font-weight: 750; }
+.site-topbar .feature-tab small { display: none; }
+.site-topbar .feature-tab:hover { transform: none; color: #fff; background: rgba(255,255,255,.07); }
+.site-topbar .feature-tab.active {
+  color: #fff;
+  border-bottom-color: #f1d43a;
+  background: rgba(255,255,255,.08);
+  box-shadow: none;
+}
+.site-topbar .feature-tab.active span { color: #fff; }
+.site-topbar .admin-navigation {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 0 0 8px;
+  border: 0;
+  border-left: 1px solid rgba(255,255,255,.16);
+  background: transparent;
+  box-shadow: none;
+}
+.site-topbar .admin-navigation-heading { display: none; }
+.site-topbar .admin-feature-tabs { display: flex; gap: 0; }
+.site-topbar .admin-feature-tabs .feature-tab { min-height: 46px; padding: 0 9px; }
+.site-topbar .nav-search-empty { display: none; }
+.baekya-announcement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 29px;
+  padding: 5px 14px;
+  color: #eef3ff;
+  background: #24449a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  text-align: center;
+}
+@media (max-width: 1100px) {
+  .site-topbar > header { gap: 10px; padding: 0 12px; }
+  .site-topbar .navigation-area { gap: 6px; padding: 0 8px; }
+  .site-topbar .feature-tab { padding: 0 7px; }
+  .site-topbar .feature-tab span { font-size: 11px; }
+  .site-topbar .nav-search { flex-basis: 190px; }
+}
+@media (max-width: 760px) {
+  .site-topbar { position: sticky; }
+  .site-topbar > header { flex-wrap: wrap; gap: 7px; min-height: 50px; padding: 7px 10px; }
+  .site-topbar .brand h1 { font-size: 14px; }
+  .site-topbar .head-actions { gap: 4px; }
+  .site-topbar .head-actions > .pill { display: none; }
+  .site-topbar .head-actions .btn { min-height: 32px; padding: 6px 7px; }
+  .site-topbar .navigation-area {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0;
+    min-height: 42px;
+    padding: 0 7px;
+    overflow: hidden;
+  }
+  .site-topbar nav.feature-tabs {
+    flex: 1 1 auto;
+    width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .site-topbar nav.feature-tabs::-webkit-scrollbar { display: none; }
+  .site-topbar .feature-tab { min-height: 42px; padding: 0 9px; }
+  .site-topbar .feature-tab span { font-size: 11px; }
+  .site-topbar .nav-search { display: none; }
+  .site-topbar .admin-navigation { display: none; }
+  .baekya-announcement { min-height: 27px; font-size: 10px; }
+}
