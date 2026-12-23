@@ -77,7 +77,18 @@ const GAME_SPACES = {
   }
 };
 
-export default function GameWorkspace({ gameKey, onNavigate }) {
+const GAME_ROOM_NAMES = {
+  lol: ['리그 오브 레전드', 'League of Legends', 'LOL'],
+  valorant: ['발로란트', 'VALORANT'],
+  overwatch: ['오버워치 2', '오버워치', 'Overwatch 2', 'Overwatch'],
+  steam: ['스팀', 'Steam'],
+  roblox: ['로블록스', 'Roblox'],
+  palworld: ['팰월드', 'Palworld']
+};
+
+const roomStatusLabel = status => ({ setup: '준비', running: '진행 중', paused: '일시정지', finished: '종료' }[status] || '상태 확인');
+
+export default function GameWorkspace({ gameKey, onNavigate, rooms = [] }) {
   const game = GAME_SPACES[gameKey] || GAME_SPACES.lol;
   return <section className={`game-space game-space-${game.tone}`}>
     <section className="game-space-hero">
@@ -99,6 +110,24 @@ export default function GameWorkspace({ gameKey, onNavigate }) {
           <span className="game-space-action-icon"><Icon size={20}/></span><span className="game-space-action-copy"><strong>{title}</strong><small>{detail}</small></span><ArrowRight size={16} className="game-space-arrow"/>
         </button>)}
       </div>
+    </section>
+
+    <section className="game-space-section game-space-rooms">
+      <div className="game-space-section-head">
+        <div><span>LIVE GAME ROOMS</span><h2>현재 ${game.name} 방</h2></div>
+        <p>이 게임으로 생성된 경매방을 바로 확인하고 입장할 수 있습니다.</p>
+      </div>
+      {gameRooms.length ? <div className="game-space-room-list">
+        {gameRooms.map(room => <article className="game-space-room" key={room.id}>
+          <span className="game-space-room-icon"><Gamepad2 size={18}/></span>
+          <span className="game-space-room-copy"><strong>{room.name}</strong><small>{room.room_type === 'balance' ? '팀 구성' : '선수 경매'} · {roomStatusLabel(room.status)}</small></span>
+          <span className={'game-space-room-status ' + (room.status === 'running' ? 'is-live' : '')}>{roomStatusLabel(room.status)}</span>
+          <button type="button" onClick={() => onNavigate(room.room_type === 'balance' ? 'balance' : 'auction', room.id)}>입장 <ArrowRight size={14}/></button>
+        </article>)}
+      </div> : <div className="game-space-room-empty">
+        <Gamepad2 size={20}/><strong>등록된 게임 방이 없습니다.</strong>
+        <span>새 방이 만들어지면 이곳에 표시됩니다. 현재 방 목록은 실시간으로 동기화됩니다.</span>
+      </div>}
     </section>
 
     <section className="game-space-bottom">
