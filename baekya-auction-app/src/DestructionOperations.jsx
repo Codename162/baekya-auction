@@ -227,7 +227,9 @@ export default function DestructionOperations({ supabase, session, profile, even
     candidates.forEach(row => {
       const effectiveTier = row.peak_tier || row.tier;
       const averageBaseScore = ['TOP','JUNGLE','MID','ADC','SUPPORT'].reduce((sum, position) => sum + (positionScore(effectiveTier, position) || 0), 0) / 5;
-      const lifetimeGames = Number(row.lifetime_solo_games ?? 0);\n      const gameAdvantage = lifetimeGameAdvantage(lifetimeGames);\n      const averageScore = averageBaseScore - gameAdvantage;
+      const lifetimeGames = Number(row.lifetime_solo_games ?? 0);
+      const gameAdvantage = lifetimeGameAdvantage(lifetimeGames);
+      const averageScore = averageBaseScore - gameAdvantage;
       if (!averageBaseScore) {
         unverified.push(row.riot_id || row.id);
         return;
@@ -240,7 +242,9 @@ export default function DestructionOperations({ supabase, session, profile, even
         tier: row.tier,
         peakTier: row.peak_tier,
         score: averageScore,
-        baseScore: averageBaseScore,\n        lifetimeGames,\n        gameAdvantage,
+        baseScore: averageBaseScore,
+        lifetimeGames,
+        gameAdvantage,
         preferredPositions: row.preferred_positions || [],
         partyId: party?.partyId || null,
         partyName: party?.partyName || '',
