@@ -483,3 +483,154 @@ thead th{background:#11182b}
  .navigation-area-collapsed .grouped-feature-tabs>.nav-group{flex-basis:min(78vw,258px)}
  .navigation-area-collapsed .admin-feature-tabs>.feature-tab{flex-basis:min(78vw,258px)}
 }
+
+
+/* Classic website navigation: a clear horizontal menu below the brand header. */
+.baekya-top-navigation {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border: 1px solid rgba(170, 158, 230, .2);
+  border-radius: 14px;
+  background: rgba(12, 17, 34, .96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+  backdrop-filter: blur(16px);
+}
+.baekya-top-navigation .navigation-heading {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+.baekya-top-navigation .navigation-heading > div { display: flex; align-items: center; gap: 7px; }
+.baekya-top-navigation .navigation-heading h3 { margin: 0; font-size: 13px; white-space: nowrap; }
+.baekya-top-navigation .navigation-kicker,
+.baekya-top-navigation .navigation-heading > p { display: none; }
+.baekya-top-navigation .nav-search {
+  order: 2;
+  flex: 0 0 190px;
+  min-width: 150px;
+  margin: 0 0 0 auto;
+}
+.baekya-top-navigation > nav.feature-tabs {
+  order: 1;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.baekya-top-navigation .nav-group {
+  display: contents;
+}
+.baekya-top-navigation .nav-group[hidden] { display: none; }
+.baekya-top-navigation .nav-group-heading { display: none; }
+.baekya-top-navigation .nav-group-items {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+}
+.baekya-top-navigation .feature-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 10px;
+  white-space: nowrap;
+  border-radius: 9px;
+}
+.baekya-top-navigation .feature-tab svg { width: 16px; height: 16px; }
+.baekya-top-navigation .feature-tab span { font-size: 12px; }
+.baekya-top-navigation .feature-tab small { display: none; }
+.baekya-top-navigation .admin-navigation {
+  flex: 0 0 auto;
+  margin: 0;
+  padding-left: 10px;
+  border-left: 1px solid rgba(170, 158, 230, .2);
+}
+.baekya-top-navigation .admin-navigation-heading { display: none; }
+.baekya-top-navigation .admin-feature-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.baekya-top-navigation .admin-feature-tabs .feature-tab {
+  min-height: 38px;
+  padding: 8px 9px;
+}
+@media (max-width: 1050px) {
+  .baekya-top-navigation { flex-wrap: wrap; gap: 8px; }
+  .baekya-top-navigation > nav.feature-tabs {
+    order: 3;
+    flex: 1 1 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 3px;
+    scrollbar-width: thin;
+  }
+  .baekya-top-navigation .nav-search { flex: 0 1 220px; }
+}
+@media (max-width: 760px) {
+  .baekya-top-navigation {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0 -2px 14px;
+    padding: 8px;
+    border-radius: 11px;
+  }
+  .baekya-top-navigation .navigation-heading { display: none; }
+  .baekya-top-navigation > nav.feature-tabs {
+    order: 1;
+    flex: 1 1 auto;
+    width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .baekya-top-navigation > nav.feature-tabs::-webkit-scrollbar { display: none; }
+  .baekya-top-navigation .nav-group-items { flex-wrap: nowrap; }
+  .baekya-top-navigation .feature-tab {
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+  .baekya-top-navigation .feature-tab svg { width: 15px; height: 15px; }
+  .baekya-top-navigation .nav-search {
+    order: 2;
+    flex: 0 0 38px;
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .baekya-top-navigation .nav-search input,
+  .baekya-top-navigation .nav-search button { display: none; }
+  .baekya-top-navigation .admin-navigation {
+    order: 3;
+    flex: 0 0 auto;
+    padding-left: 7px;
+  }
+  .baekya-top-navigation .admin-feature-tabs { flex-wrap: nowrap; }
+  .baekya-top-navigation .admin-feature-tabs .feature-tab { min-width: 38px; padding: 8px; }
+  .baekya-top-navigation .admin-feature-tabs .feature-tab span { display: none; }
+  .baekya-top-navigation .admin-feature-tabs .feature-tab svg { margin: 0; }
+}
