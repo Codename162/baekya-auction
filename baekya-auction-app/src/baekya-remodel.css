@@ -227,3 +227,85 @@ thead th{background:#11182b}
  .buttonrow>.btn{flex:1 1 auto}
  .adminform .field{min-width:0}
 }
+
+
+/* Signed-in app: one true horizontal navigation bar under the brand row. */
+.app > header {
+  display:flex !important;
+  flex-wrap:wrap !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:0 18px !important;
+  min-height:0 !important;
+  padding:10px clamp(14px,3vw,38px) 0 !important;
+  background:linear-gradient(100deg,rgba(9,11,24,.98),rgba(17,18,39,.98) 58%,rgba(14,19,39,.98)) !important;
+  border-bottom:1px solid rgba(190,177,255,.16) !important;
+  box-shadow:0 10px 34px rgba(0,0,0,.18) !important;
+  z-index:50 !important;
+}
+.app > header > .brand {order:1;flex:0 0 auto;min-height:54px}
+.app > header > .head-actions {order:2;flex:0 0 auto;margin-left:auto;min-height:54px}
+.app > header > .app-top-navigation {
+  order:3;
+  display:block !important;
+  flex:1 0 100%;
+  width:100%;
+  min-width:0;
+  max-width:1440px;
+  min-height:43px;
+  margin:0 auto;
+  padding:0;
+  overflow:hidden;
+  border:0;
+  border-top:1px solid rgba(190,177,255,.11);
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.app-top-navigation-scroll {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  width:100%;
+  min-width:0;
+  min-height:42px;
+  padding:5px 0;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scrollbar-width:none;
+}
+.app-top-navigation-scroll::-webkit-scrollbar {display:none}
+.app-top-link {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 auto;
+  gap:6px;
+  min-height:31px;
+  padding:6px 10px;
+  border:1px solid transparent;
+  border-radius:7px;
+  background:transparent;
+  color:#c7c2dc;
+  font-size:11px;
+  font-weight:700;
+  white-space:nowrap;
+  transition:background .16s,border-color .16s,color .16s;
+}
+.app-top-link:hover,
+.app-top-link.active {
+  color:#fff;
+  border-color:rgba(190,174,255,.24);
+  background:rgba(145,121,222,.16);
+}
+.app-top-link.admin {color:#d4c7ff}
+.app-top-divider {display:block;flex:0 0 1px;width:1px;height:17px;margin:0 5px;background:rgba(190,177,255,.2)}
+.app .main.section-dashboard > .hero {display:none !important}
+@media(max-width:760px) {
+  .app > header {padding:8px 12px 0 !important;gap:0 8px !important}
+  .app > header > .brand {min-height:48px}
+  .app > header > .head-actions {min-height:48px;gap:4px}
+  .app > header > .app-top-navigation {min-height:40px}
+  .app-top-navigation-scroll {min-height:39px;gap:2px;padding:4px 0}
+  .app-top-link {min-height:30px;padding:5px 8px;font-size:10px}
+}
