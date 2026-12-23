@@ -882,3 +882,109 @@ thead th{background:#11182b}
   .site-topbar .head-actions { margin-left: auto; }
   .site-topbar .feature-tab { min-height: 40px; }
 }
+
+
+/* Logged-in application: replace the large sidebar/cards with one clean horizontal menu. */
+.site-topbar > header {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:0 20px;
+  padding:0 clamp(14px,2.2vw,32px);
+}
+.site-topbar > header > .brand,
+.site-topbar > header > .head-actions {
+  min-height:58px;
+  display:flex;
+  align-items:center;
+}
+.site-topbar > header > .head-actions { margin-left:auto; }
+.site-topbar > header > .app-primary-nav {
+  order:3;
+  flex:0 0 calc(100% + clamp(28px,4.4vw,64px));
+  width:calc(100% + clamp(28px,4.4vw,64px));
+  max-width:none;
+  min-height:48px;
+  margin:0 calc(clamp(14px,2.2vw,32px) * -1);
+  padding:0 clamp(14px,2.2vw,32px);
+  display:flex;
+  align-items:center;
+  overflow:hidden;
+  border:0;
+  border-top:1px solid rgba(255,255,255,.09);
+  border-radius:0;
+  background:linear-gradient(90deg,#101a38,#172750 48%,#101a38);
+  box-shadow:none;
+}
+.site-topbar .app-primary-nav:before { display:none; }
+.app-primary-nav .app-primary-nav-scroll {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  width:100%;
+  min-width:0;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scrollbar-width:thin;
+  scrollbar-color:#8176c966 transparent;
+  padding:6px 0;
+}
+.app-primary-nav .app-nav-link {
+  display:inline-flex;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:34px;
+  padding:7px 11px;
+  border:1px solid transparent;
+  border-radius:8px;
+  background:transparent;
+  color:#d3d9ed;
+  font-size:12px;
+  font-weight:650;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .16s ease,color .16s ease,border-color .16s ease;
+}
+.app-primary-nav .app-nav-link svg { width:15px;height:15px;color:#a9a0e9;flex:0 0 auto; }
+.app-primary-nav .app-nav-link:hover { color:#fff;background:#ffffff0c;border-color:#ffffff12; }
+.app-primary-nav .app-nav-link.active {
+  color:#fff;
+  background:linear-gradient(180deg,#7869d944,#5d51b52b);
+  border-color:#a99dff66;
+  box-shadow:inset 0 -2px #a99dff;
+}
+.app-primary-nav .app-nav-link.active svg { color:#d4ccff; }
+.app-primary-nav .app-nav-link.admin { color:#d6caff; }
+.app-primary-nav .app-nav-divider {
+  flex:0 0 1px;
+  height:22px;
+  margin:0 6px;
+  background:#ffffff24;
+}
+.site-topbar .baekya-announcement {
+  min-height:28px;
+  padding:5px 18px;
+  font-size:10px;
+  background:#0d1730;
+  border-top:1px solid #ffffff08;
+}
+@media(max-width:760px) {
+  .site-topbar > header { padding:0 12px; gap:0 10px; }
+  .site-topbar > header > .brand { min-height:52px; }
+  .site-topbar > header > .head-actions { min-height:52px; }
+  .site-topbar > header > .app-primary-nav {
+    flex-basis:calc(100% + 24px);
+    width:calc(100% + 24px);
+    margin:0 -12px;
+    padding:0 10px;
+    min-height:44px;
+  }
+  .app-primary-nav .app-primary-nav-scroll { gap:2px; }
+  .app-primary-nav .app-nav-link { min-height:33px;padding:6px 9px;font-size:11px; }
+  .app-primary-nav .app-nav-divider { margin:0 3px; }
+  .site-topbar .head-actions > .pill { max-width:104px;font-size:10px; }
+  .site-topbar .head-actions .btn { min-height:31px;padding:6px 7px; }
+  .site-topbar .baekya-announcement { display:none; }
+}
