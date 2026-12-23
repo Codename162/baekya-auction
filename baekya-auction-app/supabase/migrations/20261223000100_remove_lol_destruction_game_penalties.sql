@@ -28,7 +28,7 @@ begin
 
   if position(v_new in v_definition) > 0
      and position('lol_destruction_game_penalty' in v_definition) = 0
-     and position('lol_destruction_lifetime_advantage' in v_definition) = 0 then
+     and position('lol_destruction_lifetime_advantage' in v_definition) > 0\n     and position('lol_destruction_game_penalty' in v_definition) = 0 then
     return;
   end if;
 
