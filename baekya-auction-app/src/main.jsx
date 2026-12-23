@@ -71,7 +71,7 @@ function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [activeSection, setActiveSection] = useState(() => sectionFromPath());
   const [navQuery, setNavQuery] = useState('');
-  const [navCollapsed, setNavCollapsed] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches);
   const [bidIncrement, setBidIncrement] = useState(1);
   const [gradePrices, setGradePrices] = useState({ ...PRICE });
   const [budgetInputs, setBudgetInputs] = useState({});
@@ -102,6 +102,15 @@ function App() {
   const normalizedNavQuery = navQuery.trim().toLocaleLowerCase('ko-KR');
   const navMatches = labels => !normalizedNavQuery || labels.toLocaleLowerCase('ko-KR').includes(normalizedNavQuery);
   const navGroupMatches = labels => labels.some(navMatches);
+  const hasNavSearchResults = navGroupMatches([
+    '통합 홈','백야 운영 현황','백야 통합 허브','활동','리그','알림','안전',
+    '리그 오브 레전드','롤','LOL','멸망전','내전','기록','발로란트','경매','멤버','오버워치','팀 구성','팀배정','점수','스팀','게임 모임','로블록스','팰월드','서버',
+    '선수 경매','입찰','낙찰','팀 운영','밸런스','팀 배정','참가','검증','대진','내전 매칭','파티','모집','매칭',
+    '선수 프로필','티어','전적','내 프로필','계정','게임 정보','대회 기록','경기 결과','MVP',
+    '관전 이벤트','승리 팀','MVP 예측','방 참여 신청','참여 권한','승인 상태'
+  ]) || (isAdmin && navGroupMatches([
+    '멤버 관리','닉네임','계정','기록 백업','변경 이력','복구','방 관리','경매방','팀배정방','운영 센터','진행 현황','사전 점검'
+  ]));
   const currentPlayer = players.find(p => p.id === room?.current_player_id) || null;
   const currentPlayerProfile = currentPlayer ? profiles.find(p => p.id === currentPlayer.discord_user_id) : null;
   const currentPlayerAvatarUrl = currentPlayer ? getDiscordAvatarUrl(currentPlayerProfile, currentPlayer.discord_user_id === session?.user?.id ? session?.user : null) : '';
@@ -801,7 +810,7 @@ function App() {
   return <div className="app"><header><div className="brand"><div className="moon brand-moon" aria-label="백야 달빛 문양"><MoonStar size={27} strokeWidth={1.65} /></div><div><h1>BAEKYA <span>HUB</span></h1><p>백야 통합 게임 운영 시스템</p></div></div><div className="head-actions"><span className="pill">{profile?.discord_username || session.user.user_metadata?.full_name || session.user.email}</span>{(activeSection === 'auction' || activeSection === 'balance') && <label className="room-picker"><span>{['balance','balanceProfiles'].includes(activeSection) ? '팀배정방' : '경매방'}</span><select aria-label={['balance','balanceProfiles'].includes(activeSection) ? '팀배정방 선택' : '경매방 선택'} value={rooms.some(r=>r.id===roomId && r.room_type===(['balance','balanceProfiles'].includes(activeSection)?'balance':'auction')) ? roomId : ''} onChange={e=>{setRoomId(e.target.value);setShowAdmin(false);setError('');setNotice('');}}><option value="" disabled>방 선택</option>{rooms.filter(r=>r.room_type===(activeSection==='balance'?'balance':'auction')).map(r=><option key={r.id} value={r.id}>{r.name} · {r.status==='setup'?'준비':r.status==='running'?'진행 중':r.status==='paused'?'일시정지':'종료'}</option>)}</select></label>}{isAdmin && <button className="btn ghost" type="button" onClick={()=>setShowAdmin(v=>!v)} aria-label="관리자 설정 열기" title="관리자 설정"><SlidersHorizontal size={16}/> 관리자</button>}<button className="btn ghost" type="button" onClick={loadAll} aria-label="새로고침" title="새로고침"><RefreshCw size={16}/></button><button className="btn ghost" type="button" onClick={logout} aria-label="로그아웃" title="로그아웃"><LogOut size={16}/></button></div></header>
     <main className={`main section-${activeSection} role-${isAdmin ? "admin" : myTeam ? "captain" : "member"}`}><section className={`navigation-area baekya-app-sidebar${navCollapsed ? " navigation-area-collapsed" : ""}`}>
       <div className="navigation-heading"><div><span className="navigation-kicker">PLAYER SPACE</span><h3>기능 메뉴</h3></div><p>{isAdmin ? "관리자 권한 · 전체 기능 이용 가능" : myTeam ? "팀장 권한 · 경매 입찰 및 팀 관련 기능 이용 가능" : "일반 멤버 권한 · 조회 및 이벤트 참여 기능 이용 가능"}</p><button type="button" className="nav-collapse-toggle" onClick={()=>setNavCollapsed(value=>!value)} aria-expanded={!navCollapsed} aria-controls="baekya-feature-navigation">{navCollapsed ? <><ChevronDown size={15}/> 메뉴 펼치기</> : <><ChevronUp size={15}/> 메뉴 접기</>}</button></div>
-      <div className="nav-search"><SearchIconFallback/><input type="search" value={navQuery} onChange={e=>setNavQuery(e.target.value)} placeholder="메뉴 검색 · 예: 멸망전, 내전" aria-label="기능 메뉴 검색"/><button type="button" onClick={()=>setNavQuery('')} disabled={!navQuery} aria-label="검색어 지우기">초기화</button></div>
+      <div className="nav-search"><SearchIconFallback/><input type="search" value={navQuery} onChange={e=>setNavQuery(e.target.value)} placeholder="메뉴 검색 · 예: 멸망전, 내전" aria-label="기능 메뉴 검색" onKeyDown={e=>{if(e.key==='Escape')setNavQuery('')}}/><button type="button" onClick={()=>setNavQuery('')} disabled={!navQuery} aria-label="검색어 지우기">초기화</button></div>
       <nav id="baekya-feature-navigation" className="feature-tabs public-feature-tabs grouped-feature-tabs" aria-label="일반 이용 기능">
         <div className="nav-group nav-group-home" hidden={!navGroupMatches(['통합 홈','백야 운영 현황','백야 통합 허브','활동','리그','알림','안전'])}>
           <div className="nav-group-heading"><span>HOME</span><strong>시작하기</strong></div>
@@ -846,7 +855,7 @@ function App() {
           </div>
         </div>
       </nav>
-      <p className="nav-search-empty" hidden={!normalizedNavQuery || navGroupMatches(['통합 홈','백야 운영 현황','백야 통합 허브','활동','리그','알림','안전','리그 오브 레전드','롤','LOL','멸망전','내전','기록','발로란트','경매','멤버','오버워치','팀 구성','팀배정','점수','스팀','게임 모임','로블록스','팰월드','서버','선수 경매','입찰','낙찰','팀 운영','밸런스','팀 배정','참가','검증','대진','내전 매칭','파티','모집','매칭','선수 프로필','티어','전적','내 프로필','계정','게임 정보','대회 기록','경기 결과','MVP','관전 이벤트','승리 팀','MVP 예측','방 참여 신청','참여 권한','승인 상태','멤버 관리','닉네임','기록 백업','변경 이력','복구','방 관리','경매방','팀배정방','운영 센터','진행 현황','사전 점검']) || (isAdmin && navGroupMatches(['멤버 관리','닉네임','계정','기록 백업','변경 이력','복구','방 관리','경매방','팀배정방','운영 센터','진행 현황','사전 점검']))}>검색 결과가 없습니다. 다른 단어로 검색해 주세요.</p>
+      <p className="nav-search-empty" hidden={!normalizedNavQuery || hasNavSearchResults}>검색 결과가 없습니다. 다른 단어로 검색해 주세요.</p>
       {isAdmin && <div className="admin-navigation" hidden={!!normalizedNavQuery && !navGroupMatches(['멤버 관리 닉네임 계정','기록 백업 변경 이력 복구','방 관리 경매방 팀배정방','운영 센터 진행 현황 사전 점검'])}>
         <div className="navigation-heading admin-navigation-heading"><div><span className="navigation-kicker">ADMIN CONTROL</span><h3>운영 도구</h3></div><p>관리자 계정 전용 · 일반 멤버와 팀장에게는 표시되지 않습니다</p></div>
         <nav className="feature-tabs admin-feature-tabs" aria-label="관리자 전용 기능">
