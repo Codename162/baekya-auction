@@ -14,7 +14,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
     setScores(Object.fromEntries(players.filter(p => p.status !== 'withdrawn').map(p => [p.id, Number(p.skill_score ?? gradeDefault[p.grade] ?? 50)])));
   }, [players]);
 
-  const activePlayers = players.filter(p => p.status !== 'withdrawn');
+  const activePlayers = useMemo(() => players.filter(p => p.status !== 'withdrawn'), [players]);
   const teamStats = useMemo(() => teams.map(team => {
     const roster = activePlayers.filter(p => p.team_id === team.id || p.captain_team_id === team.id);
     return { ...team, roster, total: roster.reduce((sum, p) => sum + Number(scores[p.id] ?? p.skill_score ?? gradeDefault[p.grade] ?? 50), 0) };
