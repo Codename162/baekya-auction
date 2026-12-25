@@ -24,6 +24,7 @@ import { getAuctionDeadline, getAuctionSecondsLeft } from './auctionClock.js';
 import { isNewAuctionHistoryInsert } from './auctionEvents.js';
 import './layout-scale.css';
 import './mobile-optimization.css';
+import './baekya-clean-remodel.css';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY;
