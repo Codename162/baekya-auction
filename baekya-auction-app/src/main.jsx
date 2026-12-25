@@ -475,13 +475,19 @@ function App() {
     return () => window.clearInterval(poll);
   }, [activeSection, roomId, room?.status]);
 
-  // The server cron is the primary timeout worker. This browser check is a
-  // fallback so an open auction room can still finalize after the deadline.
+  // The server cron is the primary timeout worker. The browser fallback sleeps
+  // until the expected deadline instead of waking every second on every client.
   useEffect(() => {
     if (!supabase || activeSection !== 'auction' || !session || !roomId || room?.room_type !== 'auction'
       || room?.status !== 'running' || !room?.current_player_id) return;
 
     let active = true;
+    let timer = null;
+    const scheduleCheck = delay => {
+      if (!active) return;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(checkTimeout, Math.max(250, delay));
+    };
     const checkTimeout = async () => {
       if (!active || timeoutCheckInFlightRef.current) return;
       const hasBid = Boolean(room.highest_team_id && room.last_bid_at);
@@ -490,7 +496,13 @@ function App() {
         ? Number(room.rebid_seconds ?? 35)
         : Number(room.first_bid_seconds ?? 50);
       const deadline = Date.parse(deadlineBase || '');
-      if (!Number.isFinite(deadline) || Date.now() + serverTimeOffsetMs < deadline + duration * 1000) return;
+      if (!Number.isFinite(deadline)) return;
+
+      const remaining = deadline + duration * 1000 - (Date.now() + serverTimeOffsetMs);
+      if (remaining > 0) {
+        scheduleCheck(Math.min(remaining + 100, 60000));
+        return;
+      }
 
       timeoutCheckInFlightRef.current = true;
       try {
@@ -499,18 +511,32 @@ function App() {
           { p_room_id: roomId }
         );
         if (timeoutError) throw timeoutError;
-        if (active && data && !String(data).includes('아직 경매 시간이 남아')) await loadAll();
+        if (!active) return;
+        if (data && !String(data).includes('아직 경매 시간이 남아')) {
+          await loadAll();
+        } else {
+          // The server cron remains authoritative; retry slowly if it has not
+          // finalized yet or the RPC was already throttled.
+          scheduleCheck(3000);
+        }
       } catch (timeoutError) {
-        // Avoid noisy repeated errors; the next tick retries safely.
         console.warn('Auction timeout fallback check failed:', timeoutError);
+        scheduleCheck(5000);
       } finally {
         timeoutCheckInFlightRef.current = false;
       }
     };
 
-    const timer = window.setInterval(checkTimeout, 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') scheduleCheck(0);
+    };
     checkTimeout();
-    return () => { active = false; window.clearInterval(timer); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [
     session?.user?.id, activeSection, roomId, room?.room_type, room?.status, room?.current_player_id,
     room?.highest_team_id, room?.last_bid_at, room?.auction_started_at,
