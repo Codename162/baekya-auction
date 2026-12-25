@@ -355,7 +355,7 @@ function App() {
       else if (!data.some(r => r.id === roomIdRef.current)) setRoomId(data.find(r => r.id === defaultRoomId)?.id || data[0].id);
     })();
     return () => { cancelled = true; };
-  }, [session?.user?.id]);
+  }, [currentUser?.id]);
   // Load the signed-in user's profile independently of room selection.
   // Admin permissions must still resolve when there are currently no rooms.
   useEffect(() => {
@@ -387,7 +387,7 @@ function App() {
     return () => { cancelled = true; };
   }, [currentUser]);
 
-  useEffect(() => { if (currentUser?.id && supabase && roomId) loadAll(); }, [session?.user?.id, roomId, loadAll]);
+  useEffect(() => { if (currentUser?.id && supabase && roomId) loadAll(); }, [currentUser?.id, roomId, loadAll]);
 
   useEffect(() => {
     let cancelled = false;
@@ -591,7 +591,7 @@ function App() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [
-    session?.user?.id, activeSection, roomId, room?.room_type, room?.status, room?.current_player_id,
+    currentUser?.id, activeSection, roomId, room?.room_type, room?.status, room?.current_player_id,
     room?.highest_team_id, room?.last_bid_at, room?.auction_started_at,
     room?.first_bid_seconds, room?.rebid_seconds, serverTimeOffsetMs, loadAll
   ]);
