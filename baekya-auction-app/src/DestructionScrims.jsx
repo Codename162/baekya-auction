@@ -22,6 +22,7 @@ export default function DestructionScrims({ supabase, session, profile, event, t
   const [notice, setNotice] = useState('');
 
   const teamMap = useMemo(() => new Map(teams.map(team => [team.id, team.name])), [teams]);
+  const canSchedule = isAdmin && ['closed', 'ongoing'].includes(event?.status) && teams.length >= 2;
 
   const load = useCallback(async () => {
     if (!event?.id || !session?.user?.id) return;
@@ -45,6 +46,10 @@ export default function DestructionScrims({ supabase, session, profile, event, t
 
   const createScrim = async e => {
     e.preventDefault();
+    if (!['closed', 'ongoing'].includes(event?.status) || teams.length < 2) {
+      setError('참가 모집을 마감하고 5인 팀 편성을 완료한 뒤 스크림을 등록해 주세요.');
+      return;
+    }
     if (!teamA || !teamB || teamA === teamB || !scheduledAt) {
       setError('서로 다른 두 팀과 스크림 날짜·시간을 선택해 주세요.');
       return;
@@ -124,10 +129,10 @@ export default function DestructionScrims({ supabase, session, profile, event, t
       <label className="field">메모 (선택)
         <input value={note} onChange={e => setNote(e.target.value)} maxLength={300} placeholder="예: 2세트 진행 / 사용자 지정 서버"/>
       </label>
-      <button className="btn primary" type="submit" disabled={busy || !teams.length || !teamA || !teamB || teamA === teamB || !scheduledAt}>
+      <button className="btn primary" type="submit" disabled={busy || !canSchedule || !teamA || !teamB || teamA === teamB || !scheduledAt}>
         <Plus size={15}/> 스크림 일정 등록
       </button>
-      {!teams.length && <p className="tiny">팀이 구성되면 스크림 일정을 등록할 수 있습니다.</p>}
+      {!canSchedule && <p className="tiny">참가 모집을 마감하고 5인 팀 편성을 완료하면 스크림 일정을 등록할 수 있습니다.</p>}
     </form>}
 
     {rows.length ? <div className="destruction-scrim-list">
