@@ -11,6 +11,11 @@ const POINTS = {
   BRONZE: [8,6,5,3,8],
   IRON: [5,4,3,2,5],
 };
+// 현재 시즌 솔로 랭크 게임 수에 따른 어드밴티지만 적용합니다. 패널티는 없습니다.
+export const SEASON_GAME_ADVANTAGES = [
+  { min: 1000, points: 2 },
+  { min: 500, points: 1 },
+];
 const POSITION_INDEX = Object.fromEntries(POSITIONS.map((p,i)=>[p,i]));
 export function seasonGameAdvantage(games = 0) {
   const count = Math.max(0, Math.floor(Number(games) || 0));
