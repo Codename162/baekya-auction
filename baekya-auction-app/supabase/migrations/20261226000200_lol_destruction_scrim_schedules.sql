@@ -75,3 +75,18 @@ create policy "admins delete lol destruction scrims"
   );
 
 grant select, insert, update, delete on public.lol_destruction_scrims to authenticated;
+
+-- Publish scrim changes so participant pages refresh without manual reload.
+do $
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'lol_destruction_scrims'
+     ) then
+    alter publication supabase_realtime add table public.lol_destruction_scrims;
+  end if;
+end;
+$;
