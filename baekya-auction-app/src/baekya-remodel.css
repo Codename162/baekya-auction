@@ -466,3 +466,26 @@ thead th{background:#11182b}
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid rgba(173,158,255,.82);outline-offset:3px}
 @keyframes baekya-soft-enter{from{opacity:.88;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+
+/* Smoother page and nested-panel scrolling */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 112px;
+  scrollbar-gutter: stable;
+}
+.app, .main, .app-nav-dropdown, .hub-tabs, .hub-table-wrap, .table-wrap,
+.overflow-x-auto, .playerlist, .teams, .nickname-list {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 96px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html, .app, .main, .app-nav-dropdown, .hub-tabs, .hub-table-wrap,
+  .table-wrap, .overflow-x-auto, .playerlist, .teams, .nickname-list {
+    scroll-behavior: auto !important;
+  }
+}
