@@ -8,3 +8,4 @@ end;
 $$;
 
 drop table if exists public.lol_destruction_scrims;
+drop function if exists public.validate_lol_destruction_scrim_teams();
