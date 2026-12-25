@@ -549,7 +549,7 @@ function App() {
       ],
     };
     (sectionTables[activeSection] || []).forEach(table => {
-      if (!subscriptions.some(item => item[0] === table)) subscriptions.push([table]);
+      if (!subscriptions.some(item => item[0] === table && !item[1])) subscriptions.push([table]);
     });
     const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'room_access_requests']);
     const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
