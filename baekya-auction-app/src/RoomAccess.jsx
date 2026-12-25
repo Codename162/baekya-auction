@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Clock, Gamepad2, LockKeyhole, RefreshCw, Search, Users, X, ChevronRight, Heart } from 'lucide-react';
 import './RoomAccess.css';
 
@@ -36,7 +36,7 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
   const myRequests = useMemo(() => requests.filter(item => item.user_id === session?.user?.id), [requests, session?.user?.id]);
   const myRequest = myRequests.find(item => item.room_id === selectedRoom) || null;
 
-  async function loadFavorites() {
+  const loadFavorites = useCallback(async () => {
     if (!supabase || !session?.user?.id) { setFavoriteRoomIds([]); return; }
     const { data, error: favoriteError } = await supabase
       .from('user_favorite_rooms')
@@ -44,7 +44,7 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
       .eq('user_id', session.user.id);
     if (favoriteError) throw favoriteError;
     setFavoriteRoomIds((data || []).map(item => item.room_id));
-  }
+  }, [supabase, session?.user?.id]);
 
   async function toggleFavorite(roomId, event) {
     event?.stopPropagation?.();
@@ -67,7 +67,7 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
     finally { setBusy(false); }
   }
 
-  async function loadRequests() {
+  const loadRequests = useCallback(async () => {
     if (!supabase || !session?.user?.id) return;
     const { data, error: requestError } = await supabase.from('room_access_requests').select('*').order('created_at', { ascending: false });
     if (requestError) throw requestError;
@@ -88,7 +88,7 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
       }
       setProfiles(profileMap);
     } else setProfiles({});
-  }
+  }, [supabase, session?.user?.id, isAdmin]);
 
   useEffect(() => {
     if (!selectedRoom || !activeRooms.some(room => room.id === selectedRoom)) {
@@ -107,7 +107,7 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
     };
     window.addEventListener('baekya:data-changed', handleRealtime);
     return () => window.removeEventListener('baekya:data-changed', handleRealtime);
-  }, [session?.user?.id, isAdmin]);
+  }, [loadRequests, loadFavorites]);
 
   async function submitRequest() {
     if (!selectedRoom || !session?.user?.id) return;
