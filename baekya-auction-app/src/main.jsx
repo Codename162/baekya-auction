@@ -277,6 +277,25 @@ function App() {
   }, [roomId]);
   loadAllRef.current = loadAll;
 
+  const refreshRooms = useCallback(async (preferredId) => {
+    const [{ data, error: roomsError }, { data: teamRows, error: teamCountError }] = await Promise.all([
+      supabase.from('rooms').select('id,name,status,created_at,room_type,game').order('created_at', { ascending: false }),
+      supabase.from('teams').select('room_id')
+    ]);
+    if (roomsError) throw roomsError;
+    if (teamCountError) throw teamCountError;
+    const teamCounts = (teamRows || []).reduce((counts, team) => {
+      counts[team.room_id] = (counts[team.room_id] || 0) + 1;
+      return counts;
+    }, {});
+    const roomRows = (data || []).map(r => ({ ...r, team_count: teamCounts[r.id] ?? 3 }));
+    setRooms(roomRows);
+    setRoomTeamCountInputs(prev => ({ ...prev, ...Object.fromEntries(roomRows.map(r => [r.id, String(r.team_count)])) }));
+    if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
+    else if (preferredId && data.some(r => r.id === preferredId)) setRoomId(preferredId);
+    else if (!data.some(r => r.id === roomId)) setRoomId(data[0].id);
+  }, [roomId]);
+
   useEffect(() => {
     if (!supabase) {
       setAuthLoading(false);
@@ -703,24 +722,7 @@ function App() {
     } catch(e) { setError(e.message || '요청 처리에 실패했습니다.'); }
     finally { setBusy(false); }
   }
-  const refreshRooms = useCallback(async (preferredId) => {
-    const [{ data, error: roomsError }, { data: teamRows, error: teamCountError }] = await Promise.all([
-      supabase.from('rooms').select('id,name,status,created_at,room_type,game').order('created_at', { ascending: false }),
-      supabase.from('teams').select('room_id')
-    ]);
-    if (roomsError) throw roomsError;
-    if (teamCountError) throw teamCountError;
-    const teamCounts = (teamRows || []).reduce((counts, team) => {
-      counts[team.room_id] = (counts[team.room_id] || 0) + 1;
-      return counts;
-    }, {});
-    const roomRows = (data || []).map(r => ({ ...r, team_count: teamCounts[r.id] ?? 3 }));
-    setRooms(roomRows);
-    setRoomTeamCountInputs(prev => ({ ...prev, ...Object.fromEntries(roomRows.map(r => [r.id, String(r.team_count)])) }));
-    if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBids([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
-    else if (preferredId && data.some(r => r.id === preferredId)) setRoomId(preferredId);
-    else if (!data.some(r => r.id === roomId)) setRoomId(data[0].id);
-  }, [roomId]);
+
   async function saveRoomTeamCount(targetRoom) {
     const count = Number(roomTeamCountInputs[targetRoom.id] ?? targetRoom.team_count ?? 3);
     if (!Number.isInteger(count) || count < 2 || count > 10) { setError('팀 수는 2~10개 사이로 설정해 주세요.'); return; }
