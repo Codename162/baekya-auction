@@ -52,6 +52,7 @@ function App() {
   const [roomId, setRoomId] = useState('');
   const [roomAccess, setRoomAccess] = useState(null);
   const [teams, setTeams] = useState([]);
+  const [roomRequests, setRoomRequests] = useState([]);
   const [players, setPlayers] = useState([]);
   const [bids, setBids] = useState([]);
   const [bidCount, setBidCount] = useState(0);
@@ -116,9 +117,9 @@ function App() {
   const currentPrice = currentBidAmount ?? currentPlayer?.start_price ?? null;
   const nextBidAmount = currentBidAmount !== null ? currentBidAmount + bidIncrement : currentPlayer?.start_price ?? null;
   const auctionSecondsLeft = getAuctionSecondsLeft(room, timerNow);
-  const roomCaptainUserIds = allTeams.filter(team => team.room_id === roomId).map(team => team.captain_user_id).filter(Boolean);
+  const roomCaptainUserIds = teams.map(team => team.captain_user_id).filter(Boolean);
   const roomParticipantClassification = classifyRoomPlayers(players, { game: room?.game || null, captainUserIds: roomCaptainUserIds });
-  const roomApplicantSummary = countApplicants(allRoomRequests, roomId);
+  const roomApplicantSummary = countApplicants(roomRequests, roomId);
   const eligibleAuctionPlayers = roomParticipantClassification.eligible;
   const activePlayers = eligibleAuctionPlayers.filter(p => p.status === 'available');
   const passedPlayers = eligibleAuctionPlayers.filter(p => p.status === 'passed');
@@ -186,7 +187,8 @@ function App() {
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
       supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
-      supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
+      supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
+      supabase.from('room_access_requests').select('room_id,user_id,status').eq('room_id', roomId)
     ]);
     if (requestId !== loadAllRequestRef.current) return;
 
@@ -199,7 +201,7 @@ function App() {
     setGradePrices({ ...PRICE, ...(roomResult.data.grade_prices || {}) });
 
     const failedQuery = [
-      teamResult, playerResult, bidResult, bidCountResult, historyResult
+      teamResult, playerResult, bidResult, bidCountResult, historyResult, roomRequestsResult
     ].find(result => result.error);
 
     if (failedQuery) {
@@ -240,6 +242,7 @@ function App() {
     if (bidResult.data) setBids(bidResult.data);
     if (!bidCountResult.error) setBidCount(bidCountResult.count ?? 0);
     if (historyResult.data) setHistory(historyResult.data);
+    if (roomRequestsResult.data) setRoomRequests(roomRequestsResult.data);
 
     const { data: statsData, error: statsError } = await supabase.rpc('get_auction_stats', { p_room_id: roomId });
     if (requestId !== loadAllRequestRef.current) return;
@@ -548,7 +551,7 @@ function App() {
     (sectionTables[activeSection] || []).forEach(table => {
       if (!subscriptions.some(item => item[0] === table)) subscriptions.push([table]);
     });
-    const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history']);
+    const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'room_access_requests']);
     const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
     // Room directory changes are intentionally global: everyone must see newly
     // created/renamed rooms, but changes to another room only refresh this small list.
