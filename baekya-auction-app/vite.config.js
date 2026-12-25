@@ -1,8 +1,13 @@
 import { defineConfig } from 'vite';
 
-// Keep framework and infrastructure dependencies out of the application entry chunk.
-// Feature screens are already loaded with React.lazy() from src/main.jsx.
+// Use React's automatic JSX runtime across every screen. This prevents
+// runtime ReferenceError: React is not defined in components that only
+// import named hooks (or no React bindings at all).
+// Feature screens remain lazy-loaded from src/main.jsx.
 export default defineConfig({
+  esbuild: {
+    jsx: 'automatic',
+  },
   build: {
     rollupOptions: {
       output: {
