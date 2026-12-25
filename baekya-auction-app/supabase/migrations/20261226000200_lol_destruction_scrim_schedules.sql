@@ -27,7 +27,7 @@ create or replace function public.validate_lol_destruction_scrim_teams()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, public
-as $
+as $function$
 begin
   if not exists (
     select 1 from public.lol_destruction_teams
@@ -46,7 +46,7 @@ begin
 
   return new;
 end;
-$;
+$function$;
 
 drop trigger if exists trg_validate_lol_destruction_scrim_teams
   on public.lol_destruction_scrims;
@@ -109,7 +109,7 @@ create policy "admins delete lol destruction scrims"
 grant select, insert, update, delete on public.lol_destruction_scrims to authenticated;
 
 -- Publish scrim changes so participant pages refresh without manual reload.
-do $
+do $do$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (
@@ -121,4 +121,4 @@ begin
     alter publication supabase_realtime add table public.lol_destruction_scrims;
   end if;
 end;
-$;
+$do$;
