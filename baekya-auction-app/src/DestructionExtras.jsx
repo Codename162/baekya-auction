@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Trophy, Activity, History, Bell, Medal, Save } from 'lucide-react';
 import './DestructionExtras.css';
 import DestructionScrims from './DestructionScrims.jsx';
+import DestructionMvp from './DestructionMvp.jsx';
 
 const TIER_SCORE = { IRON:1, BRONZE:2, SILVER:3, GOLD:4, PLATINUM:5, EMERALD:6, DIAMOND:7, MASTER:8, GRANDMASTER:9, CHALLENGER:10 };
 const KOREAN_TIERS = { 아이언:'IRON', 브론즈:'BRONZE', 실버:'SILVER', 골드:'GOLD', 플래티넘:'PLATINUM', 에메랄드:'EMERALD', 다이아몬드:'DIAMOND', 마스터:'MASTER', 그랜드마스터:'GRANDMASTER', 챌린저:'CHALLENGER' };
@@ -17,7 +18,7 @@ const localDateTime = value => {
 };
 const fmtDate = value => value ? new Date(value).toLocaleString('ko-KR', { month:'long', day:'numeric', weekday:'short', hour:'2-digit', minute:'2-digit' }) : '일정 미정';
 
-export default function DestructionExtras({ supabase, session, profile, event }) {
+export default function DestructionExtras({ supabase, session, profile, event, registrations = [] }) {
   const isAdmin = profile?.role === 'admin';
   const [parties, setParties] = useState([]);
   const [matches, setMatches] = useState([]);
@@ -128,6 +129,7 @@ export default function DestructionExtras({ supabase, session, profile, event })
       event={event}
       teams={groups.filter(group => group.members.length === 5).map(group => ({ id: group.id, name: group.name }))}
     />
+    <DestructionMvp supabase={supabase} session={session} event={event} teams={groups} registrations={registrations} />
     <div className="destruction-extra-grid">
       <section className="destruction-create">
         <div className="destruction-section-heading"><div><strong><CalendarClock size={17}/> 경기 일정 및 알림</strong><p className="tiny">경기 시간을 등록하면 참가자 화면에 일정과 임박 안내가 표시됩니다.</p></div><span className="pill">{scheduled.length}개 일정</span></div>
