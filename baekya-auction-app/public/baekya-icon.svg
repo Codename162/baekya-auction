@@ -1,22 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+<title id="title">백야 문장형 엠블럼</title>
 <defs>
- <radialGradient id="bg"><stop stop-color="#173b78"/><stop offset=".62" stop-color="#091631"/><stop offset="1" stop-color="#030817"/></radialGradient>
- <radialGradient id="moon"><stop stop-color="#fff"/><stop offset=".55" stop-color="#d8eaff"/><stop offset="1" stop-color="#7daeea"/></radialGradient>
- <linearGradient id="silver" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#c5e2ff"/><stop offset="1" stop-color="#668fcb"/></linearGradient>
- <filter id="glow"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
- <clipPath id="clip"><circle cx="64" cy="64" r="61"/></clipPath>
+ <radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop stop-color="#20204c"/><stop offset=".58" stop-color="#0b1028"/><stop offset="1" stop-color="#030713"/></radialGradient>
+ <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".42" stop-color="#d9d7ff"/><stop offset="1" stop-color="#8c86d8"/></linearGradient>
+ <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5efff"/><stop offset=".45" stop-color="#a99aff"/><stop offset="1" stop-color="#6454bb"/></linearGradient>
+ <radialGradient id="moon" cx="35%" cy="35%" r="70%"><stop stop-color="#fff"/><stop offset=".55" stop-color="#dcd9ff"/><stop offset="1" stop-color="#8f85dc"/></radialGradient>
+ <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <clipPath id="clip"><circle cx="128" cy="128" r="119"/></clipPath>
 </defs>
 <g clip-path="url(#clip)">
- <rect width="128" height="128" fill="url(#bg)"/>
- <g fill="#e9f5ff">
-  <circle cx="14" cy="24" r="1.2"/><circle cx="31" cy="12" r=".9"/><circle cx="104" cy="18" r="1.1"/><circle cx="116" cy="48" r="1"/><circle cx="15" cy="91" r="1"/><circle cx="108" cy="102" r="1.2"/><circle cx="42" cy="112" r=".8"/><circle cx="87" cy="9" r=".8"/>
- </g>
- <circle cx="64" cy="46" r="27" fill="url(#moon)" filter="url(#glow)" opacity=".98"/>
- <path d="M5 61 Q18 17 64 7 Q110 17 123 61 M7 78 Q22 115 64 122 Q106 115 121 78" fill="none" stroke="#8bc5ff" stroke-width="2" opacity=".9" filter="url(#glow)"/>
- <path d="M11 64 L22 55 26 65 22 75Z M117 64 L106 55 102 65 106 75Z M64 3 L70 15 64 22 58 15Z M64 125 L70 113 64 106 58 113Z" fill="url(#silver)" stroke="#fff" stroke-width="1"/>
- <path d="M24 82 Q64 96 104 82" fill="none" stroke="#b7ddff" stroke-width="1.5" opacity=".7"/>
- <text x="64" y="83" text-anchor="middle" font-family="serif" font-size="35" font-weight="900" letter-spacing="-3" fill="url(#silver)" stroke="#f7fbff" stroke-width=".65" paint-order="stroke" filter="url(#glow)">백야</text>
- <path d="M64 91 l-5 9 5-3 5 3Z" fill="#e7f5ff" filter="url(#glow)"/>
+ <rect width="256" height="256" fill="url(#bg)"/>
+ <g fill="#f2efff" opacity=".9"><circle cx="35" cy="54" r="1.8"/><circle cx="62" cy="25" r="1.2"/><circle cx="202" cy="42" r="1.6"/><circle cx="224" cy="98" r="1.1"/><circle cx="28" cy="158" r="1.3"/><circle cx="210" cy="196" r="1.8"/><circle cx="79" cy="222" r="1.1"/><circle cx="166" cy="18" r="1.1"/></g>
+ <circle cx="151" cy="103" r="67" fill="url(#moon)" filter="url(#glow)" opacity=".95"/>
+ <circle cx="175" cy="78" r="61" fill="#0b1028"/>
+ <circle cx="128" cy="128" r="103" fill="none" stroke="url(#silver)" stroke-width="2.4" opacity=".88"/>
+ <circle cx="128" cy="128" r="94" fill="none" stroke="#9c91ed" stroke-width="1" opacity=".48"/>
+ <path d="M128 9 139 31 128 48 117 31Z M128 208 139 225 128 247 117 225Z M9 128 31 117 48 128 31 139Z M208 128 225 117 247 128 225 139Z" fill="url(#violet)" stroke="#f1eaff" stroke-width="1.4"/>
+ <path d="M128 42 136 63 128 76 120 63Z M128 180 136 193 128 214 120 193Z" fill="url(#silver)" filter="url(#glow)"/>
+ <path d="M51 173 Q128 205 205 173 M55 83 Q128 47 201 83" fill="none" stroke="#a79beb" stroke-width="1.4" opacity=".72"/>
+ <path d="M57 190 Q128 221 199 190" fill="none" stroke="#e1dcff" stroke-width="1" opacity=".5"/>
+ <text x="126" y="151" text-anchor="middle" font-family="Georgia,serif" font-size="89" font-weight="bold" letter-spacing="-13" fill="url(#silver)" stroke="#fff" stroke-width="1" paint-order="stroke" filter="url(#glow)">BY</text>
+ <path d="M128 80 134 94 148 100 134 106 128 120 122 106 108 100 122 94Z" fill="#fff" filter="url(#glow)"/>
+ <path d="M73 145 78 156 89 161 78 166 73 177 68 166 57 161 68 156Z M183 145 188 156 199 161 188 166 183 177 178 166 167 161 178 156Z" fill="url(#violet)" filter="url(#glow)"/>
 </g>
-<circle cx="64" cy="64" r="62" fill="none" stroke="#a9d5ff" stroke-width="2"/>
+<circle cx="128" cy="128" r="121" fill="none" stroke="url(#silver)" stroke-width="3"/>
 </svg>

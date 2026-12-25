@@ -372,3 +372,11 @@ main.login>.error{margin:12px 0 0}
   main.login{padding:30px 17px 27px}
   main.login>.eyebrow{letter-spacing:.14em}
 }
+
+
+/* Baekya crest identity */
+.brand-moon img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+main.login>.logo{overflow:hidden;padding:2px;background:linear-gradient(145deg,#a99aff,#34305e)}
+main.login>.logo img,.setup>.logo img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.community-intro-emblem{overflow:hidden}
+.community-intro-emblem img{display:block;width:100%;height:100%;object-fit:contain;border-radius:50%;filter:drop-shadow(0 10px 24px rgba(130,112,230,.22))}
