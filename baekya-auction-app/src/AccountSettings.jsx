@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BadgeCheck, Image, Save, UserRound } from 'lucide-react';
 
 export default function AccountSettings({ supabase, session, profile, onSaved }) {
@@ -27,7 +27,7 @@ export default function AccountSettings({ supabase, session, profile, onSaved })
       try {
         const parsed = new URL(cleanAvatar);
         if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error();
-      } catch (_) {
+      } catch {
         setError('프로필 사진 주소는 http:// 또는 https:// 주소로 입력해 주세요.');
         return;
       }

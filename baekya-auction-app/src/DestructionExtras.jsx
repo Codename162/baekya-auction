@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Trophy, Users, Activity, History, Bell, Medal, Swords, Save, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CalendarClock, Trophy, Activity, History, Bell, Medal, Save } from 'lucide-react';
 import './DestructionExtras.css';
 
 const TIER_SCORE = { IRON:1, BRONZE:2, SILVER:3, GOLD:4, PLATINUM:5, EMERALD:6, DIAMOND:7, MASTER:8, GRANDMASTER:9, CHALLENGER:10 };
@@ -16,7 +16,7 @@ const localDateTime = value => {
 };
 const fmtDate = value => value ? new Date(value).toLocaleString('ko-KR', { month:'long', day:'numeric', weekday:'short', hour:'2-digit', minute:'2-digit' }) : '일정 미정';
 
-export default function DestructionExtras({ supabase, session, profile, event, registrations = [] }) {
+export default function DestructionExtras({ supabase, session, profile, event }) {
   const isAdmin = profile?.role === 'admin';
   const [parties, setParties] = useState([]);
   const [matches, setMatches] = useState([]);

@@ -94,7 +94,7 @@ export default async function handler(req, res) {
       return send(res, 502, { error: '디스코드에서 메시지를 받지 못했습니다. 웹훅 주소와 채널 설정을 확인해 주세요.' });
     }
     return send(res, 200, { ok: true });
-  } catch (error) {
+  } catch {
     return send(res, 500, { error: '팀 결과 전송 중 오류가 발생했습니다.' });
   }
 }

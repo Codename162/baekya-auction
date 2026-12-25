@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
 import { calculateTeamScore, SCORING_RULES, positionScore, seasonGameAdvantage } from './destructionScoring.js';
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
 import { balanceDestructionTeams } from './destructionTeamBalancer.js';
-import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
+import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, Play, Clock } from 'lucide-react';
 
 const toLocalDateTimeInput = value => {
   if (!value) return '';
@@ -88,9 +88,9 @@ export default function DestructionOperations({ supabase, session, profile, even
     else setMatches(matchResult.data || []);
     if (actionResult.error) setError(actionResult.error.message);
     else setActions(actionResult.data || []);
-  }, [supabase, session?.user?.id, event?.id, event?.rules, isAdmin]);
+  }, [supabase, session?.user?.id, event?.id, isAdmin]);
 
-  useEffect(() => { setActiveOpsTab(event?.status === 'ongoing' ? 'matches' : 'party'); }, [event?.id]);
+  useEffect(() => { setActiveOpsTab(event?.status === 'ongoing' ? 'matches' : 'party'); }, [event?.id, event?.status]);
 
   useEffect(() => {
     setCheckInOpen(toLocalDateTimeInput(event?.check_in_opens_at));
@@ -121,7 +121,7 @@ export default function DestructionOperations({ supabase, session, profile, even
     ['pending','approved'].includes(row.membership_status));
   const myRegistration = registrations.find(row => row.user_id === session?.user?.id);
   const approvedRegistration = myRegistration?.verification_status === 'approved' && ['registered', 'checked_in'].includes(myRegistration.attendance_status || 'registered');
-  const activeMember = m => m.membership_status === 'approved' && ['registered','checked_in'].includes(m.attendance_status || 'registered');
+  const activeMember = useCallback(m => m.membership_status === 'approved' && ['registered','checked_in'].includes(m.attendance_status || 'registered'), []);
   const teamEvaluations = useMemo(() => partyGroups.map(party => {
     const active = party.members.filter(activeMember);
     const evaluation = calculateTeamScore(active.map(member => {

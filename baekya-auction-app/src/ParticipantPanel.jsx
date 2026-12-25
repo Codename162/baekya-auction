@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertCircle, UserRound, UsersRound } from 'lucide-react';
 import { formatRoomSummary } from './participants.js';
 import './Participants.css';

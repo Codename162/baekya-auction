@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, ExternalLink, Film, Scissors, Sparkles, Trash2, Upload } from 'lucide-react';
 import './MatchReplays.css';
 
@@ -40,7 +40,7 @@ export default function MatchReplays({ supabase, session, room, canManage, canUp
   const [notice,setNotice] = useState('');
   const [mediaUrls,setMediaUrls] = useState({});
   const [matchIds,setMatchIds] = useState({});
-  const [videoOffsets,setVideoOffsets] = useState({});
+  const [videoOffsets] = useState({});
   const [analysisBusy,setAnalysisBusy] = useState({});
   const [clipBusy,setClipBusy] = useState({});
   const videoRefs = useRef({});

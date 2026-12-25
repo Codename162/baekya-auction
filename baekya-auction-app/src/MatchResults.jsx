@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatDateTimeLocal, getHeadToHead, getNextRoundNumber, getTeamStandings } from './matchResultsStats.js';
 import { CalendarDays, History, Pencil, Save, Swords, Trash2, Trophy } from 'lucide-react';
 import './MatchResults.css';

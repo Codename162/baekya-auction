@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Send, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export default function DiscordTeamResults({ supabase, room, teams, players, isAdmin }) {

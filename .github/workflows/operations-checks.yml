@@ -7,21 +7,39 @@ on:
     branches: [main, 'feature/**', 'chore/**', 'fix/**']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
-          node-version: 22
-      - run: npm install --no-audit --no-fund
+          node-version: 24
+      - name: Generate and remediate dependency lockfile
+        run: |
+          npm install --package-lock-only --no-audit --no-fund
+          npm audit fix --no-fund
         working-directory: baekya-auction-app
-      - run: npm run lint
+      - run: npm ci --no-audit --no-fund
+        working-directory: baekya-auction-app
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+        working-directory: baekya-auction-app
+      - run: npm run lint -- --max-warnings=0
         working-directory: baekya-auction-app
       - run: npm test
         working-directory: baekya-auction-app
       - run: npm run build
         working-directory: baekya-auction-app
+      - name: Commit generated lockfile
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: |
+          if [ -f baekya-auction-app/package-lock.json ] && ! git ls-files --error-unmatch baekya-auction-app/package-lock.json >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add baekya-auction-app/package-lock.json
+            git commit -m "chore: add reproducible npm lockfile"
+            git push
+          fi

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Bell, CalendarClock, Check, CheckCheck, ChevronRight, Crown, Database, Gauge, Medal, RefreshCw, ShieldCheck, Swords, Trophy, Users, WandSparkles } from 'lucide-react';
 import { buildDestructionStandings, buildPersonalActivity, buildTeamBalance, buildUpcomingSchedule } from './baekyaHubStats.js';
 import './BaekyaHub.css';

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Scale, Users, Save, WandSparkles, RefreshCw, ShieldCheck } from 'lucide-react';
 import DiscordTeamResults from './DiscordTeamResults.jsx';
 
@@ -14,7 +14,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
     setScores(Object.fromEntries(players.filter(p => p.status !== 'withdrawn').map(p => [p.id, Number(p.skill_score ?? gradeDefault[p.grade] ?? 50)])));
   }, [players]);
 
-  const activePlayers = players.filter(p => p.status !== 'withdrawn');
+  const activePlayers = useMemo(() => players.filter(p => p.status !== 'withdrawn'), [players]);
   const teamStats = useMemo(() => teams.map(team => {
     const roster = activePlayers.filter(p => p.team_id === team.id || p.captain_team_id === team.id);
     return { ...team, roster, total: roster.reduce((sum, p) => sum + Number(scores[p.id] ?? p.skill_score ?? gradeDefault[p.grade] ?? 50), 0) };
@@ -22,7 +22,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
 
   const hasAuction = history.length > 0 || activePlayers.some(p => !p.is_captain && p.status !== 'available');
   const canBalance = isAdmin && room?.status === 'setup' && !hasAuction && teams.length >= 2;
-  const sortedPlayers = useMemo(() => [...activePlayers].sort((a,b) => Number(scores[b.id] ?? 0) - Number(scores[a.id] ?? 0) || a.name.localeCompare(b.name, 'ko')), [players, scores]);
+  const sortedPlayers = useMemo(() => [...activePlayers].sort((a,b) => Number(scores[b.id] ?? 0) - Number(scores[a.id] ?? 0) || a.name.localeCompare(b.name, 'ko')), [activePlayers, scores]);
 
   async function saveScores() {
     for (const p of players.filter(p => p.status !== 'withdrawn')) {

@@ -108,7 +108,7 @@ export default async function handler(req, res) {
     }
 
     return send(res, 200, { ok: true, processed: queue.length, sent, retried, failed });
-  } catch (error) {
+  } catch {
     return send(res, 500, { error: 'Discord notification worker failed.' });
   }
 }
