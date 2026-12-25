@@ -12,9 +12,9 @@ const POINTS = {
   IRON: [5,4,3,2,5],
 };
 const POSITION_INDEX = Object.fromEntries(POSITIONS.map((p,i)=>[p,i]));
-export function lifetimeGameAdvantage(games = 0) {
+export function seasonGameAdvantage(games = 0) {
   const count = Math.max(0, Math.floor(Number(games) || 0));
-  return LIFETIME_GAME_ADVANTAGES.find(item => count >= item.min)?.points || 0;
+  return SEASON_GAME_ADVANTAGES.find(item => count >= item.min)?.points || 0;
 }
 export function parseRank(tier) {
   const value=String(tier||'').trim().toUpperCase();
@@ -48,7 +48,7 @@ export function assignDestructionPositions(players=[]) {
   for(const roles of permutations(POSITIONS)){
     const pref=players.reduce((sum,p,i)=>sum+preferenceCost(p,roles[i]),0);
     const baseScores=players.map((p,i)=>positionScore(p.peakTier||p.peak_tier||p.tier,roles[i]));
-    const advantages=players.map(p=>lifetimeGameAdvantage(p.lifetimeGames ?? p.lifetime_solo_games ?? 0));
+    const advantages=players.map(p=>seasonGameAdvantage(p.games ?? p.currentSeasonSoloGames ?? p.current_season_solo_games ?? 0));
     if(baseScores.some(x=>x===null))continue;
     const scores=baseScores.map((score,i)=>score-advantages[i]);
     const total=scores.reduce((a,b)=>a+b,0);
@@ -56,14 +56,14 @@ export function assignDestructionPositions(players=[]) {
     if(!best||cost<best.cost)best={cost,pref,roles,scores,baseScores,advantages,total};
   }
   if(!best)return {members:players.map(p=>({...p,assignedPosition:null,score:null})),cost:0};
-  return {cost:best.pref,members:players.map((p,i)=>({...p,assignedPosition:best.roles[i],score:best.scores[i],baseScore:best.baseScores[i],gameAdvantage:best.advantages[i],lifetimeGames:Number(p.lifetimeGames ?? p.lifetime_solo_games ?? 0),positionPreferenceMatched:Array.isArray(p.preferredPositions)&&p.preferredPositions.length>0&&preferenceCost(p,best.roles[i])<4})),totalScore:best.total};
+  return {cost:best.pref,members:players.map((p,i)=>({...p,assignedPosition:best.roles[i],score:best.scores[i],baseScore:best.baseScores[i],gameAdvantage:best.advantages[i],games:Number(p.games ?? p.currentSeasonSoloGames ?? p.current_season_solo_games ?? 0),positionPreferenceMatched:Array.isArray(p.preferredPositions)&&p.preferredPositions.length>0&&preferenceCost(p,best.roles[i])<4})),totalScore:best.total};
 }
-export function calculatePlayerScore({tier,peakTier,position,games=0,lifetimeGames=0}={}) {
+export function calculatePlayerScore({tier,peakTier,position,games=0}={}) {
   const effectiveTier=peakTier||tier;
   const points=positionScore(effectiveTier,position);
   const valid=points!==null;
-  const advantage=lifetimeGameAdvantage(lifetimeGames);
-  return {valid,effectiveTier,position,positionScore:points,gameAdvantage:advantage,lifetimeGames:Number(lifetimeGames)||0,totalScore:valid?points-advantage:null,reason:valid?null:'티어 또는 포지션 정보 확인 필요'};
+  const advantage=seasonGameAdvantage(games);
+  return {valid,effectiveTier,position,positionScore:points,gameAdvantage:advantage,games:Number(games)||0,totalScore:valid?points-advantage:null,reason:valid?null:'티어 또는 포지션 정보 확인 필요'};
 }
 export function calculateTeamScore(members=[]) {
   const assigned=assignDestructionPositions(members);
@@ -74,5 +74,5 @@ export function calculateTeamScore(members=[]) {
 }
 export const SCORING_RULES = {
   version:6, teamSize:5, teamLimit:100, positions:POSITION_LABELS,
-  tierLabels:TIER_LABELS, positionPoints:POINTS, lifetimeGameAdvantages:LIFETIME_GAME_ADVANTAGES,
+  tierLabels:TIER_LABELS, positionPoints:POINTS, seasonGameAdvantages:SEASON_GAME_ADVANTAGES,
 };
