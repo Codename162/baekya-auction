@@ -16,7 +16,7 @@ const localDateTime = value => {
 };
 const fmtDate = value => value ? new Date(value).toLocaleString('ko-KR', { month:'long', day:'numeric', weekday:'short', hour:'2-digit', minute:'2-digit' }) : '일정 미정';
 
-export default function DestructionExtras({ supabase, session, profile, event, registrations = [] }) {
+export default function DestructionExtras({ supabase, session, profile, event }) {
   const isAdmin = profile?.role === 'admin';
   const [parties, setParties] = useState([]);
   const [matches, setMatches] = useState([]);
