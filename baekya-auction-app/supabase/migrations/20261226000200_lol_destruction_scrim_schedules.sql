@@ -15,7 +15,7 @@ create table if not exists public.lol_destruction_scrims (
   updated_at timestamptz not null default now(),
   constraint lol_destruction_scrims_distinct_teams check (team_a_id <> team_b_id),
   constraint lol_destruction_scrims_winner_check check (
-    (status = 'finished' and winner_team_id in (team_a_id, team_b_id))
+    (status = 'finished' and winner_team_id is not null and winner_team_id in (team_a_id, team_b_id))
     or (status <> 'finished' and winner_team_id is null)
   )
 );
