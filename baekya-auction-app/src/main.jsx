@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { Orbit, Zap, ContactRound, Shield, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, SlidersHorizontal, CircleAlert, Crown, UsersRound, Trophy, MoonStar, Swords } from 'lucide-react';
@@ -57,7 +57,6 @@ function App() {
   const [teams, setTeams] = useState([]);
   const [roomRequests, setRoomRequests] = useState([]);
   const [players, setPlayers] = useState([]);
-  const [bids, setBids] = useState([]);
   const [bidCount, setBidCount] = useState(0);
   const [history, setHistory] = useState([]);
   const [profiles, setProfiles] = useState([]);
@@ -85,6 +84,9 @@ function App() {
   const [serverTimeOffsetMs, setServerTimeOffsetMs] = useState(0);
   const [auctionStats, setAuctionStats] = useState(null);
   const [celebration, setCelebration] = useState(false);
+  const roomIdRef = useRef(roomId);
+  roomIdRef.current = roomId;
+  const loadAllRef = useRef(null);
   const loadAllRequestRef = useRef(0);
   const loadAllInFlightRef = useRef(false);
   const loadAllQueuedRef = useRef(false);
@@ -182,7 +184,7 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [activeSection, roomId, session]);
 
-  async function loadAll() {
+  const loadAll = useCallback(async () => {
     if (!supabase || !roomId) return;
     if (loadAllInFlightRef.current) {
       loadAllQueuedRef.current = true;
@@ -193,11 +195,10 @@ function App() {
     const requestId = ++loadAllRequestRef.current;
 
     try {
-    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, roomRequestsResult, statsResult] = await Promise.all([
+    const [roomResult, teamResult, playerResult, bidCountResult, historyResult, roomRequestsResult, statsResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
-      supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
       supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('room_access_requests').select('room_id,user_id,status').eq('room_id', roomId),
@@ -214,7 +215,7 @@ function App() {
     setGradePrices({ ...PRICE, ...(roomResult.data.grade_prices || {}) });
 
     const failedQuery = [
-      teamResult, playerResult, bidResult, bidCountResult, historyResult, roomRequestsResult
+      teamResult, playerResult, bidCountResult, historyResult, roomRequestsResult
     ].find(result => result.error);
 
     if (failedQuery) {
@@ -257,7 +258,6 @@ function App() {
       ])));
     }
 
-    if (bidResult.data) setBids(bidResult.data);
     if (!bidCountResult.error) setBidCount(bidCountResult.count ?? 0);
     if (historyResult.data) setHistory(historyResult.data);
     if (roomRequestsResult.data) setRoomRequests(roomRequestsResult.data);
@@ -271,10 +271,11 @@ function App() {
       loadAllInFlightRef.current = false;
       if (loadAllQueuedRef.current) {
         loadAllQueuedRef.current = false;
-        void loadAll();
+        void loadAllRef.current?.();
       }
     }
-  }
+  }, [roomId]);
+  loadAllRef.current = loadAll;
 
   useEffect(() => {
     if (!supabase) {
@@ -330,11 +331,11 @@ function App() {
       const roomRows = (data || []).map(r => ({ ...r, team_count: teamCounts[r.id] ?? 3 }));
       setRooms(roomRows);
       setRoomTeamCountInputs(prev => ({ ...prev, ...Object.fromEntries(roomRows.map(r => [r.id, String(r.team_count)])) }));
-      if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBids([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
-      else if (!data.some(r => r.id === roomId)) setRoomId(data.find(r => r.id === defaultRoomId)?.id || data[0].id);
+      if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
+      else if (!data.some(r => r.id === roomIdRef.current)) setRoomId(data.find(r => r.id === defaultRoomId)?.id || data[0].id);
     })();
     return () => { cancelled = true; };
-  }, [session]);
+  }, [session?.user?.id]);
   // Load the signed-in user's profile independently of room selection.
   // Admin permissions must still resolve when there are currently no rooms.
   useEffect(() => {
@@ -364,9 +365,9 @@ function App() {
       setProfile(nextProfile);
     })();
     return () => { cancelled = true; };
-  }, [session?.user?.id]);
+  }, [session?.user]);
 
-  useEffect(() => { if (session && supabase && roomId) loadAll(); }, [session?.user?.id, roomId]);
+  useEffect(() => { if (session && supabase && roomId) loadAll(); }, [session?.user?.id, roomId, loadAll]);
 
   useEffect(() => {
     let cancelled = false;
@@ -378,7 +379,7 @@ function App() {
       setRoomAccess(!accessError && data === true);
     });
     return () => { cancelled = true; };
-  }, [session, roomId, isAdmin, activeSection]);
+  }, [session?.user?.id, roomId, isAdmin]);
 
   // Register the signed-in member in each auction room as soon as access is granted.
   // The RPC is idempotent, so revisiting the room safely refreshes an existing player.
@@ -395,7 +396,7 @@ function App() {
       await loadAll();
     })();
     return () => { cancelled = true; };
-  }, [session?.user?.id, roomId, roomAccess, room?.room_type]);
+  }, [session?.user?.id, roomId, roomAccess, room?.room_type, loadAll]);
 
   // Re-check room access as soon as an admin approves the member.
   // The resulting roomAccess=true immediately triggers player registration.
@@ -445,6 +446,7 @@ function App() {
 
   // 카운트다운은 실제 경매 화면을 보고 있을 때만 갱신한다.
   // 기존에는 모든 메뉴에서 1초마다 App 전체가 다시 렌더링됐다.
+  const auctionDeadline = getAuctionDeadline(room);
   useEffect(() => {
     let timeoutId;
     if (activeSection !== 'auction' || roomAccess !== true || room?.status !== 'running') {
@@ -454,10 +456,9 @@ function App() {
     const tick = () => {
       const serverNow = Date.now() + serverTimeOffsetMs;
       setTimerNow(serverNow);
-      const deadline = getAuctionDeadline(room);
-      const wait = deadline == null
+      const wait = auctionDeadline == null
         ? 1000
-        : (((deadline - serverNow) % 1000) + 1000) % 1000 + 25;
+        : (((auctionDeadline - serverNow) % 1000) + 1000) % 1000 + 25;
       timeoutId = window.setTimeout(tick, Math.min(1000, Math.max(25, wait)));
     };
     tick();
@@ -465,7 +466,7 @@ function App() {
   }, [
     activeSection, roomAccess, serverTimeOffsetMs, room?.status, room?.current_player_id,
     room?.highest_team_id, room?.auction_started_at, room?.last_bid_at,
-    room?.first_bid_seconds, room?.rebid_seconds
+    room?.first_bid_seconds, room?.rebid_seconds, auctionDeadline
   ]);
 
   // 탭이 백그라운드였다가 돌아오거나 네트워크가 다시 연결되면 최신 상태를 다시 불러온다.
@@ -480,7 +481,7 @@ function App() {
       document.removeEventListener('visibilitychange', refreshWhenBack);
       window.removeEventListener('online', refreshWhenBack);
     };
-  }, [session?.user?.id, roomId]);
+  }, [session?.user?.id, roomId, loadAll]);
 
   // 실시간 이벤트 누락 시 경매 중인 화면에서만 12초 간격으로 방 상태를 보정한다.
   useEffect(() => {
@@ -579,6 +580,7 @@ function App() {
     if (!supabase || !session?.user?.id) return;
     // Room-owned rows are filtered at the Realtime server so activity in
     // unrelated rooms does not fan out into this browser or trigger full reloads.
+    const pendingTables = realtimePendingTablesRef.current;
     const subscriptions = [
       ['rooms', 'id', roomId],
       ['teams', 'room_id', roomId],
@@ -651,12 +653,12 @@ function App() {
             setNotice(`${payload.new.player_name} → ${payload.new.team_name} 팀 ${payload.new.price}P 낙찰`);
           }
         }
-        realtimePendingTablesRef.current.add(payload.table);
+        pendingTables.add(payload.table);
         // Fixed-window batching: a busy room cannot keep postponing refresh forever.
         if (realtimeRefreshTimerRef.current) return;
         realtimeRefreshTimerRef.current = window.setTimeout(() => {
-          const changedTables = [...realtimePendingTablesRef.current];
-          realtimePendingTablesRef.current.clear();
+          const changedTables = [...pendingTables];
+          pendingTables.clear();
           realtimeRefreshTimerRef.current = null;
           changedTables.forEach(changedTable => {
             window.dispatchEvent(new CustomEvent('baekya:data-changed', { detail: { table: changedTable } }));
@@ -682,7 +684,7 @@ function App() {
       realtimePendingTablesRef.current.clear();
       supabase.removeChannel(channel);
     };
-  }, [session?.user?.id, roomId, activeSection]);
+  }, [session?.user?.id, roomId, activeSection, loadAll, refreshRooms]);
 
   async function login() {
     setError('');
@@ -701,7 +703,7 @@ function App() {
     } catch(e) { setError(e.message || '요청 처리에 실패했습니다.'); }
     finally { setBusy(false); }
   }
-  async function refreshRooms(preferredId) {
+  const refreshRooms = useCallback(async (preferredId) => {
     const [{ data, error: roomsError }, { data: teamRows, error: teamCountError }] = await Promise.all([
       supabase.from('rooms').select('id,name,status,created_at,room_type,game').order('created_at', { ascending: false }),
       supabase.from('teams').select('room_id')
@@ -718,7 +720,7 @@ function App() {
     if (!data?.length) { setRoomId(''); setRoom(null); setTeams([]); setPlayers([]); setBids([]); setBidCount(0); setHistory([]); setAuctionStats(null); }
     else if (preferredId && data.some(r => r.id === preferredId)) setRoomId(preferredId);
     else if (!data.some(r => r.id === roomId)) setRoomId(data[0].id);
-  }
+  }, [roomId]);
   async function saveRoomTeamCount(targetRoom) {
     const count = Number(roomTeamCountInputs[targetRoom.id] ?? targetRoom.team_count ?? 3);
     if (!Number.isInteger(count) || count < 2 || count > 10) { setError('팀 수는 2~10개 사이로 설정해 주세요.'); return; }
@@ -1069,7 +1071,6 @@ function MemberManagement({ players, profiles, teams, rooms, roomId, setRoomId, 
   </section>;
 }
 
-function Stat({icon,label,value,sub}) { return <div className="stat"><div className="stat-icon">{icon}</div><small>{label}</small><strong>{value}</strong><span>{sub}</span></div>; }
 function Setup() { return <main className="setup"><div className="logo"><img src="/baekya-icon.svg" alt="백야 문장형 엠블럼" /></div><p className="eyebrow">BAEKYA AUCTION · SETUP REQUIRED</p><h1>사이트 연결 설정이 필요해요.</h1><p>프로젝트 폴더의 <code>.env.example</code>을 복사해 <code>.env</code> 파일을 만들고, Supabase 프로젝트 URL·anon key·경매 방 UUID를 입력한 뒤 실행하세요.</p><ol><li>Supabase 프로젝트 생성</li><li><code>supabase/migrations/001_schema.sql</code>을 SQL Editor에서 실행</li><li>Authentication → Providers에서 Discord 활성화</li><li>환경변수 입력 후 <code>npm install</code>, <code>npm run dev</code></li></ol><p className="tiny">이 미리보기는 실제 계정이나 서버에 아직 연결되지 않았습니다.</p></main>; }
 
 
