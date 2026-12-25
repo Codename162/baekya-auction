@@ -7,6 +7,7 @@ import DestructionNotifications from './DestructionNotifications.jsx';
 
 
 const STATUS_LABELS = { pending: '확인 대기', approved: '승인', rejected: '반려' };
+const PAYMENT_STATUS_LABELS = { unpaid: '미납', paid: '납부 확인', waived: '면제', refunded: '환급', forfeited: '몰수' };
 const STATUS_FILTERS = [
   { value: 'all', label: '전체 상태' },
   { value: 'pending', label: '확인 대기' },
@@ -55,6 +56,7 @@ export default function DestructionMode({ supabase, session, profile }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [expanded, setExpanded] = useState({});
   const [relinkInputs, setRelinkInputs] = useState({});
+  const [paymentInputs, setPaymentInputs] = useState({});
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
@@ -271,6 +273,30 @@ export default function DestructionMode({ supabase, session, profile }) {
     setBusyId('');
   };
 
+  const savePaymentStatuses = async row => {
+    const input = paymentInputs[row.id] || {};
+    const entryFeeStatus = input.entryFeeStatus || row.entry_fee_status || 'unpaid';
+    const lateDepositStatus = input.lateDepositStatus || row.late_deposit_status || 'unpaid';
+    const now = new Date().toISOString();
+    setBusyId(row.id); setError(''); setNotice('');
+    const { error: updateError } = await supabase.from('lol_destruction_registrations')
+      .update({
+        entry_fee_status: entryFeeStatus,
+        entry_fee_updated_at: now,
+        entry_fee_updated_by: session.user.id,
+        late_deposit_status: lateDepositStatus,
+        late_deposit_updated_at: now,
+        late_deposit_updated_by: session.user.id,
+        updated_at: now,
+      }).eq('id', row.id);
+    if (updateError) setError('입금 상태를 저장하지 못했습니다: ' + updateError.message);
+    else {
+      setNotice('참가비와 지각 보증금 상태를 저장했습니다.');
+      await load(selected);
+    }
+    setBusyId('');
+  };
+
   return <section className="panel destruction-panel">
     <div className="panelhead">
       <div>
@@ -364,7 +390,9 @@ export default function DestructionMode({ supabase, session, profile }) {
       <span>참가 포지션: {({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[(mine.preferred_positions || [])[0]] || '미설정'}</span>
       <span>랭크 누적: {mine.wins ?? 0}승 {mine.losses ?? 0}패 · 승률 {winRate(mine.wins, mine.losses)}</span>
       <span className={'event-status ' + mine.verification_status}>{STATUS_LABELS[mine.verification_status]}</span>
-      <span className="tiny">Riot 공개 API로 조회한 계정 정보이며, 계정 소유 여부를 별도로 인증한 것은 아닙니다.</span>
+      <span>참가비 10,000원 · {PAYMENT_STATUS_LABELS[mine.entry_fee_status || 'unpaid']}</span>
+      <span>지각 보증금 5,000원 · {PAYMENT_STATUS_LABELS[mine.late_deposit_status || 'unpaid']}</span>
+      <span className="tiny">입금 여부는 운영진 확인 후 반영됩니다. Riot 공개 API는 계정 소유 여부를 별도로 인증하지 않습니다.</span>
     </div>}
 
     </>}
@@ -439,6 +467,23 @@ export default function DestructionMode({ supabase, session, profile }) {
               <div><small>이번 시즌 솔로 랭크 어드밴티지</small><strong>{Number(row.current_season_solo_games ?? 0) >= 1000 ? '-2점' : Number(row.current_season_solo_games ?? 0) >= 500 ? '-1점' : '없음'}</strong></div>
               <div><small>최초 등록 티어</small><strong>{row.tier_at_registration || row.tier}</strong></div>
             </div>
+            {isAdmin && <div className="destruction-payment-controls">
+              <strong>참가비 및 보증금 관리</strong>
+              <div className="destruction-payment-grid">
+                <label className="field">참가비 · 10,000원
+                  <select value={paymentInputs[row.id]?.entryFeeStatus ?? row.entry_fee_status ?? 'unpaid'} onChange={e => setPaymentInputs(prev => ({ ...prev, [row.id]: { ...(prev[row.id] || {}), entryFeeStatus: e.target.value } }))}>
+                    <option value="unpaid">미납</option><option value="paid">납부 확인</option><option value="waived">면제</option>
+                  </select>
+                </label>
+                <label className="field">지각 보증금 · 5,000원
+                  <select value={paymentInputs[row.id]?.lateDepositStatus ?? row.late_deposit_status ?? 'unpaid'} onChange={e => setPaymentInputs(prev => ({ ...prev, [row.id]: { ...(prev[row.id] || {}), lateDepositStatus: e.target.value } }))}>
+                    <option value="unpaid">미납</option><option value="paid">납부 확인</option><option value="refunded">환급</option><option value="forfeited">몰수</option><option value="waived">면제</option>
+                  </select>
+                </label>
+              </div>
+              <button className="btn primary" type="button" disabled={busyId === row.id} onClick={() => savePaymentStatuses(row)}>입금 상태 저장</button>
+              <p className="tiny">실제 결제는 처리하지 않으며, 운영진이 입금 내역을 확인한 뒤 수동으로 표시합니다.</p>
+            </div>}
             {isAdmin && <div className="destruction-admin-actions">
               <button className="btn ghost" type="button" disabled={busyId === row.id} onClick={() => refreshParticipant(row)}>
                 <RefreshCw size={14}/> {busyId === row.id ? '조회 중…' : 'Riot 정보 다시 조회'}
