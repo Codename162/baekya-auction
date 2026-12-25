@@ -43,10 +43,14 @@ test('higher-scored teams receive byes first and advance automatically', () => {
   assert.equal(result.rounds[1][1].team_a_id, 'team-3');
 });
 
-test('match result validation rejects ties and unassigned matches', () => {
+test('BO3 result validation accepts only 2:0, 2:1, 1:2, and 0:2 series scores', () => {
   const match = { team_a_id: 'a', team_b_id: 'b' };
-  assert.equal(validateMatchScore(1, 1, match).valid, false);
-  assert.equal(validateMatchScore(-1, 2, match).valid, false);
+  for (const [a, b] of [[2, 0], [2, 1], [1, 2], [0, 2]]) {
+    assert.equal(validateMatchScore(a, b, match).valid, true);
+  }
+  for (const [a, b] of [[0, 0], [1, 1], [1, 0], [0, 1], [2, 2], [3, 0], [-1, 2]]) {
+    assert.equal(validateMatchScore(a, b, match).valid, false, `rejected ${a}:${b}`);
+  }
   assert.equal(validateMatchScore(1, 2, { team_a_id: 'a' }).valid, false);
   assert.deepEqual(validateMatchScore(2, 1, match), {
     valid: true, scoreA: 2, scoreB: 1, winnerTeamId: 'a',
