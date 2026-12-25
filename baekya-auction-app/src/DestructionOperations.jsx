@@ -40,7 +40,8 @@ const messageFor = error => ({
   checkin_window_closed: '체크인 마감 시간이 지났습니다.',
   registration_not_checkin_eligible: '현재 출석 확인이 가능한 참가 상태가 아닙니다.',
   checkin_approved_registration_required: '참가 승인된 회원만 체크인할 수 있습니다.',
-  invalid_match_score: '경기 점수는 동점이 아닌 0 이상의 정수로 입력해 주세요.',
+  invalid_match_score: 'BO3 세트 승수는 0~2 사이의 정수로 입력해 주세요.',
+  invalid_best_of_three_score: 'BO3 결과는 2:0, 2:1, 1:2, 0:2 중 하나여야 합니다.',
   match_not_found: '경기 정보를 찾을 수 없습니다.',
   match_not_live: '경기가 시작된 뒤에만 결과를 제출할 수 있습니다.',
   match_not_ready: '양 팀이 모두 배정된 경기만 결과를 제출할 수 있습니다.',
@@ -641,11 +642,15 @@ export default function DestructionOperations({ supabase, session, profile, even
                 <button className="btn ghost" type="button" disabled={busy} onClick={() => saveSchedule(match)}>일정 저장</button>
                 <button className="btn primary" type="button" disabled={busy} onClick={() => startMatch(match)}><Play size={14}/> 경기 시작</button>
               </div>}
-              {match.status !== 'finished' && <div className="destruction-match-edit">
+              {match.result_status === 'pending' && <div className="destruction-match-edit">
+                <span className="tiny">제출된 BO3 결과를 운영진이 최종 확인할 수 있습니다.</span>
+                <button className="btn primary" type="button" disabled={busy} onClick={() => confirmMatchResult(match, true)}>운영진 최종 확정</button>
+              </div>}
+              {match.status === 'live' && match.result_status !== 'pending' && <div className="destruction-match-edit">
                 <input aria-label="왼쪽 팀 세트 승수" type="number" min="0" max="2" step="1" value={scores[match.id]?.a ?? match.score_a} onChange={e => setScores(prev => ({ ...prev, [match.id]: { ...(prev[match.id] || {}), a: e.target.value } }))}/>
                 <span>:</span>
                 <input aria-label="오른쪽 팀 세트 승수" type="number" min="0" max="2" step="1" value={scores[match.id]?.b ?? match.score_b} onChange={e => setScores(prev => ({ ...prev, [match.id]: { ...(prev[match.id] || {}), b: e.target.value } }))}/>
-                <button className="btn ghost" type="button" disabled={busy} onClick={() => saveMatch(match)}>결과 확정</button>
+                <button className="btn ghost" type="button" disabled={busy} onClick={() => saveMatch(match)}>BO3 결과 확정</button>
               </div>}
             </>}
           </article>;
