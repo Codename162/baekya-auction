@@ -626,7 +626,8 @@ function App() {
         'lol_destruction_events', 'lol_destruction_registrations', 'lol_destruction_riot_accounts',
         'lol_destruction_teams', 'lol_destruction_team_members', 'lol_destruction_matches',
         'lol_destruction_notifications', 'lol_destruction_participant_history',
-        'lol_destruction_disciplinary_actions', 'lol_destruction_discord_outbox'
+        'lol_destruction_disciplinary_actions', 'lol_destruction_discord_outbox',
+        'lol_destruction_scrims'
       ],
     };
     (sectionTables[activeSection] || []).forEach(table => {

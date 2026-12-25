@@ -1,0 +1,13 @@
+.destruction-scrims{margin:18px 0}
+.destruction-scrim-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0;padding:14px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:14px;background:rgba(255,255,255,.02)}
+.destruction-scrim-form .btn{align-self:end;min-height:42px}
+.destruction-scrim-list{display:grid;gap:10px;margin-top:14px}
+.destruction-scrim-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:12px;background:rgba(255,255,255,.025)}
+.destruction-scrim-main{display:grid;gap:7px;min-width:0}
+.destruction-scrim-teams{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.destruction-scrim-teams span{font-size:11px;color:var(--muted,#9ba3b8);font-weight:800}
+.destruction-scrim-main small{display:flex;align-items:center;gap:6px;color:var(--muted,#9ba3b8)}
+.destruction-scrim-status{justify-self:start}
+.destruction-scrim-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.destruction-scrim-actions select{min-width:130px;max-width:190px}
+@media(max-width:680px){.destruction-scrim-form{grid-template-columns:1fr}.destruction-scrim-row{align-items:stretch;flex-direction:column}.destruction-scrim-actions{width:100%}.destruction-scrim-actions .btn{flex:1}}
