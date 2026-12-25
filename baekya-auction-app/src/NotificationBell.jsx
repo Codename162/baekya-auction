@@ -1,8 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Bell, CheckCheck, Clock3, CalendarClock, CircleCheck,
-  Gavel, Megaphone, Swords, Trophy, UsersRound
-} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Bell, CheckCheck, Clock3, CalendarClock, CircleCheck, Gavel, Megaphone, Swords, Trophy, UsersRound } from 'lucide-react';
 import './NotificationBell.css';
 
 const SECTION_BY_TYPE = {
