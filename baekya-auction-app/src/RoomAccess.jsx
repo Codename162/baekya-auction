@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Clock, Gamepad2, LockKeyhole, RefreshCw, Search, Users, X, ChevronRight } from 'lucide-react';
+import { Check, Clock, Gamepad2, LockKeyhole, RefreshCw, Search, Users, X, ChevronRight, Heart } from 'lucide-react';
 import './RoomAccess.css';
 
 const roomStatusLabel = status => ({
@@ -14,6 +14,8 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
   const [search, setSearch] = useState('');
   const [roomType, setRoomType] = useState('all');
   const [requests, setRequests] = useState([]);
+  const [favoriteRoomIds, setFavoriteRoomIds] = useState([]);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [profiles, setProfiles] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -24,14 +26,46 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
     const query = search.trim().toLocaleLowerCase();
     return activeRooms.filter(room => {
       const matchesType = roomType === 'all' || room.room_type === roomType;
+      const matchesFavorite = !favoritesOnly || favoriteRoomIds.includes(room.id);
       const matchesSearch = !query || [room.name, room.game, room.room_type === 'balance' ? '팀 배정' : '경매']
         .filter(Boolean).some(value => value.toLocaleLowerCase().includes(query));
-      return matchesType && matchesSearch;
+      return matchesType && matchesSearch && matchesFavorite;
     });
-  }, [activeRooms, roomType, search]);
+  }, [activeRooms, roomType, search, favoritesOnly, favoriteRoomIds]);
   const selected = rooms.find(room => room.id === selectedRoom) || null;
   const myRequests = useMemo(() => requests.filter(item => item.user_id === session?.user?.id), [requests, session?.user?.id]);
   const myRequest = myRequests.find(item => item.room_id === selectedRoom) || null;
+
+  async function loadFavorites() {
+    if (!supabase || !session?.user?.id) { setFavoriteRoomIds([]); return; }
+    const { data, error: favoriteError } = await supabase
+      .from('user_favorite_rooms')
+      .select('room_id')
+      .eq('user_id', session.user.id);
+    if (favoriteError) throw favoriteError;
+    setFavoriteRoomIds((data || []).map(item => item.room_id));
+  }
+
+  async function toggleFavorite(roomId, event) {
+    event?.stopPropagation?.();
+    if (!session?.user?.id || busy) return;
+    const isFavorite = favoriteRoomIds.includes(roomId);
+    setBusy(true); setError(''); setNotice('');
+    try {
+      if (isFavorite) {
+        const { error: deleteError } = await supabase.from('user_favorite_rooms').delete().eq('user_id', session.user.id).eq('room_id', roomId);
+        if (deleteError) throw deleteError;
+        setFavoriteRoomIds(current => current.filter(id => id !== roomId));
+        setNotice('즐겨찾기에서 제거했습니다.');
+      } else {
+        const { error: insertError } = await supabase.from('user_favorite_rooms').insert({ user_id: session.user.id, room_id: roomId });
+        if (insertError) throw insertError;
+        setFavoriteRoomIds(current => [...current, roomId]);
+        setNotice('즐겨찾기에 추가했습니다.');
+      }
+    } catch (err) { setError(err.message || '즐겨찾기 변경에 실패했습니다.'); }
+    finally { setBusy(false); }
+  }
 
   async function loadRequests() {
     if (!supabase || !session?.user?.id) return;
@@ -64,7 +98,9 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
 
   useEffect(() => {
     loadRequests().catch(err => setError(err.message || '신청 내역을 불러오지 못했습니다.'));
+    loadFavorites().catch(err => setError(err.message || '즐겨찾기를 불러오지 못했습니다.'));
     const handleRealtime = event => {
+      if (event.detail?.table === 'user_favorite_rooms') loadFavorites().catch(err => setError(err.message || '즐겨찾기를 갱신하지 못했습니다.'));
       if (['room_access_requests', 'profiles'].includes(event.detail?.table)) {
         loadRequests().catch(err => setError(err.message || '신청 내역을 갱신하지 못했습니다.'));
       }
@@ -139,19 +175,24 @@ export default function RoomAccess({ supabase, session, isAdmin, rooms = [], onR
             <button type="button" className={roomType === 'all' ? 'active' : ''} onClick={() => setRoomType('all')}>전체 <span>{activeRooms.length}</span></button>
             <button type="button" className={roomType === 'auction' ? 'active' : ''} onClick={() => setRoomType('auction')}>선수 경매</button>
             <button type="button" className={roomType === 'balance' ? 'active' : ''} onClick={() => setRoomType('balance')}>팀 배정</button>
+            <button type="button" className={favoritesOnly ? 'active' : ''} onClick={() => setFavoritesOnly(value => !value)}><Heart size={13}/> 즐겨찾기 <span>{favoriteRoomIds.length}</span></button>
           </div>
         </div>
         <div className="room-access-directory">
           {filteredRooms.length ? filteredRooms.map(room => {
             const request = myRequests.find(item => item.room_id === room.id);
             const selectedCard = selectedRoom === room.id;
-            return <button type="button" key={room.id} className={'room-access-room-card' + (selectedCard ? ' selected' : '')} onClick={() => { setSelectedRoom(room.id); onRoomSelect?.(room.id); setError(''); setNotice(''); }} aria-pressed={selectedCard}>
-              <span className="room-access-room-icon">{room.room_type === 'balance' ? <Users size={19}/> : <Gamepad2 size={19}/>}</span>
-              <span className="room-access-room-copy"><strong>{room.name}</strong><small>{room.game || (room.room_type === 'balance' ? '점수 기반 팀 배정' : '게임 미지정')} · {room.room_type === 'balance' ? '팀 배정방' : '선수 경매방'}</small></span>
-              <span className={'room-access-room-state state-' + (room.status || 'unknown')}>{roomStatusLabel(room.status)}</span>
-              {request && <span className={'room-access-status ' + statusClass(request.status)}>{statusText(request.status)}</span>}
-              <ChevronRight className="room-access-room-chevron" size={16}/>
-            </button>;
+            const favorite = favoriteRoomIds.includes(room.id);
+            return <article key={room.id} className={'room-access-room-card' + (selectedCard ? ' selected' : '')}>
+              <button type="button" className="room-access-room-select" onClick={() => { setSelectedRoom(room.id); onRoomSelect?.(room.id); setError(''); setNotice(''); }} aria-pressed={selectedCard}>
+                <span className="room-access-room-icon">{room.room_type === 'balance' ? <Users size={19}/> : <Gamepad2 size={19}/>}</span>
+                <span className="room-access-room-copy"><strong>{room.name}</strong><small>{room.game || (room.room_type === 'balance' ? '점수 기반 팀 배정' : '게임 미지정')} · {room.room_type === 'balance' ? '팀 배정방' : '선수 경매방'}</small></span>
+                <span className={'room-access-room-state state-' + (room.status || 'unknown')}>{roomStatusLabel(room.status)}</span>
+                {request && <span className={'room-access-status ' + statusClass(request.status)}>{statusText(request.status)}</span>}
+                <ChevronRight className="room-access-room-chevron" size={16}/>
+              </button>
+              <button type="button" className={'room-access-favorite' + (favorite ? ' active' : '')} onClick={event => toggleFavorite(room.id, event)} disabled={busy || !session?.user?.id} aria-label={favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'} aria-pressed={favorite} title={favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}><Heart size={17} fill={favorite ? 'currentColor' : 'none'}/></button>
+            </article>;
           }) : <div className="empty room-access-empty">{activeRooms.length ? '검색 조건에 맞는 방이 없습니다.' : '현재 참여 신청을 받는 방이 없습니다.'}</div>}
         </div>
         {selected && <div className="room-access-selected"><div><strong>{selected.name}</strong><small>{selected.room_type === 'balance' ? '점수 팀배정방' : '선수 경매방'} · {roomStatusLabel(selected.status)}</small></div><span className={'room-access-status ' + statusClass(myRequest?.status)}>{statusText(myRequest?.status)}</span></div>}
