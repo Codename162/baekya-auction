@@ -957,7 +957,7 @@ function CommunityIntro({ onNavigate }) {
     <div className="community-intro-section community-guide-section"><div className="community-intro-heading"><span>GETTING STARTED</span><h3>백야 이용 안내</h3><p>처음 오셨다면 아래 순서대로 백야를 이용해 보세요.</p></div>
       <div className="community-intro-cards">
         <article><div className="community-card-icon"><UsersRound/></div><h4>게임 프로필 설정</h4><p>플레이하는 게임과 게임 닉네임, 티어 등 게임 정보를 등록해 보세요.</p><button type="button" className="community-guide-link" onClick={() => onNavigate('profiles')}>게임 프로필 설정하기 <span>→</span></button></article>
-        <article><div className="community-card-icon"><Swords/></div><h4>모집 중인 방</h4><p>현재 참여자를 모집 중인 방을 확인하고 원하는 방에 참여 신청해 보세요.</p><button type="button" className="community-guide-link" onClick={() => onNavigate('matchmaking')}>방 참여 신청하기 <span>→</span></button></article>
+        <article><div className="community-card-icon"><Swords/></div><h4>모집 중인 방</h4><p>현재 참여자를 모집 중인 방을 확인하고 원하는 방에 참여 신청해 보세요.</p><button type="button" className="community-guide-link" onClick={() => onNavigate('access')}>방 참여 신청하기 <span>→</span></button></article>
         <article><div className="community-card-icon"><Trophy/></div><h4>내전과 이벤트 참여</h4><p>모집 중인 내전과 커뮤니티 이벤트에 참여해 즐거운 시간을 보내세요.</p><button type="button" className="community-guide-link" onClick={() => onNavigate('matchmaking')}>참여하러 가기 <span>→</span></button></article>
       </div>
     </div>
