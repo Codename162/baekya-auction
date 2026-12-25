@@ -41,6 +41,6 @@ test('team eligibility requires five verified players and a total at most 100', 
   assert.equal(calculateTeamScore(five.slice(0,4)).eligible,false);
   assert.equal(calculateTeamScore([{tier:'언랭크'},...five.slice(1)]).eligible,false);
   const master=calculateTeamScore([{tier:'마스터'},{tier:'마스터'},{tier:'마스터'},{tier:'마스터'},{tier:'마스터'}]);
-  assert.equal(master.totalScore,230);
+  assert.equal(master.totalScore,210);
   assert.equal(master.eligible,false);
 });
