@@ -22,7 +22,7 @@ export default function TeamBalance({ supabase, roomId, room, teams, players, hi
 
   const hasAuction = history.length > 0 || activePlayers.some(p => !p.is_captain && p.status !== 'available');
   const canBalance = isAdmin && room?.status === 'setup' && !hasAuction && teams.length >= 2;
-  const sortedPlayers = useMemo(() => [...activePlayers].sort((a,b) => Number(scores[b.id] ?? 0) - Number(scores[a.id] ?? 0) || a.name.localeCompare(b.name, 'ko')), [players, scores]);
+  const sortedPlayers = useMemo(() => [...activePlayers].sort((a,b) => Number(scores[b.id] ?? 0) - Number(scores[a.id] ?? 0) || a.name.localeCompare(b.name, 'ko')), [activePlayers, scores]);
 
   async function saveScores() {
     for (const p of players.filter(p => p.status !== 'withdrawn')) {
