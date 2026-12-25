@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarDays, Edit3, Megaphone, Save, Trash2, Trophy, X, Medal } from 'lucide-react';
 import './AdminRecords.css';
 
