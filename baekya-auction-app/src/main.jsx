@@ -91,6 +91,7 @@ function App() {
   const handledAuctionHistoryIdsRef = useRef(new Set());
   const celebrationTimerRef = useRef(null);
   const timeoutCheckInFlightRef = useRef(false);
+  const roomPollInFlightRef = useRef(false);
 
   const isAdmin = profile?.role === 'admin';
   const myTeam = teams.find(t => t.captain_user_id === session?.user?.id);
@@ -446,14 +447,19 @@ function App() {
     };
   }, [session?.user?.id]);
 
-  // 카운트다운은 "마감 시각" 기준으로 갱신해서 모든 참가자 화면의 초가 같은 순간에 바뀌게 한다.
+  // 카운트다운은 실제 경매 화면을 보고 있을 때만 갱신한다.
+  // 기존에는 모든 메뉴에서 1초마다 App 전체가 다시 렌더링됐다.
   useEffect(() => {
     let timeoutId;
+    if (activeSection !== 'auction' || roomAccess !== true || room?.status !== 'running') {
+      setTimerNow(Date.now() + serverTimeOffsetMs);
+      return undefined;
+    }
     const tick = () => {
       const serverNow = Date.now() + serverTimeOffsetMs;
       setTimerNow(serverNow);
       const deadline = getAuctionDeadline(room);
-      const wait = deadline == null || room?.status !== 'running'
+      const wait = deadline == null
         ? 1000
         : (((deadline - serverNow) % 1000) + 1000) % 1000 + 25;
       timeoutId = window.setTimeout(tick, Math.min(1000, Math.max(25, wait)));
@@ -461,8 +467,9 @@ function App() {
     tick();
     return () => window.clearTimeout(timeoutId);
   }, [
-    serverTimeOffsetMs, room?.status, room?.current_player_id, room?.highest_team_id,
-    room?.auction_started_at, room?.last_bid_at, room?.first_bid_seconds, room?.rebid_seconds
+    activeSection, roomAccess, serverTimeOffsetMs, room?.status, room?.current_player_id,
+    room?.highest_team_id, room?.auction_started_at, room?.last_bid_at,
+    room?.first_bid_seconds, room?.rebid_seconds
   ]);
 
   // 탭이 백그라운드였다가 돌아오거나 네트워크가 다시 연결되면 최신 상태를 다시 불러온다.
@@ -483,9 +490,15 @@ function App() {
   useEffect(() => {
     if (!supabase || !roomId || room?.status !== 'running') return;
     const poll = window.setInterval(async () => {
-      const { data } = await supabase.from('rooms').select('*').eq('id', roomId).maybeSingle();
-      if (data) setRoom(previous => (previous && previous.id === data.id ? { ...previous, ...data } : previous));
-    }, 8000);
+      if (roomPollInFlightRef.current) return;
+      roomPollInFlightRef.current = true;
+      try {
+        const { data } = await supabase.from('rooms').select('*').eq('id', roomId).maybeSingle();
+        if (data) setRoom(previous => (previous && previous.id === data.id ? { ...previous, ...data } : previous));
+      } finally {
+        roomPollInFlightRef.current = false;
+      }
+    }, 12000);
     return () => window.clearInterval(poll);
   }, [roomId, room?.status]);
 
