@@ -31,5 +31,11 @@
       "source": "/((?!assets/).*)",
       "destination": "/"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/discord-event-notifications",
+      "schedule": "* * * * *"
+    }
   ]
 }
