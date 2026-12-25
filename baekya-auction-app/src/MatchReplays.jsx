@@ -40,7 +40,7 @@ export default function MatchReplays({ supabase, session, room, canManage, canUp
   const [notice,setNotice] = useState('');
   const [mediaUrls,setMediaUrls] = useState({});
   const [matchIds,setMatchIds] = useState({});
-  const [videoOffsets,setVideoOffsets] = useState({});
+  const [videoOffsets] = useState({});
   const [analysisBusy,setAnalysisBusy] = useState({});
   const [clipBusy,setClipBusy] = useState({});
   const videoRefs = useRef({});
