@@ -13,10 +13,11 @@ export function validateMatchScore(scoreA, scoreB, match) {
   if (!match?.team_a_id || !match?.team_b_id) {
     return { valid: false, reason: '양 팀이 모두 배정된 경기만 결과를 입력할 수 있습니다.' };
   }
-  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) {
-    return { valid: false, reason: '점수는 0 이상의 정수로 입력해 주세요.' };
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a > 2 || b > 2) {
+    return { valid: false, reason: 'BO3 세트 승수는 0~2 사이의 정수로 입력해 주세요.' };
   }
-  if (a === b) return { valid: false, reason: '동점은 저장할 수 없습니다. 승패를 결정해 주세요.' };
+  const validSeriesScore = (a === 2 && b <= 1) || (b === 2 && a <= 1);
+  if (!validSeriesScore) return { valid: false, reason: '3판 2선승제 결과는 2:0, 2:1, 1:2, 0:2 중 하나여야 합니다.' };
   return { valid: true, scoreA: a, scoreB: b, winnerTeamId: a > b ? match.team_a_id : match.team_b_id };
 }
 
