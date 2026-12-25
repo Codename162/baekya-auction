@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Check, Clock, Play, Plus, X } from 'lucide-react';
+import { CalendarDays, Check, Clock, Play, Plus, RefreshCw, X } from 'lucide-react';
 import './DestructionScrims.css';
 
 const formatDate = value => value
@@ -104,7 +104,10 @@ export default function DestructionScrims({ supabase, session, profile, event, t
         <strong><CalendarDays size={17}/> 스크림 일정</strong>
         <p className="tiny">팀별 연습 경기 일정을 등록하고 참가자와 진행 상태를 공유합니다.</p>
       </div>
-      <span className="pill">{rows.filter(row => row.status !== 'cancelled').length}개 일정</span>
+      <div className="destruction-inline-actions">
+        <span className="pill">{rows.filter(row => row.status !== 'cancelled').length}개 일정</span>
+        <button className="btn ghost" type="button" onClick={load} aria-label="스크림 일정 새로고침"><RefreshCw size={14}/> 새로고침</button>
+      </div>
     </div>
 
     {error && <div className="alert">{error}</div>}
