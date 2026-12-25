@@ -181,7 +181,7 @@ function App() {
     if (!supabase || !roomId) return;
     const requestId = ++loadAllRequestRef.current;
 
-    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult] = await Promise.all([
+    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, roomRequestsResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
