@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Trophy, Activity, History, Bell, Medal, Save } from 'lucide-react';
 import './DestructionExtras.css';
 import DestructionScrims from './DestructionScrims.jsx';
