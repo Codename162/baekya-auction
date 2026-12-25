@@ -98,6 +98,7 @@ function App() {
   const timeoutCheckInFlightRef = useRef(false);
   const roomPollInFlightRef = useRef(false);
 
+  const currentUser = session?.user || null;
   const isAdmin = profile?.role === 'admin';
   const myTeam = teams.find(t => t.captain_user_id === session?.user?.id);
   const currentPlayer = players.find(p => p.id === room?.current_player_id) || null;
@@ -333,7 +334,7 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    if (!session || !supabase) return;
+    if (!currentUser?.id || !supabase) return;
     let cancelled = false;
     (async () => {
       const [{ data, error: roomsError }, { data: teamRows, error: teamCountError }] = await Promise.all([
@@ -358,7 +359,7 @@ function App() {
   // Load the signed-in user's profile independently of room selection.
   // Admin permissions must still resolve when there are currently no rooms.
   useEffect(() => {
-    if (!session?.user?.id || !supabase) {
+    if (!currentUser?.id || !supabase) {
       setProfile(null);
       return;
     }
@@ -367,26 +368,26 @@ function App() {
       const { data, error: profileError } = await supabase
         .from('profiles')
         .select('*')
-        .eq('id', session.user.id)
+        .eq('id', currentUser.id)
         .maybeSingle();
       if (cancelled) return;
       if (profileError) {
         setError('계정 권한 정보를 불러오지 못했습니다: ' + profileError.message);
         return;
       }
-      const avatarUrl = getDiscordAvatarUrl(data, session.user);
+      const avatarUrl = getDiscordAvatarUrl(data, currentUser);
       let nextProfile = data || null;
       if (data && avatarUrl && data.avatar_url !== avatarUrl) {
         const { error: avatarUpdateError } = await supabase.from('profiles')
-          .update({ avatar_url: avatarUrl }).eq('id', session.user.id);
+          .update({ avatar_url: avatarUrl }).eq('id', currentUser.id);
         if (!avatarUpdateError) nextProfile = { ...data, avatar_url: avatarUrl };
       }
       setProfile(nextProfile);
     })();
     return () => { cancelled = true; };
-  }, [session?.user]);
+  }, [currentUser]);
 
-  useEffect(() => { if (session && supabase && roomId) loadAll(); }, [session?.user?.id, roomId, loadAll]);
+  useEffect(() => { if (currentUser?.id && supabase && roomId) loadAll(); }, [session?.user?.id, roomId, loadAll]);
 
   useEffect(() => {
     let cancelled = false;
@@ -525,7 +526,7 @@ function App() {
   // The server cron is the primary timeout worker. The browser fallback sleeps
   // until the expected deadline instead of waking every second on every client.
   useEffect(() => {
-    if (!supabase || activeSection !== 'auction' || !session || !roomId || room?.room_type !== 'auction'
+    if (!supabase || activeSection !== 'auction' || !currentUser?.id || !roomId || room?.room_type !== 'auction'
       || room?.status !== 'running' || !room?.current_player_id) return;
 
     let active = true;
@@ -592,7 +593,7 @@ function App() {
   }, [
     session?.user?.id, activeSection, roomId, room?.room_type, room?.status, room?.current_player_id,
     room?.highest_team_id, room?.last_bid_at, room?.auction_started_at,
-    room?.first_bid_seconds, room?.rebid_seconds, serverTimeOffsetMs
+    room?.first_bid_seconds, room?.rebid_seconds, serverTimeOffsetMs, loadAll
   ]);
 
   useEffect(() => {
@@ -700,7 +701,7 @@ function App() {
       setCelebration(false);
       realtimeRefreshTimerRef.current = null;
       roomDirectoryRefreshTimerRef.current = null;
-      realtimePendingTablesRef.current.clear();
+      pendingTables.clear();
       supabase.removeChannel(channel);
     };
   }, [session?.user?.id, roomId, activeSection, loadAll, refreshRooms]);
