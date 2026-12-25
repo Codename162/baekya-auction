@@ -410,7 +410,7 @@ export default function DestructionMode({ supabase, session, profile }) {
                 <span>연간 {row.wins ?? 0}승 / {row.losses ?? 0}패</span>
                 <span>연간 승률 {winRate(row.wins, row.losses)}</span>
                 <span>이번 시즌 솔로 {row.current_season_solo_games ?? 0}판</span>
-                <span>누적 솔로 {row.lifetime_solo_games ?? 0}판 · 어드밴티지 {Number(row.lifetime_solo_games ?? 0) >= 1000 ? '-2점' : Number(row.lifetime_solo_games ?? 0) >= 500 ? '-1점' : '없음'}</span>
+                <span>이번 시즌 어드밴티지 {Number(row.current_season_solo_games ?? 0) >= 1000 ? '-2점' : Number(row.current_season_solo_games ?? 0) >= 500 ? '-1점' : '없음'}</span>
                 <span>LP {row.league_points ?? 0}</span>
               </div>
               <div className="destruction-meta">
@@ -439,7 +439,7 @@ export default function DestructionMode({ supabase, session, profile }) {
               <div><small>희망 포지션</small><strong>{(row.preferred_positions || []).map(position => ({ TOP:'탑', JUNGLE:'정글', MID:'미드', ADC:'원딜', SUPPORT:'서포터' })[position] || position).join(' · ') || '자유 포지션'}</strong></div>
               <div><small>현재 티어</small><strong>{row.tier}</strong></div>
               <div><small>이번 시즌 솔로 랭크</small><strong>{row.current_season_solo_games ?? 0}판</strong></div>
-              <div><small>누적 솔로 랭크 어드밴티지</small><strong>{Number(row.lifetime_solo_games ?? 0) >= 1000 ? '-2점' : Number(row.lifetime_solo_games ?? 0) >= 500 ? '-1점' : '없음'}</strong></div>
+              <div><small>이번 시즌 솔로 랭크 어드밴티지</small><strong>{Number(row.current_season_solo_games ?? 0) >= 1000 ? '-2점' : Number(row.current_season_solo_games ?? 0) >= 500 ? '-1점' : '없음'}</strong></div>
               <div><small>최초 등록 티어</small><strong>{row.tier_at_registration || row.tier}</strong></div>
             </div>
             {isAdmin && <div className="destruction-admin-actions">
