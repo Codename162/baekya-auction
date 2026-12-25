@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, Edit3, Megaphone, Save, Trash2, Trophy, X, Medal } from 'lucide-react';
 import './AdminRecords.css';
 
@@ -31,7 +31,7 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  async function load() {
+  const load = useCallback(async () => {
     const activeRoomId = mode === 'tournament' ? tournamentRoomId : roomId;
     if (!activeRoomId && mode === 'tournament') { setResults([]); setPodiums([]); return; }
     if (!supabase || (!activeRoomId && mode !== 'events')) return;
@@ -51,12 +51,12 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
       } else setAnnouncements(data || []);
     } catch (e) { setError('목록을 불러오지 못했습니다: ' + (e.message || '권한 또는 데이터베이스 설정을 확인해 주세요.')); }
     finally { setLoading(false); }
-  }
+  }, [mode, tournamentRoomId, roomId, supabase, readOnly]);
 
   useEffect(() => {
     setError(''); setNotice(''); setEditingResult(null); setEditingAnnouncement(null);
     setResultForm(emptyResult()); setAnnouncementForm(emptyAnnouncement()); load();
-  }, [roomId, tournamentRoomId, mode]);
+  }, [roomId, tournamentRoomId, mode, load]);
 
   useEffect(() => {
     if (mode === 'tournament') setTournamentRoomId(roomId || '');
@@ -91,7 +91,7 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
     };
     window.addEventListener('baekya:data-changed', handleRealtime);
     return () => window.removeEventListener('baekya:data-changed', handleRealtime);
-  }, [supabase, roomId, tournamentRoomId, mode, readOnly]);
+  }, [load]);
 
   function resetResult() { setResultForm(emptyResult()); setEditingResult(null); setTeamAPlayerIds([]); setTeamBPlayerIds([]); }
   function resetPodium() { setPodiumForm({ tournament_name: '백야 내전', event_date: dateOnly(), first_team: '', second_team: '', third_team: '' }); setEditingPodium(null); }
