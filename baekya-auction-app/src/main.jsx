@@ -86,6 +86,8 @@ function App() {
   const [auctionStats, setAuctionStats] = useState(null);
   const [celebration, setCelebration] = useState(false);
   const loadAllRequestRef = useRef(0);
+  const loadAllInFlightRef = useRef(false);
+  const loadAllQueuedRef = useRef(false);
   const realtimeRefreshTimerRef = useRef(null);
   const roomDirectoryRefreshTimerRef = useRef(null);
   const realtimePendingTablesRef = useRef(new Set());
@@ -182,16 +184,24 @@ function App() {
 
   async function loadAll() {
     if (!supabase || !roomId) return;
+    if (loadAllInFlightRef.current) {
+      loadAllQueuedRef.current = true;
+      loadAllRequestRef.current += 1;
+      return;
+    }
+    loadAllInFlightRef.current = true;
     const requestId = ++loadAllRequestRef.current;
 
-    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, roomRequestsResult] = await Promise.all([
+    try {
+    const [roomResult, teamResult, playerResult, bidResult, bidCountResult, historyResult, roomRequestsResult, statsResult] = await Promise.all([
       supabase.from('rooms').select('*').eq('id', roomId).single(),
       supabase.from('teams').select('*').eq('room_id', roomId).order('team_number'),
       supabase.from('players').select('*').eq('room_id', roomId).order('created_at'),
       supabase.from('bids').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
       supabase.from('bids').select('id', { count: 'exact', head: true }).eq('room_id', roomId),
       supabase.from('auction_history').select('*').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100),
-      supabase.from('room_access_requests').select('room_id,user_id,status').eq('room_id', roomId)
+      supabase.from('room_access_requests').select('room_id,user_id,status').eq('room_id', roomId),
+      supabase.rpc('get_auction_stats', { p_room_id: roomId })
     ]);
     if (requestId !== loadAllRequestRef.current) return;
 
@@ -229,11 +239,16 @@ function App() {
     }
 
     if (teamResult.data) {
+      const rosterCounts = new Map();
+      for (const player of playerResult.data || []) {
+        if (player.team_id) rosterCounts.set(player.team_id, (rosterCounts.get(player.team_id) || 0) + 1);
+        if (player.captain_team_id && player.captain_team_id !== player.team_id) {
+          rosterCounts.set(player.captain_team_id, (rosterCounts.get(player.captain_team_id) || 0) + 1);
+        }
+      }
       const loadedTeams = teamResult.data.map(team => ({
         ...team,
-        roster_count: (playerResult.data || []).filter(player =>
-          player.team_id === team.id || player.captain_team_id === team.id
-        ).length
+        roster_count: rosterCounts.get(team.id) || 0
       }));
       setTeams(loadedTeams);
       setBudgetInputs(prev => Object.fromEntries(loadedTeams.map(team => [
@@ -247,12 +262,17 @@ function App() {
     if (historyResult.data) setHistory(historyResult.data);
     if (roomRequestsResult.data) setRoomRequests(roomRequestsResult.data);
 
-    const { data: statsData, error: statsError } = await supabase.rpc('get_auction_stats', { p_room_id: roomId });
-    if (requestId !== loadAllRequestRef.current) return;
-    if (statsError) {
-      setError(current => current || '경매 통계를 불러오지 못했습니다: ' + statsError.message);
-    } else if (statsData) {
-      setAuctionStats(Array.isArray(statsData) ? statsData[0] : statsData);
+    if (statsResult.error) {
+      setError(current => current || '경매 통계를 불러오지 못했습니다: ' + statsResult.error.message);
+    } else if (statsResult.data) {
+      setAuctionStats(Array.isArray(statsResult.data) ? statsResult.data[0] : statsResult.data);
+    }
+    } finally {
+      loadAllInFlightRef.current = false;
+      if (loadAllQueuedRef.current) {
+        loadAllQueuedRef.current = false;
+        void loadAll();
+      }
     }
   }
 
@@ -469,7 +489,11 @@ function App() {
       if (document.visibilityState !== 'visible' || roomPollInFlightRef.current) return;
       roomPollInFlightRef.current = true;
       try {
-        const { data } = await supabase.from('rooms').select('*').eq('id', roomId).maybeSingle();
+        const { data } = await supabase
+          .from('rooms')
+          .select('id,status,current_player_id,highest_team_id,current_bid,last_bid_at,auction_started_at,first_bid_seconds,rebid_seconds')
+          .eq('id', roomId)
+          .maybeSingle();
         if (data) setRoom(previous => (previous && previous.id === data.id ? { ...previous, ...data } : previous));
       } finally {
         roomPollInFlightRef.current = false;
@@ -614,6 +638,10 @@ function App() {
           const historyId = String(payload.new.id);
           if (!handledAuctionHistoryIdsRef.current.has(historyId)) {
             handledAuctionHistoryIdsRef.current.add(historyId);
+            if (handledAuctionHistoryIdsRef.current.size > 200) {
+              const oldestId = handledAuctionHistoryIdsRef.current.values().next().value;
+              handledAuctionHistoryIdsRef.current.delete(oldestId);
+            }
             setCelebration(true);
             if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
             celebrationTimerRef.current = window.setTimeout(() => {
