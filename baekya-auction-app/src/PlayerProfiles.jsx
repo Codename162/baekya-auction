@@ -96,7 +96,7 @@ function GameProfileEditor({ games, onChange, busy, onSave, saveLabel = '프로�
     if (editingIndex === null && games.some(item => item.game === draft.game)) {
       setDraft(blankGame(GAME_OPTIONS.find(game => !games.some(item => item.game === game)) || '기타'));
     }
-  }, [games.length]);
+  }, [games, editingIndex, draft.game]);
 
   const updateDraft = patch => {
     setDraftChanged(true);
@@ -236,7 +236,7 @@ function DiscordAvatar({ profile, authUser = null, name = '', className = 'profi
     : <span className={className + ' profile-discord-avatar-fallback'} aria-label={name ? name + ' 프로필 기본 이미지' : '기본 프로필 이미지'}>{(name || '?').slice(0,1).toUpperCase()}</span>;
 }
 
-export default function PlayerProfiles({ supabase, roomId, room, players = [], teams = [], history = [], isAdmin = false, session = null, onRefresh }) {
+export default function PlayerProfiles({ supabase, roomId, players = [], teams = [], history = [], isAdmin = false, session = null, onRefresh }) {
   const [tournamentResults, setTournamentResults] = useState([]);
   const [careerResults, setCareerResults] = useState([]);
   const [careerParticipants, setCareerParticipants] = useState([]);
@@ -632,7 +632,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
             <DiscordAvatar profile={member} authUser={member.id === myUserId ? session?.user : null} name={member.discord_username || '멤버'}/>
             <div className="admin-member-name"><strong>{member.discord_username || '이름 없는 멤버'}</strong><span>{profileGames(member).length ? profileGames(member).length + '개 게임 프로필 등록' : '아직 등록된 프로필이 없습니다'}</span></div>
           </div>
-          <AdminProfileEditor player={{ id: member.id, discord_user_id: member.id, name: member.discord_username || '멤버' }} initialGames={profileGames(member)} busy={busyId===member.id} onSave={nextGames=>saveGlobalMemberProfile(member,nextGames)}/>
+          <AdminProfileEditor initialGames={profileGames(member)} busy={busyId===member.id} onSave={nextGames=>saveGlobalMemberProfile(member,nextGames)}/>
         </article>)}</div>
         <div className="admin-profile-pagination">
           <button className="btn ghost" type="button" disabled={adminPage <= 1} onClick={() => setAdminPage(p => Math.max(1, p - 1))}>이전</button>
@@ -714,7 +714,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
           <div><small>MVP</small><strong>{player.mvpCount}회</strong></div>
         </div>
         <div className="profile-card-foot"><span><Trophy size={14}/>대회 MVP {player.mvpCount}회</span><span><Gavel size={14}/>낙찰 기록 {player.auctionRecords.length}건</span><span>팀 승리 {player.wins}/{player.appearances}</span></div>
-        {isAdmin && player.discord_user_id && <AdminProfileEditor player={player} initialGames={games} busy={busyId===player.id} onSave={nextGames=>saveOtherProfile(player,nextGames)}/>}
+        {isAdmin && player.discord_user_id && <AdminProfileEditor initialGames={games} busy={busyId===player.id} onSave={nextGames=>saveOtherProfile(player,nextGames)}/>}
       </article>;
     })}</div> : null}
     <div className="panel profile-history"><div className="panelhead"><div><h3><Medal size={18}/> 최근 대회 기록</h3><p className="tiny">현재 선택한 방의 대회 결과를 표시합니다.</p></div><span className="pill">{tournamentResults.length}경기</span></div>
@@ -724,7 +724,7 @@ export default function PlayerProfiles({ supabase, roomId, room, players = [], t
   </section>;
 }
 
-function AdminProfileEditor({ player, initialGames, busy, onSave }) {
+function AdminProfileEditor({ initialGames, busy, onSave }) {
   const [open, setOpen] = useState(false);
   const [games, setGames] = useState(initialGames);
   useEffect(() => { setGames(initialGames); }, [initialGames]);
