@@ -489,7 +489,11 @@ function App() {
       timer = window.setTimeout(checkTimeout, Math.max(250, delay));
     };
     const checkTimeout = async () => {
-      if (!active || timeoutCheckInFlightRef.current) return;
+      if (!active) return;
+      if (timeoutCheckInFlightRef.current) {
+        scheduleCheck(1000);
+        return;
+      }
       const hasBid = Boolean(room.highest_team_id && room.last_bid_at);
       const deadlineBase = hasBid ? room.last_bid_at : room.auction_started_at;
       const duration = hasBid
@@ -514,6 +518,7 @@ function App() {
         if (!active) return;
         if (data && !String(data).includes('아직 경매 시간이 남아')) {
           await loadAll();
+          scheduleCheck(3000);
         } else {
           // The server cron remains authoritative; retry slowly if it has not
           // finalized yet or the RPC was already throttled.
