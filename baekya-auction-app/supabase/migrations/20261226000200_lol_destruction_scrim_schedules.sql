@@ -8,7 +8,7 @@ create table if not exists public.lol_destruction_scrims (
   scheduled_at timestamptz not null,
   status text not null default 'scheduled'
     check (status in ('scheduled', 'live', 'finished', 'cancelled')),
-  winner_team_id uuid references public.lol_destruction_teams(id) on delete set null,
+  winner_team_id uuid,
   note text not null default '',
   created_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
@@ -22,6 +22,38 @@ create table if not exists public.lol_destruction_scrims (
 
 create index if not exists lol_destruction_scrims_event_schedule_idx
   on public.lol_destruction_scrims(event_id, scheduled_at);
+
+create or replace function public.validate_lol_destruction_scrim_teams()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $
+begin
+  if not exists (
+    select 1 from public.lol_destruction_teams
+    where id = new.team_a_id and event_id = new.event_id
+  ) or not exists (
+    select 1 from public.lol_destruction_teams
+    where id = new.team_b_id and event_id = new.event_id
+  ) then
+    raise exception using errcode = '23514', message = 'scrim_teams_must_belong_to_event';
+  end if;
+
+  if new.status = 'finished'
+     and (new.winner_team_id is null or new.winner_team_id not in (new.team_a_id, new.team_b_id)) then
+    raise exception using errcode = '23514', message = 'scrim_winner_must_be_a_participant_team';
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists trg_validate_lol_destruction_scrim_teams
+  on public.lol_destruction_scrims;
+create trigger trg_validate_lol_destruction_scrim_teams
+before insert or update on public.lol_destruction_scrims
+for each row
+execute function public.validate_lol_destruction_scrim_teams();
 
 alter table public.lol_destruction_scrims enable row level security;
 
