@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import './DestructionOperations.css';
 import { calculateTeamScore, SCORING_RULES, positionScore, seasonGameAdvantage } from './destructionScoring.js';
 import { buildSingleEliminationBracket, getBracketProgress, validateMatchScore } from './destructionTournament.js';
 import { balanceDestructionTeams } from './destructionTeamBalancer.js';
-import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, RefreshCw, Play, Clock } from 'lucide-react';
+import { Users, Plus, UserPlus, Check, X, LogOut, Trash2, Trophy, Swords, CalendarCheck, ShieldAlert, Play, Clock } from 'lucide-react';
 
 const toLocalDateTimeInput = value => {
   if (!value) return '';
