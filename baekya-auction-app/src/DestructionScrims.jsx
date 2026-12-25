@@ -2,14 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Check, Clock, Play, Plus, X } from 'lucide-react';
 import './DestructionScrims.css';
 
-const localInput = value => {
-  if (!value) return '';
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '';
-  const pad = n => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
-
 const formatDate = value => value
   ? new Date(value).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' })
   : '일정 미정';
