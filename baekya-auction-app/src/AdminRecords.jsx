@@ -91,7 +91,7 @@ export default function AdminRecords({ supabase, roomId, room, rooms = [], sessi
     };
     window.addEventListener('baekya:data-changed', handleRealtime);
     return () => window.removeEventListener('baekya:data-changed', handleRealtime);
-  }, [load]);
+  }, [load, mode]);
 
   function resetResult() { setResultForm(emptyResult()); setEditingResult(null); setTeamAPlayerIds([]); setTeamBPlayerIds([]); }
   function resetPodium() { setPodiumForm({ tournament_name: '백야 내전', event_date: dateOnly(), first_team: '', second_team: '', third_team: '' }); setEditingPodium(null); }
