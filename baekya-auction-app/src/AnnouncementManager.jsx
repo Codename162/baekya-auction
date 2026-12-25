@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Check, Edit3, Megaphone, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CalendarClock, Edit3, Megaphone, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import './AnnouncementManager.css';
 
 const statusLabels = { draft: '임시 저장', published: '게시 중', closed: '마감' };
