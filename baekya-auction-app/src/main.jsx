@@ -53,9 +53,6 @@ function App() {
   const [roomAccess, setRoomAccess] = useState(null);
   const [teams, setTeams] = useState([]);
   const [players, setPlayers] = useState([]);
-  const [allPlayers, setAllPlayers] = useState([]);
-  const [allTeams, setAllTeams] = useState([]);
-  const [allRoomRequests, setAllRoomRequests] = useState([]);
   const [bids, setBids] = useState([]);
   const [bidCount, setBidCount] = useState(0);
   const [history, setHistory] = useState([]);
@@ -343,24 +340,7 @@ function App() {
     return () => { cancelled = true; };
   }, [session?.user?.id]);
 
-  async function loadGlobalOverview() {
-    if (!supabase || !session?.user?.id) return;
-    const [playersResult, requestsResult, teamsResult] = await Promise.all([
-      supabase.from('players').select('*'),
-      supabase.from('room_access_requests').select('room_id,user_id,status'),
-      supabase.from('teams').select('room_id,captain_user_id')
-    ]);
-    if (playersResult.error || requestsResult.error || teamsResult.error) {
-      setError(current => current || '전체 운영 현황을 불러오지 못했습니다.');
-      return;
-    }
-    setAllPlayers(playersResult.data || []);
-    setAllRoomRequests(requestsResult.data || []);
-    setAllTeams(teamsResult.data || []);
-  }
-
   useEffect(() => { if (session && supabase && roomId) loadAll(); }, [session?.user?.id, roomId]);
-  useEffect(() => { if (session?.user?.id && supabase) loadGlobalOverview(); }, [session?.user?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -417,24 +397,14 @@ function App() {
     if (!supabase || !session?.user?.id) return;
     let cancelled = false;
     const syncServerTime = async () => {
-      let best = null;
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        const sentAt = Date.now();
-        const { data, error: timeError } = await supabase.rpc('get_auction_server_time');
-        const receivedAt = Date.now();
-        if (cancelled) return;
-        if (timeError || !data) continue;
-        const serverMs = Date.parse(data);
-        if (!Number.isFinite(serverMs)) continue;
-        const roundTrip = receivedAt - sentAt;
-        if (!best || roundTrip < best.roundTrip) {
-          best = { roundTrip, offset: serverMs - (sentAt + receivedAt) / 2 };
-        }
-      }
-      if (best && !cancelled) {
-        const nextOffset = Math.round(best.offset);
-        setServerTimeOffsetMs(previous => (Math.abs(previous - nextOffset) < 40 ? previous : nextOffset));
-      }
+      const sentAt = Date.now();
+      const { data, error: timeError } = await supabase.rpc('get_auction_server_time');
+      const receivedAt = Date.now();
+      if (cancelled || timeError || !data) return;
+      const serverMs = Date.parse(data);
+      if (!Number.isFinite(serverMs)) return;
+      const nextOffset = Math.round(serverMs - (sentAt + receivedAt) / 2);
+      setServerTimeOffsetMs(previous => (Math.abs(previous - nextOffset) < 40 ? previous : nextOffset));
     };
     syncServerTime();
     const interval = window.setInterval(syncServerTime, 30000);
@@ -488,7 +458,7 @@ function App() {
 
   // 실시간 이벤트를 놓쳐도 경매 중에는 방 상태(입찰가·마감 기준 시각)가 8초 안에 바로잡히도록 한다.
   useEffect(() => {
-    if (!supabase || !roomId || room?.status !== 'running') return;
+    if (!supabase || activeSection !== 'auction' || !roomId || room?.status !== 'running') return;
     const poll = window.setInterval(async () => {
       if (roomPollInFlightRef.current) return;
       roomPollInFlightRef.current = true;
@@ -500,12 +470,12 @@ function App() {
       }
     }, 12000);
     return () => window.clearInterval(poll);
-  }, [roomId, room?.status]);
+  }, [activeSection, roomId, room?.status]);
 
   // The server cron is the primary timeout worker. This browser check is a
   // fallback so an open auction room can still finalize after the deadline.
   useEffect(() => {
-    if (!supabase || !session || !roomId || room?.room_type !== 'auction'
+    if (!supabase || activeSection !== 'auction' || !session || !roomId || room?.room_type !== 'auction'
       || room?.status !== 'running' || !room?.current_player_id) return;
 
     let active = true;
@@ -539,7 +509,7 @@ function App() {
     checkTimeout();
     return () => { active = false; window.clearInterval(timer); };
   }, [
-    session?.user?.id, roomId, room?.room_type, room?.status, room?.current_player_id,
+    session?.user?.id, activeSection, roomId, room?.room_type, room?.status, room?.current_player_id,
     room?.highest_team_id, room?.last_bid_at, room?.auction_started_at,
     room?.first_bid_seconds, room?.rebid_seconds, serverTimeOffsetMs
   ]);
@@ -554,23 +524,31 @@ function App() {
       ['players', 'room_id', roomId],
       ['bids', 'room_id', roomId],
       ['auction_history', 'room_id', roomId],
-      // Access applications are subscribed globally so admins see a new request
-      // immediately even when they are viewing a different room or the dashboard.
-      ['room_access_requests'],
       ['profiles', 'id', session.user.id],
-      ['community_announcements'], ['event_announcements'],
-      ['tournament_results'], ['tournament_matches'],
-      ['spectator_events'], ['spectator_predictions'],
-      ['spectator_point_awards'], ['room_backups'],
-      ['room_audit_logs'], ['tournament_applications'],
-      ['tournaments'], ['auction_settings_history'],
-      ['lol_destruction_events'], ['lol_destruction_registrations'],
-      ['lol_destruction_riot_accounts'], ['lol_destruction_teams'],
-      ['lol_destruction_team_members'], ['lol_destruction_matches'],
-      ['lol_destruction_notifications'], ['lol_destruction_participant_history'],
-      ['lol_destruction_disciplinary_actions'], ['lol_destruction_discord_outbox']
     ];
-    const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'room_access_requests', 'profiles']);
+    // Subscribe only to the feature tables used by the currently mounted screen.
+    // This avoids dozens of idle Realtime listeners on every page and every client.
+    const sectionTables = {
+      dashboard: ['community_announcements', 'tournament_matches'],
+      access: ['room_access_requests', 'profiles'],
+      auction: ['room_access_requests'],
+      balance: ['room_access_requests'],
+      members: ['profiles'],
+      profiles: ['profiles', 'tournament_results', 'tournament_result_participants', 'tournament_podiums'],
+      tournament: ['tournament_results', 'tournament_podiums', 'tournament_result_participants'],
+      events: ['spectator_events', 'spectator_predictions', 'spectator_point_awards'],
+      tools: ['room_backups', 'room_audit_logs'],
+      destruction: [
+        'lol_destruction_events', 'lol_destruction_registrations', 'lol_destruction_riot_accounts',
+        'lol_destruction_teams', 'lol_destruction_team_members', 'lol_destruction_matches',
+        'lol_destruction_notifications', 'lol_destruction_participant_history',
+        'lol_destruction_disciplinary_actions', 'lol_destruction_discord_outbox'
+      ],
+    };
+    (sectionTables[activeSection] || []).forEach(table => {
+      if (!subscriptions.some(item => item[0] === table)) subscriptions.push([table]);
+    });
+    const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history']);
     const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
     // Room directory changes are intentionally global: everyone must see newly
     // created/renamed rooms, but changes to another room only refresh this small list.
@@ -618,8 +596,6 @@ function App() {
             window.dispatchEvent(new CustomEvent('baekya:data-changed', { detail: { table: changedTable } }));
           });
           if (changedTables.some(changedTable => roomRefreshTables.has(changedTable))) loadAll();
-          if (changedTables.some(changedTable => ['teams', 'players', 'room_access_requests'].includes(changedTable))
-            && ['dashboard', 'members', 'ops'].includes(activeSection)) loadGlobalOverview();
           if (changedTables.some(changedTable => ['rooms', 'teams'].includes(changedTable))) {
             refreshRooms().catch(refreshError => {
               setError(current => current || '방 목록을 실시간 갱신하지 못했습니다: ' + refreshError.message);
@@ -830,7 +806,7 @@ function App() {
     </section>}
 
     {activeSection === 'dashboard' && !isAdmin ? (<LiveOperationsHub supabase={supabase} roomId={roomId} isAdmin={isAdmin} onNavigate={navigateSection} />) : null}
-    <div id="section-workspace" className="section-workspace" style={{scrollMarginTop:'20px'}}>{activeSection === 'hub' && <BaekyaHub supabase={supabase} session={session} profile={profile} rooms={rooms} isAdmin={isAdmin} onNavigate={navigateSection} />}{activeSection !== 'dashboard' && <div className="workspace-toolbar"><button type="button" className="btn ghost section-home-button" onClick={() => navigateSection('dashboard')}><span aria-hidden="true">←</span> 기능 메뉴로 돌아가기</button><span className="workspace-toolbar-label">BAEKYA <span>/</span> {({hub:'백야 통합 허브',auction:'선수 경매',balance:'점수 팀배정',matchmaking:'내전 매칭',profiles:'선수 프로필',account:'내 프로필',tournament:'대회 전적',access:'방 참여 신청',members:'멤버 관리',tools:'운영 도구',rooms:'방 관리',ops:'운영 현황'})[activeSection] || '기능'}</span></div>}{activeSection === 'rooms' && isAdmin && <section className="room-management"><div className="panel"><div className="panelhead"><div><h3>{newRoomType === 'balance' ? '새 점수 팀배정방 만들기' : '새 선수 경매방 만들기'}</h3><p className="tiny">경매와 점수 팀배정 방은 각각 독립적으로 생성됩니다.</p></div><span className="pill">{rooms.length}개 방</span></div><form onSubmit={createRoom} className="adminform"><label className="field">방 종류<select value={newRoomType} onChange={e=>setNewRoomType(e.target.value)}><option value="auction">선수 경매방</option><option value="balance">점수 팀배정방</option></select></label>{newRoomType === 'auction' && <label className="field">경매 게임<select value={newRoomGame} onChange={e=>setNewRoomGame(e.target.value)} required>{GAME_OPTIONS.map(game => <option key={game} value={game}>{game}</option>)}</select><small className="tiny">선택한 게임의 선수 프로필만 경매 대상에 포함됩니다.</small></label>}<label className="field">방 이름<input value={newRoomName} onChange={e=>setNewRoomName(e.target.value)} placeholder="예: 백야 롤 내전 2회차" maxLength={60} required /></label><label className="field">팀별 예산 (P)<input type="number" min="1" max="500" value={newRoomBudget} onChange={e=>setNewRoomBudget(e.target.value)} required /></label><label className="field">팀당 인원<input type="number" min="2" max="10" value={newRoomTeamSize} onChange={e=>setNewRoomTeamSize(e.target.value)} required /></label><label className="field">팀 수<input type="number" min="2" max="10" value={newRoomTeamCount} onChange={e=>setNewRoomTeamCount(e.target.value)} required /></label><button className="btn primary" disabled={busy}><Plus size={16}/> {newRoomType === 'balance' ? '점수 팀배정방 생성' : '선수 경매방 생성'}</button></form><p className="tiny">{newRoomType === 'balance' ? '점수 팀배정 전용 방이 생성됩니다. 선수 경매 기록과는 분리됩니다.' : '선수 경매 전용 방이 생성됩니다. 점수 팀배정 기록과는 분리됩니다.'} 설정한 팀 수만큼 팀이 자동 생성됩니다.</p></div><div className="panel"><div className="panelhead"><h3>방 목록</h3><span className="pill">{rooms.length}개</span></div>{rooms.length ? <div className="playerlist">{rooms.map(r=><div className="playerrow" key={r.id}><div className="grow"><strong><span className="pill">{r.room_type === 'balance' ? '점수 팀배정' : `선수 경매 · ${r.game || '게임 미지정'}`}</span></strong><label className="field room-name-edit"><span className="tiny">방 이름</span><input value={roomNameInputs[r.id] ?? r.name} onChange={e=>setRoomNameInputs(prev=>({...prev,[r.id]:e.target.value}))} maxLength={60} aria-label={r.name + ' 방 이름 수정'} /></label><small>{new Date(r.created_at).toLocaleDateString('ko-KR')} 생성 · {r.status==='setup'?'준비':r.status==='running'?'진행 중':r.status==='paused'?'일시정지':'종료'}</small></div><button type="button" className="btn ghost" disabled={busy} onClick={()=>saveRoomName(r)}>이름 저장</button><label className="field room-name-edit"><span className="tiny">팀 수</span><select value={roomTeamCountInputs[r.id] ?? String(r.team_count ?? 3)} disabled={busy} onChange={e=>setRoomTeamCountInputs(prev=>({...prev,[r.id]:e.target.value}))}>{Array.from({length:9},(_,i)=>i+2).map(n=><option key={n} value={n}>{n}개 팀</option>)}</select></label><button type="button" className="btn ghost" disabled={busy} onClick={()=>saveRoomTeamCount(r)}>팀 수 저장</button>{r.id===roomId ? <span className="pill">현재 선택</span> : <button type="button" className="btn ghost" disabled={busy} onClick={()=>navigateSection(r.room_type === 'balance' ? 'balance' : 'auction',r.id)}>방 열기</button>}{r.status==='finished' && <button type="button" className="btn danger" disabled={busy} onClick={()=>deleteRoom(r)}>삭제</button>}</div>)}</div> : <div className="empty">아직 생성된 경매방이 없습니다.</div>}</div></section>}{activeSection === 'ops' && isAdmin && <OperationsCenter room={room} rooms={rooms} teams={teams} players={players} history={history} profiles={profiles} onNavigate={(section, targetRoomId) => navigateSection(section, targetRoomId)} />}{activeSection === 'access' && <RoomAccess supabase={supabase} session={session} isAdmin={isAdmin} rooms={rooms} onRoomSelect={setRoomId} /> }{activeSection === 'dashboard' && (isAdmin ? <AdminDashboard supabase={supabase} room={room} rooms={rooms} teams={teams} players={players} allPlayers={allPlayers} allTeams={allTeams} allRoomRequests={allRoomRequests} profiles={profiles} history={history} activePlayers={activePlayers} onNavigate={navigateSection} /> : <PublicDashboard room={room} rooms={rooms} teams={teams} players={players} history={history} allPlayers={allPlayers} allTeams={allTeams} allRoomRequests={allRoomRequests} onNavigate={navigateSection} />)}{activeSection === 'members' && isAdmin && <MemberManagement players={players} allPlayers={allPlayers} profiles={profiles} teams={teams} rooms={rooms} roomId={roomId} setRoomId={setRoomId} addDummyPlayer={addDummyPlayer} dummyPlayerName={dummyPlayerName} setDummyPlayerName={setDummyPlayerName} captainTeamId={captainTeamId} setCaptainTeamId={setCaptainTeamId} captainUserId={captainUserId} setCaptainUserId={setCaptainUserId} assignCaptain={assignCaptain} nicknameInputs={nicknameInputs} setNicknameInputs={setNicknameInputs} saveNickname={saveNickname} unsetCaptain={unsetCaptain} setPlayerWithdrawal={setPlayerWithdrawal} busy={busy} room={room} />}{activeSection === 'account' && <AccountSettings supabase={supabase} session={session} profile={profile} onSaved={async () => { await loadAll(); }} />}{activeSection === 'profiles' && <><PlayerProfiles supabase={supabase} roomId={roomId} room={room} players={players} teams={teams} history={history} isAdmin={isAdmin} session={session} onRefresh={loadAll} /></>}{activeSection === 'tournament' && <AdminRecords supabase={supabase} roomId={roomId} room={room} rooms={rooms} session={session} mode="tournament" readOnly={!isAdmin} />}{activeSection === 'destruction' && <DestructionMode supabase={supabase} session={session} profile={profile} />}{activeSection === 'matchmaking' && <Matchmaking supabase={supabase} session={session} profile={profile} />}{activeSection === 'tools' && isAdmin && <RoomTools supabase={supabase} roomId={roomId} room={room} isAdmin={isAdmin} onRefresh={loadAll} />}{activeSection === 'events' && <SpectatorEvents supabase={supabase} roomId={roomId} teams={teams} players={players} session={session} profile={profile} isAdmin={isAdmin} onRefresh={loadAll} />}
+    <div id="section-workspace" className="section-workspace" style={{scrollMarginTop:'20px'}}>{activeSection === 'hub' && <BaekyaHub supabase={supabase} session={session} profile={profile} rooms={rooms} isAdmin={isAdmin} onNavigate={navigateSection} />}{activeSection !== 'dashboard' && <div className="workspace-toolbar"><button type="button" className="btn ghost section-home-button" onClick={() => navigateSection('dashboard')}><span aria-hidden="true">←</span> 기능 메뉴로 돌아가기</button><span className="workspace-toolbar-label">BAEKYA <span>/</span> {({hub:'백야 통합 허브',auction:'선수 경매',balance:'점수 팀배정',matchmaking:'내전 매칭',profiles:'선수 프로필',account:'내 프로필',tournament:'대회 전적',access:'방 참여 신청',members:'멤버 관리',tools:'운영 도구',rooms:'방 관리',ops:'운영 현황'})[activeSection] || '기능'}</span></div>}{activeSection === 'rooms' && isAdmin && <section className="room-management"><div className="panel"><div className="panelhead"><div><h3>{newRoomType === 'balance' ? '새 점수 팀배정방 만들기' : '새 선수 경매방 만들기'}</h3><p className="tiny">경매와 점수 팀배정 방은 각각 독립적으로 생성됩니다.</p></div><span className="pill">{rooms.length}개 방</span></div><form onSubmit={createRoom} className="adminform"><label className="field">방 종류<select value={newRoomType} onChange={e=>setNewRoomType(e.target.value)}><option value="auction">선수 경매방</option><option value="balance">점수 팀배정방</option></select></label>{newRoomType === 'auction' && <label className="field">경매 게임<select value={newRoomGame} onChange={e=>setNewRoomGame(e.target.value)} required>{GAME_OPTIONS.map(game => <option key={game} value={game}>{game}</option>)}</select><small className="tiny">선택한 게임의 선수 프로필만 경매 대상에 포함됩니다.</small></label>}<label className="field">방 이름<input value={newRoomName} onChange={e=>setNewRoomName(e.target.value)} placeholder="예: 백야 롤 내전 2회차" maxLength={60} required /></label><label className="field">팀별 예산 (P)<input type="number" min="1" max="500" value={newRoomBudget} onChange={e=>setNewRoomBudget(e.target.value)} required /></label><label className="field">팀당 인원<input type="number" min="2" max="10" value={newRoomTeamSize} onChange={e=>setNewRoomTeamSize(e.target.value)} required /></label><label className="field">팀 수<input type="number" min="2" max="10" value={newRoomTeamCount} onChange={e=>setNewRoomTeamCount(e.target.value)} required /></label><button className="btn primary" disabled={busy}><Plus size={16}/> {newRoomType === 'balance' ? '점수 팀배정방 생성' : '선수 경매방 생성'}</button></form><p className="tiny">{newRoomType === 'balance' ? '점수 팀배정 전용 방이 생성됩니다. 선수 경매 기록과는 분리됩니다.' : '선수 경매 전용 방이 생성됩니다. 점수 팀배정 기록과는 분리됩니다.'} 설정한 팀 수만큼 팀이 자동 생성됩니다.</p></div><div className="panel"><div className="panelhead"><h3>방 목록</h3><span className="pill">{rooms.length}개</span></div>{rooms.length ? <div className="playerlist">{rooms.map(r=><div className="playerrow" key={r.id}><div className="grow"><strong><span className="pill">{r.room_type === 'balance' ? '점수 팀배정' : `선수 경매 · ${r.game || '게임 미지정'}`}</span></strong><label className="field room-name-edit"><span className="tiny">방 이름</span><input value={roomNameInputs[r.id] ?? r.name} onChange={e=>setRoomNameInputs(prev=>({...prev,[r.id]:e.target.value}))} maxLength={60} aria-label={r.name + ' 방 이름 수정'} /></label><small>{new Date(r.created_at).toLocaleDateString('ko-KR')} 생성 · {r.status==='setup'?'준비':r.status==='running'?'진행 중':r.status==='paused'?'일시정지':'종료'}</small></div><button type="button" className="btn ghost" disabled={busy} onClick={()=>saveRoomName(r)}>이름 저장</button><label className="field room-name-edit"><span className="tiny">팀 수</span><select value={roomTeamCountInputs[r.id] ?? String(r.team_count ?? 3)} disabled={busy} onChange={e=>setRoomTeamCountInputs(prev=>({...prev,[r.id]:e.target.value}))}>{Array.from({length:9},(_,i)=>i+2).map(n=><option key={n} value={n}>{n}개 팀</option>)}</select></label><button type="button" className="btn ghost" disabled={busy} onClick={()=>saveRoomTeamCount(r)}>팀 수 저장</button>{r.id===roomId ? <span className="pill">현재 선택</span> : <button type="button" className="btn ghost" disabled={busy} onClick={()=>navigateSection(r.room_type === 'balance' ? 'balance' : 'auction',r.id)}>방 열기</button>}{r.status==='finished' && <button type="button" className="btn danger" disabled={busy} onClick={()=>deleteRoom(r)}>삭제</button>}</div>)}</div> : <div className="empty">아직 생성된 경매방이 없습니다.</div>}</div></section>}{activeSection === 'ops' && isAdmin && <OperationsCenter room={room} rooms={rooms} teams={teams} players={players} history={history} profiles={profiles} onNavigate={(section, targetRoomId) => navigateSection(section, targetRoomId)} />}{activeSection === 'access' && <RoomAccess supabase={supabase} session={session} isAdmin={isAdmin} rooms={rooms} onRoomSelect={setRoomId} /> }{activeSection === 'dashboard' && (isAdmin ? <AdminDashboard onNavigate={navigateSection} /> : <PublicDashboard onNavigate={navigateSection} />)}{activeSection === 'members' && isAdmin && <MemberManagement players={players} profiles={profiles} teams={teams} rooms={rooms} roomId={roomId} setRoomId={setRoomId} addDummyPlayer={addDummyPlayer} dummyPlayerName={dummyPlayerName} setDummyPlayerName={setDummyPlayerName} captainTeamId={captainTeamId} setCaptainTeamId={setCaptainTeamId} captainUserId={captainUserId} setCaptainUserId={setCaptainUserId} assignCaptain={assignCaptain} nicknameInputs={nicknameInputs} setNicknameInputs={setNicknameInputs} saveNickname={saveNickname} unsetCaptain={unsetCaptain} setPlayerWithdrawal={setPlayerWithdrawal} busy={busy} room={room} />}{activeSection === 'account' && <AccountSettings supabase={supabase} session={session} profile={profile} onSaved={async () => { await loadAll(); }} />}{activeSection === 'profiles' && <><PlayerProfiles supabase={supabase} roomId={roomId} room={room} players={players} teams={teams} history={history} isAdmin={isAdmin} session={session} onRefresh={loadAll} /></>}{activeSection === 'tournament' && <AdminRecords supabase={supabase} roomId={roomId} room={room} rooms={rooms} session={session} mode="tournament" readOnly={!isAdmin} />}{activeSection === 'destruction' && <DestructionMode supabase={supabase} session={session} profile={profile} />}{activeSection === 'matchmaking' && <Matchmaking supabase={supabase} session={session} profile={profile} />}{activeSection === 'tools' && isAdmin && <RoomTools supabase={supabase} roomId={roomId} room={room} isAdmin={isAdmin} onRefresh={loadAll} />}{activeSection === 'events' && <SpectatorEvents supabase={supabase} roomId={roomId} teams={teams} players={players} session={session} profile={profile} isAdmin={isAdmin} onRefresh={loadAll} />}
     {activeSection === 'balance' && roomAccess !== true && <section className="panel access-required-panel"><h3>{roomAccess === null ? '방 접근 권한 확인 중' : '이 방은 승인이 필요합니다'}</h3><p className="muted">참여 신청 후 관리자의 승인을 받으면 점수 팀배정 정보를 확인할 수 있습니다.</p>{roomAccess === false && <button type="button" className="btn primary" onClick={() => navigateSection('access')}>방 참여 신청하기</button>}</section>}
     {activeSection === 'balance' && roomAccess === true && <TeamBalance supabase={supabase} roomId={roomId} room={room} teams={teams} players={players} history={history} isAdmin={isAdmin} onRefresh={loadAll} />}
     {error && <div className="alert"><CircleAlert size={17}/>{error}</div>}{notice && <div className="success">{notice}</div>}
@@ -956,7 +932,7 @@ function CommunityIntro({ onNavigate }) {
 function PublicDashboard({ onNavigate }) { return <CommunityIntro onNavigate={onNavigate}/>; }
 function AdminDashboard({ onNavigate }) { return <CommunityIntro onNavigate={onNavigate}/>; }
 
-function MemberManagement({ players, allPlayers, profiles, teams, rooms, roomId, setRoomId, addDummyPlayer, dummyPlayerName, setDummyPlayerName, captainTeamId, setCaptainTeamId, captainUserId, setCaptainUserId, assignCaptain, nicknameInputs, setNicknameInputs, saveNickname, unsetCaptain, setPlayerWithdrawal, busy, room }) {
+function MemberManagement({ players, profiles, teams, rooms, roomId, setRoomId, addDummyPlayer, dummyPlayerName, setDummyPlayerName, captainTeamId, setCaptainTeamId, captainUserId, setCaptainUserId, assignCaptain, nicknameInputs, setNicknameInputs, saveNickname, unsetCaptain, setPlayerWithdrawal, busy, room }) {
   return <section className="member-management">
     <div className="panel"><div className="panelhead member-nickname-panelhead"><div><h3>방별 선수 닉네임 · 참가 관리</h3><p className="tiny">닉네임 변경은 Discord 계정이 연결된 모든 방에 적용됩니다. 참가 제외·복귀는 아래에서 선택한 방에만 적용됩니다.</p><p className="tiny">{room?.name || '선택된 방 없음'} · 참가 선수 {players.filter(p=>!p.is_captain && p.status!=='withdrawn').length}명 · 참가 제외 {players.filter(p=>p.status==='withdrawn').length}명</p></div><label className="room-picker member-room-picker">관리할 방<select value={roomId || ''} disabled={busy} onChange={e=>setRoomId(e.target.value)}><option value="">방 선택</option>{rooms.map(r=><option key={r.id} value={r.id}>{r.name} · {r.room_type==='balance'?'점수 팀배정':'선수 경매'}</option>)}</select></label></div>
       <form className="adminform temp-participant-form" onSubmit={addDummyPlayer}><label className="field">임시 참가자 닉네임<input value={dummyPlayerName} onChange={e=>setDummyPlayerName(e.target.value)} maxLength={40} placeholder="예: VALO_PLAYER" disabled={busy} required /></label><button type="submit" className="btn primary" disabled={busy || !roomId || room?.status !== 'setup' || !dummyPlayerName.trim()}><Plus size={15}/> 임시 참가자 추가</button><p className="tiny">Discord 로그인 없이 현재 방에만 등록됩니다. 경매 시작 전 준비 상태에서 추가할 수 있으며, 같은 닉네임은 중복 등록되지 않습니다.</p></form>
