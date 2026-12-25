@@ -63,7 +63,7 @@ export function balanceDestructionTeams({
       .filter(({ bin }) => bin.size + group.size <= teamSize)
       .sort((a, b) => a.bin.score - b.bin.score || a.bin.size - b.bin.size);
     const tried = new Set();
-    for (const { bin, teamIndex } of candidates) {
+    for (const { bin } of candidates) {
       const signature = `${bin.size}:${bin.score.toFixed(3)}`;
       if (tried.has(signature)) continue;
       tried.add(signature);
