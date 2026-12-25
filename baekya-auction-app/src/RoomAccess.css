@@ -43,3 +43,14 @@
 .room-access-admin-row small{color:#9aa6bf;font-size:10px;overflow-wrap:anywhere}
 @media(max-width:760px){.room-access-directory-tools{grid-template-columns:1fr}.room-access-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.room-access-filters button{padding:8px 6px}.room-access-room-card{grid-template-columns:36px minmax(0,1fr) auto 14px;gap:8px;padding:10px}.room-access-room-icon{width:36px;height:36px}.room-access-room-card>.room-access-status{grid-column:2/4;justify-self:start}.room-access-admin-row{flex-wrap:wrap}.room-access-admin-row .grow{flex-basis:100%}.room-access-admin-row .btn{flex:1}.room-access-request-row{flex-wrap:wrap}}
 @media(max-width:420px){.room-access-room-state{font-size:9px;padding:4px 6px}.room-access-room-copy strong{font-size:12px}.room-access-selected{align-items:flex-start}.room-access-status{font-size:9px}}
+
+/* Account-synced room favorites */
+.room-access-room-card{display:grid;grid-template-columns:minmax(0,1fr) 40px;align-items:stretch;gap:6px;padding:7px}
+.room-access-room-select{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto 16px;align-items:center;gap:11px;min-width:0;padding:5px;border:0;border-radius:9px;background:transparent;color:#eef1fb;text-align:left;cursor:pointer}
+.room-access-room-select:focus-visible,.room-access-favorite:focus-visible{outline:2px solid #b5aaff;outline-offset:2px}
+.room-access-room-select:hover{background:rgba(169,154,255,.055)}
+.room-access-favorite{display:grid;place-items:center;align-self:center;width:36px;height:36px;border:1px solid rgba(181,190,220,.16);border-radius:10px;background:rgba(255,255,255,.025);color:#8995ad;cursor:pointer;transition:color .16s,border-color .16s,background .16s}
+.room-access-favorite:hover,.room-access-favorite.active{border-color:rgba(194,174,255,.42);background:rgba(169,154,255,.12);color:#c9baff}
+.room-access-favorite:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.room-access-room-select{grid-template-columns:36px minmax(0,1fr) auto 14px;gap:8px}.room-access-room-select>.room-access-status{grid-column:2/4;justify-self:start}.room-access-room-card{grid-template-columns:minmax(0,1fr) 36px;gap:4px}.room-access-favorite{width:34px;height:34px}}
+@media(max-width:420px){.room-access-room-select .room-access-room-state{font-size:9px;padding:4px 6px}.room-access-room-select .room-access-room-copy strong{font-size:12px}.room-access-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
