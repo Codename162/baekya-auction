@@ -164,3 +164,10 @@
 .destruction-quick-review{display:flex;gap:5px;flex-wrap:wrap}
 .destruction-quick-review .btn{padding:6px 9px;font-size:11px}
 @media(max-width:600px){.destruction-bulk-refresh{align-items:stretch}.destruction-bulk-refresh .btn{width:100%;justify-content:center}.destruction-quick-review{width:100%}.destruction-quick-review .btn{flex:1;justify-content:center}}
+
+
+.destruction-payment-controls{display:grid;gap:12px;margin:16px 0;padding:14px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:12px;background:rgba(255,255,255,.025)}
+.destruction-payment-controls>strong{font-size:14px}
+.destruction-payment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.destruction-payment-controls .btn{justify-self:start}
+@media(max-width:640px){.destruction-payment-grid{grid-template-columns:1fr}.destruction-payment-controls .btn{width:100%}}
