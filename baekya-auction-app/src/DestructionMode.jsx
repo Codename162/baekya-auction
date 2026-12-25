@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Swords, RefreshCw, UserPlus, ShieldCheck, Trophy, Users, Check, X, Search, History, Link2, AlertTriangle, ChevronDown, UserRound } from 'lucide-react';
 import './DestructionMode.css';
 import DestructionOperations from './DestructionOperations.jsx';
