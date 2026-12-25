@@ -456,3 +456,13 @@ thead th{background:#11182b}
 
 /* Remove the standalone game category from the top navigation. */
 .app-top-navigation .app-nav-group:nth-child(2) { display:none !important; }
+
+
+/* Subtle motion polish: calmer hover, focus and page-entry transitions */
+:root{scroll-behavior:smooth}
+.app-top-navigation,.app-nav-dropdown,.panel,.stat,.auction,.team,.dashboard-action,.destruction-panel,.destruction-workspace-tabs button,.btn,.app-dropdown-item{transition:background-color .18s ease,border-color .18s ease,box-shadow .2s ease,color .18s ease,transform .2s ease,opacity .2s ease}
+.app-dropdown-item:hover,.btn:hover,.dashboard-action:hover{transform:translateY(-1px)}
+.panel,.auction,.team,.destruction-panel{animation:baekya-soft-enter .24s ease both}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid rgba(173,158,255,.82);outline-offset:3px}
+@keyframes baekya-soft-enter{from{opacity:.88;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
