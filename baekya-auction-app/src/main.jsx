@@ -459,11 +459,11 @@ function App() {
     };
   }, [session?.user?.id, roomId]);
 
-  // 실시간 이벤트를 놓쳐도 경매 중에는 방 상태(입찰가·마감 기준 시각)가 8초 안에 바로잡히도록 한다.
+  // 실시간 이벤트 누락 시 경매 중인 화면에서만 12초 간격으로 방 상태를 보정한다.
   useEffect(() => {
     if (!supabase || activeSection !== 'auction' || !roomId || room?.status !== 'running') return;
     const poll = window.setInterval(async () => {
-      if (roomPollInFlightRef.current) return;
+      if (document.visibilityState !== 'visible' || roomPollInFlightRef.current) return;
       roomPollInFlightRef.current = true;
       try {
         const { data } = await supabase.from('rooms').select('*').eq('id', roomId).maybeSingle();
