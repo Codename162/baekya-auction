@@ -39,8 +39,11 @@
 - 중복 RLS 정책 검사 쿼리: 결과 0건
 - 신규 알림 트리거 5개: 존재 확인
 - 신규 알림 트리거 함수: SECURITY DEFINER 확인
-- 배포 빌드: Vercel production deployment 확인 필요
-- 최근 운영 오류 로그: 배포 후 별도 확인 필요
+- 배포 빌드: Vercel production `READY` — deployment `dpl_89J7Zd8uzBJyHdboqw2VTFp9kE9q`, commit `a4a3f4d`, Vite build 2.42초
+- HTTP smoke check: `/`, `/access`, `/dashboard`, `/destruction`, `/matchmaking`, `/admin/announcements` 모두 200
+- 배포 이후 최근 15분 Vercel error/fatal logs: 0건
+- Supabase critical issues: 0, performance duplicate-policy warnings: 0, health warnings: 0
+- 남은 Supabase security warnings: leaked-password protection 비활성 1건 및 SECURITY DEFINER RPC 실행권한 경고 67건. RPC는 실제 경매·매칭·운영 기능에서 사용될 수 있어 일괄 차단하지 않았으며, 함수별 권한·내부 관리자 검증을 따로 감사해야 합니다.
 - 실제 Discord OAuth 로그인, 계정별 알림 수신/읽음, 방 생성·승인 등 인증이 필요한 E2E 시나리오: 운영 계정 세션이 없어 완료로 간주하지 않음
 - 30~50명 동시 부하 테스트: 운영 서비스 보호를 위해 수행하지 않음. 격리된 스테이징 환경에서 별도 실행 필요
 
