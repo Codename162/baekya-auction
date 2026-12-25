@@ -452,3 +452,7 @@ thead th{background:#11182b}
 .community-guide-link:hover {color:#fff}
 .community-guide-link span {font-size:15px;transition:transform .15s}
 .community-guide-link:hover span {transform:translateX(3px)}
+
+
+/* Remove the standalone game category from the top navigation. */
+.app-top-navigation .app-nav-group:nth-child(2) { display:none !important; }
