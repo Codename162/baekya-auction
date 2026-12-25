@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
-import { Orbit, Zap, ContactRound, Gem, Shield, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, History, SlidersHorizontal, CircleAlert, Crown, Activity, LayoutDashboard, UsersRound, Trophy, Gavel, Scale, Telescope, UserRound, DoorOpen, ClipboardList, Settings2, Building2, MoonStar, Swords } from 'lucide-react';
+import { Orbit, Zap, ContactRound, Shield, LogOut, RefreshCw, Plus, Play, Pause, BadgeCheck, SlidersHorizontal, CircleAlert, Crown, UsersRound, Trophy, MoonStar, Swords } from 'lucide-react';
 import './style.css';
 import './baekya-remodel.css';
 const SpectatorEvents = React.lazy(() => import('./SpectatorEvents.jsx'));
@@ -18,7 +18,7 @@ const ParticipantPanel = React.lazy(() => import('./ParticipantPanel.jsx'));
 const DestructionMode = React.lazy(() => import('./DestructionMode.jsx'));
 const Matchmaking = React.lazy(() => import('./Matchmaking.jsx'));
 const BaekyaHub = React.lazy(() => import('./BaekyaHub.jsx'));
-import { classifyRoomPlayers, countApplicants, formatRoomSummary } from './participants.js';
+import { classifyRoomPlayers, countApplicants } from './participants.js';
 import { getDiscordAvatarUrl } from './discordAvatar.js';
 import { getAuctionDeadline, getAuctionSecondsLeft } from './auctionClock.js';
 import { isNewAuctionHistoryInsert } from './auctionEvents.js';
