@@ -23,7 +23,7 @@ body{
 }
 body:before{opacity:.09}
 .app{min-height:100vh}
-.app>header,header{
+.app>header{
   min-height:68px;
   padding:11px clamp(16px,3vw,40px);
   background:rgba(9,13,24,.9);
@@ -174,4 +174,153 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible{
 }
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+
+
+/* Second-pass page polish: consistent hierarchy, controls and dense data views */
+:where(.baekya-hub,.player-profiles,.matchmaking-page,.destruction-panel,.account-settings){
+  color:var(--clean-text);
+}
+:where(.baekya-hub,.player-profiles,.matchmaking-page,.account-settings) .eyebrow{
+  color:#b7aaff;font-size:9px;font-weight:800;letter-spacing:.16em;
+}
+:where(.baekya-hub,.player-profiles,.matchmaking-page,.account-settings) .muted,
+:where(.baekya-hub,.player-profiles,.matchmaking-page,.account-settings) .tiny{
+  color:var(--clean-muted);
+}
+:where(.hub-hero,.matchmaking-intro,.player-profiles-intro,.my-global-profile,.profile-tools,
+  .admin-all-profiles,.member-directory,.match-room-card,.match-riot-card,.match-apply-panel){
+  border:1px solid var(--clean-line);
+  border-radius:var(--clean-radius);
+  background:linear-gradient(145deg,rgba(20,29,47,.96),rgba(13,20,34,.98));
+  box-shadow:var(--clean-shadow);
+}
+:where(.hub-hero,.matchmaking-intro,.player-profiles-intro){
+  padding:clamp(16px,2.2vw,24px);
+}
+:where(.hub-hero,.matchmaking-intro,.player-profiles-intro) h2,
+:where(.hub-hero,.matchmaking-intro,.player-profiles-intro) h3{
+  color:var(--clean-text);letter-spacing:-.035em;
+}
+:where(.hub-tabs,.destruction-workspace-tabs){
+  padding:5px;border:1px solid var(--clean-line);border-radius:12px;
+  background:rgba(5,10,20,.38);
+}
+:where(.hub-tab,.destruction-workspace-tabs button){
+  min-height:40px;border:1px solid transparent;border-radius:9px;
+  background:transparent;color:#aeb8cf;
+}
+:where(.hub-tab.active,.destruction-workspace-tabs button.active){
+  color:#f2efff;background:rgba(137,120,232,.17);
+  border-color:var(--clean-line-strong);
+}
+:where(.hub-shortcut,.hub-balance-team,.hub-automation-summary>div,
+  .match-team,.match-riot-stats>div,.member-directory-card,.saved-profile-card,
+  .member-detail-game,.member-detail-summary>div,.profile-card){
+  border:1px solid var(--clean-line);border-radius:12px;
+  background:rgba(7,13,25,.42);box-shadow:none;
+}
+:where(.hub-shortcut,.member-directory-card,.saved-profile-card,.profile-card){
+  transition:background .16s ease,border-color .16s ease,transform .16s ease;
+}
+:where(.hub-shortcut,.member-directory-card,.saved-profile-card,.profile-card):hover{
+  border-color:var(--clean-line-strong);background:rgba(169,154,255,.055);
+  transform:translateY(-1px);
+}
+:where(.match-room-card,.member-directory-card,.saved-profile-card){padding:14px}
+:where(.match-room-top,.member-directory-card-top,.saved-profile-card-top){
+  gap:10px;min-width:0;
+}
+:where(.match-room-heading,.member-directory-meta,.member-detail-identity-text){min-width:0}
+:where(.match-room-heading h3,.member-directory-card strong,.saved-profile-card strong){
+  overflow-wrap:anywhere;letter-spacing:-.025em;
+}
+:where(.match-room-description,.member-detail-game dd,.member-directory-card p){
+  overflow-wrap:anywhere;word-break:keep-all;
+}
+:where(.match-room-progress,.match-rating-progress){border-radius:99px;overflow:hidden}
+:where(.match-room-actions,.match-apply-actions,.hub-hero-actions){
+  display:flex;flex-wrap:wrap;gap:7px;
+}
+:where(.match-room-actions .btn,.match-apply-actions .btn){min-width:0}
+:where(.destruction-row,.destruction-participant){
+  border-color:var(--clean-line);
+}
+:where(.destruction-user-guide,.destruction-apply,.destruction-mine,.destruction-list){
+  border:1px solid var(--clean-line);border-radius:13px;
+  background:rgba(7,13,25,.34);
+}
+:where(.destruction-guide-steps li,.destruction-detail-grid>div){
+  border-color:var(--clean-line);border-radius:10px;
+  background:rgba(255,255,255,.025);
+}
+:where(.destruction-guide-steps li.current){
+  background:rgba(137,120,232,.11);border-color:var(--clean-line-strong);
+}
+:where(.member-detail-backdrop){backdrop-filter:blur(8px)}
+:where(.member-detail-panel){
+  border:1px solid var(--clean-line-strong);border-radius:17px;
+  background:linear-gradient(145deg,#151e30,#0d1423);
+  box-shadow:0 24px 70px rgba(0,0,0,.48);
+}
+:where(.alert,.success){
+  border-radius:10px;padding:10px 12px;line-height:1.5;
+}
+:where(.pill,.status,.match-status,.match-pending-pill,.match-team-pill,.match-my-status){
+  display:inline-flex;align-items:center;gap:5px;max-width:100%;
+  border-radius:999px;line-height:1.35;
+}
+:where(.hub-table,.table-wrap table,.table-scroll table){
+  width:100%;font-variant-numeric:tabular-nums;
+}
+:where(.hub-table th,.table-wrap th,.table-scroll th){
+  padding:11px 12px;background:rgba(255,255,255,.025);
+  color:#aeb8cf;font-size:10px;font-weight:750;white-space:nowrap;
+}
+:where(.hub-table td,.table-wrap td,.table-scroll td){
+  padding:11px 12px;border-bottom:1px solid var(--clean-line);
+  color:#dce2f2;font-size:12px;vertical-align:middle;
+}
+:where(.hub-table tbody tr:hover,.table-wrap tbody tr:hover,.table-scroll tbody tr:hover){
+  background:rgba(169,154,255,.035);
+}
+:where(.hub-table-wrap,.table-wrap,.table-scroll){
+  border:1px solid var(--clean-line);border-radius:11px;
+  scrollbar-width:thin;scrollbar-color:rgba(169,154,255,.3) transparent;
+}
+:where(.hub-table-wrap table,.table-wrap table,.table-scroll table){
+  min-width:620px;
+}
+:where(.profile-search,.destruction-search,.match-filter-row){
+  gap:8px;min-width:0;
+}
+:where(.profile-search input,.destruction-search input){
+  min-width:0;flex:1;
+}
+:where(.account-profile-preview){
+  padding:13px;border:1px solid var(--clean-line);border-radius:12px;
+  background:rgba(7,13,25,.4);
+}
+:where(.profile-save-success,.match-riot-success){color:#9ce4c2}
+:where(.match-riot-error,.match-result-error){color:#ffb4c1}
+:where(.empty){
+  border:1px dashed rgba(181,190,220,.22);color:var(--clean-muted);
+}
+:where(button:disabled){cursor:not-allowed;opacity:.55;transform:none!important}
+:where(input::placeholder,textarea::placeholder){color:#74819a!important}
+:where(select option){background:#111827;color:#eef1fb}
+@media(max-width:760px){
+  :where(.hub-hero,.matchmaking-intro,.player-profiles-intro){padding:15px}
+  :where(.hub-metrics,.match-riot-stats,.member-detail-summary){gap:7px}
+  :where(.match-room-card,.member-directory-card,.saved-profile-card){padding:12px}
+  :where(.match-room-actions .btn,.match-apply-actions .btn){flex:1 1 auto}
+  :where(.hub-table-wrap,.table-wrap,.table-scroll){max-width:100%;overflow-x:auto}
+  :where(.member-detail-panel){width:100%;max-height:calc(100dvh - 16px);overflow:auto}
+}
+@media(max-width:480px){
+  :where(.hub-tabs){margin-inline:-2px;overflow-x:auto;scrollbar-width:none}
+  :where(.hub-tabs::-webkit-scrollbar){display:none}
+  :where(.match-room-top,.member-detail-header){align-items:flex-start}
+  :where(.match-room-actions){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  :where(.match-room-actions .btn){width:100%}
 }
