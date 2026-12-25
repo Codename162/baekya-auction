@@ -126,7 +126,7 @@ export default function DestructionExtras({ supabase, session, profile, event })
       session={session}
       profile={profile}
       event={event}
-      teams={allTeams.filter(team => team.event_id === event.id)}
+      teams={groups.filter(group => group.members.length === 5).map(group => ({ id: group.id, name: group.name }))}
     />
     <div className="destruction-extra-grid">
       <section className="destruction-create">
