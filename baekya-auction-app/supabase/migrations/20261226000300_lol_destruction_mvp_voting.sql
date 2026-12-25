@@ -98,7 +98,7 @@ begin
   insert into public.lol_destruction_mvp_votes(event_id, voter_user_id, nominee_user_id)
   values (p_event_id, v_user_id, p_nominee_user_id)
   on conflict (event_id, voter_user_id) do nothing
-  returning gen_random_uuid() into v_vote_id;
+  returning event_id into v_vote_id;
 
   if v_vote_id is null then
     raise exception 'mvp_vote_already_cast';
