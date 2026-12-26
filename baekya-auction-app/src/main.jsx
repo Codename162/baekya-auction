@@ -42,6 +42,10 @@ const SECTION_PATHS = {
   rooms: '/admin/rooms', ops: '/admin/operations'
 };
 const PATH_SECTIONS = Object.fromEntries(Object.entries(SECTION_PATHS).map(([section, path]) => [path, section]));
+// Only screens that render room-scoped data should keep auction subscriptions and polling active.
+const ROOM_DATA_SECTIONS = new Set([
+  'dashboard', 'auction', 'balance', 'profiles', 'events', 'members', 'tools', 'ops', 'tournament'
+]);
 function sectionFromPath(pathname = window.location.pathname) {
   return PATH_SECTIONS[pathname.replace(/\/+$/, '') || '/'] || 'dashboard';
 };
@@ -387,11 +391,16 @@ function App() {
     return () => { cancelled = true; };
   }, [currentUser]);
 
-  useEffect(() => { if (currentUser?.id && supabase && roomId) loadAll(); }, [currentUser?.id, roomId, loadAll]);
+  useEffect(() => {
+    if (currentUser?.id && supabase && roomId && ROOM_DATA_SECTIONS.has(activeSection)) loadAll();
+  }, [currentUser?.id, roomId, activeSection, loadAll]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!session?.user?.id || !supabase || !roomId) { setRoomAccess(null); return () => { cancelled = true; }; }
+    if (!session?.user?.id || !supabase || !roomId || !['auction', 'balance'].includes(activeSection)) {
+      setRoomAccess(null);
+      return () => { cancelled = true; };
+    }
     if (isAdmin) { setRoomAccess(true); return () => { cancelled = true; }; }
     setRoomAccess(null);
     supabase.rpc('has_room_part_access', { p_room_id: roomId }).then(({ data, error: accessError }) => {
@@ -399,12 +408,12 @@ function App() {
       setRoomAccess(!accessError && data === true);
     });
     return () => { cancelled = true; };
-  }, [session?.user?.id, roomId, isAdmin]);
+  }, [session?.user?.id, roomId, isAdmin, activeSection]);
 
   // Register the signed-in member in each auction room as soon as access is granted.
   // The RPC is idempotent, so revisiting the room safely refreshes an existing player.
   useEffect(() => {
-    if (!session?.user?.id || !supabase || !roomId || roomAccess !== true || room?.room_type !== 'auction') return;
+    if (!session?.user?.id || !supabase || activeSection !== 'auction' || !roomId || roomAccess !== true || room?.room_type !== 'auction') return;
     let cancelled = false;
     (async () => {
       const { error: registerError } = await supabase.rpc('register_discord_player', { p_room_id: roomId });
@@ -416,7 +425,7 @@ function App() {
       await loadAll();
     })();
     return () => { cancelled = true; };
-  }, [session?.user?.id, roomId, roomAccess, room?.room_type, loadAll]);
+  }, [session?.user?.id, activeSection, roomId, roomAccess, room?.room_type, loadAll]);
 
   // Re-check room access as soon as an admin approves the member.
   // The resulting roomAccess=true immediately triggers player registration.
@@ -441,7 +450,7 @@ function App() {
   // 서버 시각 보정: 왕복 지연(RTT)의 절반을 반영하고, 4번 재서 가장 빠른 응답을 쓴다.
   // (기존에는 무거운 조회가 모두 끝난 뒤 시각을 받아 참가자마다 몇 초씩 어긋났다.)
   useEffect(() => {
-    if (!supabase || !session?.user?.id) return;
+    if (!supabase || !session?.user?.id || activeSection !== 'auction') return;
     let cancelled = false;
     const syncServerTime = async () => {
       const sentAt = Date.now();
@@ -462,7 +471,7 @@ function App() {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [session?.user?.id]);
+  }, [session?.user?.id, activeSection]);
 
   // 카운트다운은 실제 경매 화면을 보고 있을 때만 갱신한다.
   // 기존에는 모든 메뉴에서 1초마다 App 전체가 다시 렌더링됐다.
@@ -491,7 +500,7 @@ function App() {
 
   // 탭이 백그라운드였다가 돌아오거나 네트워크가 다시 연결되면 최신 상태를 다시 불러온다.
   useEffect(() => {
-    if (!supabase || !session?.user?.id || !roomId) return;
+    if (!supabase || !session?.user?.id || !roomId || !ROOM_DATA_SECTIONS.has(activeSection)) return;
     const refreshWhenBack = () => {
       if (document.visibilityState === 'visible') loadAll();
     };
@@ -501,7 +510,7 @@ function App() {
       document.removeEventListener('visibilitychange', refreshWhenBack);
       window.removeEventListener('online', refreshWhenBack);
     };
-  }, [session?.user?.id, roomId, loadAll]);
+  }, [session?.user?.id, roomId, activeSection, loadAll]);
 
   // 실시간 이벤트 누락 시 경매 중인 화면에서만 12초 간격으로 방 상태를 보정한다.
   useEffect(() => {
@@ -602,12 +611,15 @@ function App() {
     // unrelated rooms does not fan out into this browser or trigger full reloads.
     const pendingTables = realtimePendingTablesRef.current;
     const subscriptions = [
-      ['rooms', 'id', roomId],
-      ['teams', 'room_id', roomId],
-      ['players', 'room_id', roomId],
-      ['bids', 'room_id', roomId],
-      ['auction_history', 'room_id', roomId],
+      // The signed-in user's profile stays live on every page; room feeds are feature-scoped.
       ['profiles', 'id', session.user.id],
+      ...(ROOM_DATA_SECTIONS.has(activeSection) ? [
+        ['rooms', 'id', roomId],
+        ['teams', 'room_id', roomId],
+        ['players', 'room_id', roomId],
+        ['bids', 'room_id', roomId],
+        ['auction_history', 'room_id', roomId],
+      ] : []),
     ];
     // Subscribe only to the feature tables used by the currently mounted screen.
     // This avoids dozens of idle Realtime listeners on every page and every client.
