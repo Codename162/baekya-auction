@@ -245,6 +245,10 @@ export default function Matchmaking({ supabase, session, profile }) {
     if(window.confirm('라이엇 티어, 내전 성적 기반 등급, 희망 포지션을 분석해 AI가 팀을 자동 편성할까요? 팀장은 배정하지 않습니다.'))
       runAction(()=>supabase.rpc('assign_community_match_teams',{p_room_id:roomId}),'AI 팀 밸런싱을 완료했습니다.');
   };
+  const finishRoom = roomId => {
+    if(window.confirm('내전을 종료할까요? 종료 후에는 참가 신청이나 팀 변경을 할 수 없으며, 팀 구성과 경기 기록은 그대로 보존됩니다.'))
+      runAction(()=>supabase.rpc('finish_community_match',{p_room_id:roomId}),'내전을 종료했습니다. 기록은 보존됩니다.');
+  };
 
   const formatSchedule = value => new Date(value).toLocaleString('ko-KR',{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
   const renderMember = (member,room) => {
@@ -365,6 +369,7 @@ export default function Matchmaking({ supabase, session, profile }) {
               {canManage && room.status==='recruiting' && <><button className="btn ghost" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'closed')}>모집 마감</button><button className="btn danger" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'cancelled')}>방 취소</button></>}
               {canManage && ['recruiting','closed'].includes(room.status) && approved.length>=2 && pending.length===0 && <button className="btn primary" type="button" disabled={busy} onClick={()=>assignTeams(room.id)}><Shuffle size={15}/> AI 팀 밸런싱</button>}
               {canManage && ['recruiting','closed'].includes(room.status) && pending.length>0 && <small className="tiny">팀 배정 전 승인 대기 신청 {pending.length}건을 먼저 처리해 주세요.</small>}
+              {canManage && room.status==='started' && <button className="btn danger" type="button" disabled={busy} onClick={()=>finishRoom(room.id)}>내전 종료</button>}
             </div>
           </div>
           {['started','finished'].includes(room.status) && <MatchResults supabase={supabase} room={room} canManage={canManage} onSaved={load}/>}
