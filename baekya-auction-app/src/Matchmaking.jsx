@@ -56,6 +56,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     setError('');
     const roomResult = await supabase.from('community_match_rooms')
       .select('id,host_user_id,game,title,scheduled_at,team_size,team_count,description,status,created_at')
+      .neq('status','cancelled')
       .order('created_at',{ascending:false}).limit(100);
     if (requestId !== loadSequence.current) return;
     if (roomResult.error) {
@@ -318,7 +319,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     <div className="matchmaking-toolbar">
       <div><h3>내전 모집 목록</h3><p className="tiny">참가 신청은 방장의 승인 후 확정됩니다. 팀 배정 전까지 포지션을 변경할 수 있습니다.</p></div>
       <div className="match-filter-row">
-        {[['all','전체'],['recruiting','모집 중'],['closed','마감'],['started','팀 배정'],['finished','경기 종료'],['cancelled','취소']].map(([value,label])=><button key={value} type="button" className={filter===value?'active':''} onClick={()=>setFilter(value)}>{label}</button>)}
+        {[['all','전체'],['recruiting','모집 중'],['closed','마감'],['started','팀 배정'],['finished','경기 종료']].map(([value,label])=><button key={value} type="button" className={filter===value?'active':''} onClick={()=>setFilter(value)}>{label}</button>)}
         <button className="btn ghost match-refresh" type="button" onClick={load} disabled={loading}><RefreshCw size={15}/></button>
       </div>
     </div>
