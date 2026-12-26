@@ -1,7 +1,7 @@
 -- Rollback for 20261226021534_add_fk_and_room_list_indexes.sql
 -- Drops only the indexes introduced by that migration.
 DROP INDEX IF EXISTS public.rooms_created_at_desc_idx;
-DROP INDEX IF EXISTS public.tournament_results_mvp_user_id_idx;
+-- Kept: this partial index existed before the migration and already covers non-NULL FK values.
 DROP INDEX IF EXISTS public.tournament_results_match_id_idx;
 DROP INDEX IF EXISTS public.tournament_podiums_created_by_idx;
 DROP INDEX IF EXISTS public.lol_destruction_scrims_team_b_id_idx;
@@ -19,7 +19,7 @@ DROP INDEX IF EXISTS public.community_match_round_results_recorded_by_idx;
 DROP INDEX IF EXISTS public.community_match_round_result_audit_changed_by_idx;
 DROP INDEX IF EXISTS public.community_match_results_recorded_by_idx;
 DROP INDEX IF EXISTS public.community_match_replays_uploaded_by_idx;
-DROP INDEX IF EXISTS public.players_discord_user_id_idx;
+-- Kept: this partial index existed before the migration and already covers non-NULL FK values.
 DROP INDEX IF EXISTS public.lol_destruction_teams_captain_user_id_idx;
 DROP INDEX IF EXISTS public.lol_destruction_team_members_team_id_idx;
 DROP INDEX IF EXISTS public.lol_destruction_team_members_reviewed_by_idx;
