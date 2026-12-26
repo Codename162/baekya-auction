@@ -3,3 +3,19 @@
 @media(max-width:640px){.match-riot-form{grid-template-columns:1fr}.match-riot-form .btn{width:100%}.match-riot-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.match-position-grid{grid-template-columns:1fr}.match-apply-actions .btn{flex:1}}
 
 .match-member-info .match-rating-progress{font-size:10px;color:#b8a9ff;letter-spacing:.01em}.match-member-info .match-rating-progress::before{content:'↳ ';color:#8e80d9}
+
+.match-room-card-finished{gap:0;overflow:hidden;border-color:rgba(151,132,255,.22);background:linear-gradient(135deg,rgba(151,132,255,.055),rgba(255,255,255,.012))}
+.match-finished-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:4px 2px}
+.match-finished-main{min-width:0;display:grid;gap:8px}
+.match-finished-kicker{display:flex;align-items:center;gap:8px;color:#aaa2c9;font-size:9px;font-weight:800;letter-spacing:.13em}
+.match-finished-dot{width:7px;height:7px;border-radius:50%;background:#8c82c9;box-shadow:0 0 10px rgba(151,132,255,.45)}
+.match-status.status-finished{color:#c4bbf4;border-color:rgba(180,165,255,.28);background:rgba(151,132,255,.08)}
+.match-finished-main h3{margin:0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.match-finished-meta{display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;color:var(--muted,#aaa);font-size:11px}
+.match-finished-meta span{display:inline-flex;align-items:center;gap:5px}
+.match-finished-toggle{white-space:nowrap;display:inline-flex;align-items:center;gap:9px}
+.match-finished-toggle span{font-size:17px;line-height:12px;transition:transform .18s ease}
+.match-finished-toggle span.is-open{transform:rotate(180deg)}
+.match-finished-content{display:grid;gap:14px;margin-top:15px;padding-top:15px;border-top:1px solid var(--line,#343044)}
+.match-finished-host{font-size:11px;color:var(--muted,#aaa);text-align:right}
+@media(max-width:640px){.match-finished-summary{align-items:flex-start;flex-direction:column}.match-finished-toggle{width:100%;justify-content:center}.match-finished-meta{gap:7px 10px}}
