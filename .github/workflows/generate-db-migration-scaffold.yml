@@ -1,0 +1,28 @@
+name: Generate database migration scaffold
+
+on:
+  push:
+    branches: [fix/db-fk-and-room-list-indexes]
+    paths:
+      - .github/workflows/generate-db-migration-scaffold.yml
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Generate migration with Supabase CLI
+        working-directory: baekya-auction-app
+        run: npx --yes supabase@latest migration new add_fk_and_room_list_indexes
+      - name: Commit generated migration scaffold
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add baekya-auction-app/supabase/migrations
+          git commit -m "chore(db): generate migration scaffold with Supabase CLI [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}
