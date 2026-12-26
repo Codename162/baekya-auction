@@ -631,9 +631,19 @@ function App() {
       ],
     };
     (sectionTables[activeSection] || []).forEach(table => {
-      if (!subscriptions.some(item => item[0] === table && !item[1])) subscriptions.push([table]);
+      if (subscriptions.some(item => item[0] === table && !item[1])) return;
+      // Access management needs the global request feed. Auction and balance
+      // screens only need requests for the selected room; a global listener
+      // made unrelated room applications trigger refreshes for every client.
+      const isRoomScopedAccessFeed =
+        table === 'room_access_requests' && ['auction', 'balance'].includes(activeSection);
+      subscriptions.push(
+        isRoomScopedAccessFeed ? [table, 'room_id', roomId] : [table]
+      );
     });
-    const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history', 'room_access_requests']);
+    // Access changes update roomAccess through the dedicated lightweight RPC
+    // listener above; they do not require reloading the full auction payload.
+    const roomRefreshTables = new Set(['rooms', 'teams', 'players', 'bids', 'auction_history']);
     const channel = supabase.channel('baekya-app-live-data-' + session.user.id + '-' + (roomId || 'overview'));
     // Room directory changes are intentionally global: everyone must see newly
     // created/renamed rooms, but changes to another room only refresh this small list.
