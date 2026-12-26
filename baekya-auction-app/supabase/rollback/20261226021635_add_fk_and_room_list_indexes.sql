@@ -1,4 +1,4 @@
--- Rollback for 20261226021534_add_fk_and_room_list_indexes.sql
+-- Rollback for 20261226021635_add_fk_and_room_list_indexes.sql
 -- Drops only the indexes introduced by that migration.
 DROP INDEX IF EXISTS public.rooms_created_at_desc_idx;
 -- Kept: this partial index existed before the migration and already covers non-NULL FK values.
