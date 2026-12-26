@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Bell, CheckCheck, ChevronDown, CircleDot } from 'lucide-react';
 import './DestructionNotifications.css';
 
