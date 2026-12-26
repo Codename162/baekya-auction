@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Shuffle, Users, X } from 'lucide-react';
+import { Archive, CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Shuffle, Swords, Users, X } from 'lucide-react';
 import './Matchmaking.css';
 import MatchReplays from './MatchReplays.jsx';
 import MatchResults from './MatchResults.jsx';
@@ -141,7 +141,8 @@ export default function Matchmaking({ supabase, session, profile }) {
   const myId = session?.user?.id;
   const myRiotProfile = riotProfileById[myId];
   const myGameRating = matchProfileById[`${myId}:리그 오브 레전드`] || myRiotProfile;
-  const visibleRooms = useMemo(()=>rooms.filter(room=>filter==='all' || room.status===filter),[rooms,filter]);
+  const visibleRooms = useMemo(()=>rooms.filter(room=>filter==='all' || room.status===filter).sort((a,b)=>Number(a.status==='finished')-Number(b.status==='finished')),[rooms,filter]);
+  const finishedRoomCount = rooms.filter(room=>room.status==='finished').length;
   const membersFor = roomId => members.filter(member=>member.match_room_id===roomId);
   const myMembership = roomId => members.find(member=>member.match_room_id===roomId && member.user_id===myId && ['pending','approved'].includes(member.status));
   const displayName = userId => profileById[userId]?.discord_username || (userId===myId ? profile?.discord_username : '') || '백야 멤버';
@@ -322,7 +323,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     </form>}
 
     <div className="matchmaking-toolbar">
-      <div><h3>내전 모집 목록</h3><p className="tiny">참가 신청은 방장의 승인 후 확정됩니다. 팀 배정 전까지 포지션을 변경할 수 있습니다.</p></div>
+      <div><h3>내전 목록</h3><p className="tiny">모집·진행 중인 내전과 종료된 내전 기록을 구분해 확인할 수 있습니다.</p></div>
       <div className="match-filter-row">
         {[['all','전체'],['recruiting','모집 중'],['closed','마감'],['started','팀 배정'],['finished','경기 종료']].map(([value,label])=><button key={value} type="button" className={filter===value?'active':''} onClick={()=>setFilter(value)}>{label}</button>)}
         <button className="btn ghost match-refresh" type="button" onClick={load} disabled={loading}><RefreshCw size={15}/></button>
@@ -332,7 +333,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     {error && <div className="alert">{error}</div>}
     {notice && <div className="success">{notice}</div>}
     {loading ? <div className="panel empty">내전 방을 불러오는 중입니다…</div> : visibleRooms.length===0 ? <div className="panel empty">표시할 내전 방이 없습니다. 첫 번째 내전 방을 만들어 보세요.</div> : <div className="match-room-list">
-      {visibleRooms.map(room=>{
+      {visibleRooms.map((room,roomIndex)=>{
         const list=membersFor(room.id);
         const approved=list.filter(member=>member.status==='approved');
         const pending=list.filter(member=>member.status==='pending');
@@ -343,7 +344,11 @@ export default function Matchmaking({ supabase, session, profile }) {
         const teams=Array.from({length:room.team_count},(_,index)=>({number:index+1,players:approved.filter(member=>member.team_number===index+1)}));
         const roleOptions=POSITION_OPTIONS[room.game] || [];
         const selected=positionChoices[room.id] || {primary:'',secondary:''};
-        return <article className={`panel match-room-card ${room.status==='finished'?'match-room-card-finished':''}`} key={room.id}>
+        const firstInGroup = roomIndex===0 || visibleRooms[roomIndex-1]?.status!==room.status;
+        return <div className="match-room-entry" key={room.id}>
+          {firstInGroup && room.status==='finished' && <div className="match-list-section-heading match-list-section-archive"><div><span className="match-list-section-icon"><Archive size={15}/></span><div><strong>종료된 내전</strong><small>완료된 경기와 팀 전적을 다시 확인할 수 있습니다.</small></div></div><span>{finishedRoomCount}개</span></div>}
+          {firstInGroup && room.status!=='finished' && filter==='all' && <div className="match-list-section-heading"><div><span className="match-list-section-icon"><Swords size={15}/></span><div><strong>모집 및 진행 중</strong><small>참가 신청과 팀 편성이 진행되는 내전입니다.</small></div></div><span>{visibleRooms.filter(item=>item.status!=='finished').length}개</span></div>}
+          <article className={`panel match-room-card ${room.status==='finished'?'match-room-card-finished':''}`}>
           {room.status==='finished' ? <>
             <div className="match-finished-summary">
               <div className="match-finished-main">
@@ -401,7 +406,8 @@ export default function Matchmaking({ supabase, session, profile }) {
             {room.status==='started' && <MatchResults supabase={supabase} room={room} canManage={canManage} onSaved={load}/>}
             {room.status==='started' && <MatchReplays supabase={supabase} session={session} room={room} canManage={canManage} canUpload={canManage || approved.some(member=>member.user_id===myId)} />}
           </>}
-        </article>;
+          </article>
+        </div>;
       })}
     </div>}
   </section>;
