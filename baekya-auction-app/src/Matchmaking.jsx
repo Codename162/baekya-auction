@@ -302,31 +302,7 @@ export default function Matchmaking({ supabase, session, profile }) {
   const hasMyStoredRating=myGameRating && (myGameRating.tier!=='언랭크' || Number(myGameRating.inhouse_games || 0)>=5);
   const myGrade=(hasMyStoredRating ? visibleMatchGrade(myGameRating) : null) || (myInitialTier ? {grade:gradeFromScore(estimateGameRankScore('리그 오브 레전드',myInitialTier,myGameProfile?.division,myGameProfile?.grade)),source:'tier'} : null);
 
-  const showRiotLink = (createOpen && form.game === '리그 오브 레전드') || visibleRooms.some(room => room.game === '리그 오브 레전드');
-
   return <section className="matchmaking-page">
-    {showRiotLink && (
-    <section className="panel match-riot-card">
-      <div className="match-riot-heading">
-        <div><p className="eyebrow">RIOT GAMES · PLAYER DATA</p><h3><Link2 size={17}/> 라이엇 계정 연동</h3><p className="tiny">내전 팀 밸런싱의 초기 실력 기준으로 솔로 랭크 티어를 사용합니다.</p></div>
-        {myRiotProfile && <span className="match-riot-linked">연동 완료</span>}
-      </div>
-      <form className="match-riot-form" onSubmit={syncRiotProfile}>
-        <label className="field">Riot ID<input value={riotId || myRiotProfile?.riot_id || ''} onChange={event=>setRiotId(event.target.value)} placeholder="소환사이름#태그" maxLength={80} required/></label>
-        <button className="btn primary" type="submit" disabled={riotBusy}><RefreshCw size={15}/>{riotBusy?'라이엇 조회 중…':myRiotProfile?'전적 갱신':'라이엇 계정 연동'}</button>
-      </form>
-      {riotError && <p className="match-riot-error">{riotError}</p>}
-      {riotMessage && <p className="match-riot-success" role="status">{riotMessage}</p>}
-      <p className="tiny match-riot-footnote">신규 참가자는 개인별 첫 5경기까지 라이엇 티어를 기준으로 임시 등급을 산정합니다. 매 경기 결과가 등록되면 내전 점수가 누적되고, 5경기 완료 후부터 내전 성적 기반 등급으로 전환됩니다.</p>
-      {myRiotProfile ? <div className="match-riot-stats">
-        <div><small>현재 솔로 랭크</small><strong>{myRiotProfile.tier}</strong></div>
-        <div><small>이번 시즌 솔랭</small><strong>{Number(myRiotProfile.current_season_solo_games).toLocaleString('ko-KR')}판</strong></div>
-        <div><small>랭크 승률</small><strong>{myRiotProfile.ranked_wins+myRiotProfile.ranked_losses ? Math.round(myRiotProfile.ranked_wins/(myRiotProfile.ranked_wins+myRiotProfile.ranked_losses)*100)+'%' : '기록 없음'}</strong></div>
-        <div><small>백야 내전 등급</small><strong>{gradeLabel(myGrade?.grade)}</strong><small>{Number(myGameRating?.inhouse_games || 0)>=5?'내전 성적 반영 · '+Number(myGameRating.inhouse_games)+'경기':'임시 등급 · '+Number(myGameRating?.inhouse_games || 0)+'/5경기'}</small></div>
-      </div> : <p className="tiny match-riot-footnote">Riot ID 공개 API 조회로 초기 티어를 확인합니다. Riot Sign On 본인 인증은 포함되지 않으며, 내전 5경기 이상부터 자체 등급이 실적을 반영합니다.</p>}
-    </section>
-    )}
-
     <div className="matchmaking-intro panel">
       <div><p className="eyebrow">BAEKYA COMMUNITY · PLAY TOGETHER</p><h3>함께할 멤버를 모집하고 내전을 시작하세요.</h3><p className="muted">원하는 포지션으로 신청하고, 팀장은 따로 두지 않은 채 AI가 밸런스를 맞춰 팀을 구성합니다.</p></div>
       <button className="btn primary" type="button" onClick={()=>setCreateOpen(value=>!value)}><Plus size={16}/>{createOpen?'작성 닫기':'내전 방 만들기'}</button>
