@@ -302,7 +302,10 @@ export default function Matchmaking({ supabase, session, profile }) {
   const hasMyStoredRating=myGameRating && (myGameRating.tier!=='언랭크' || Number(myGameRating.inhouse_games || 0)>=5);
   const myGrade=(hasMyStoredRating ? visibleMatchGrade(myGameRating) : null) || (myInitialTier ? {grade:gradeFromScore(estimateGameRankScore('리그 오브 레전드',myInitialTier,myGameProfile?.division,myGameProfile?.grade)),source:'tier'} : null);
 
+  const showRiotLink = (createOpen && form.game === '리그 오브 레전드') || visibleRooms.some(room => room.game === '리그 오브 레전드');
+
   return <section className="matchmaking-page">
+    {showRiotLink && (
     <section className="panel match-riot-card">
       <div className="match-riot-heading">
         <div><p className="eyebrow">RIOT GAMES · PLAYER DATA</p><h3><Link2 size={17}/> 라이엇 계정 연동</h3><p className="tiny">내전 팀 밸런싱의 초기 실력 기준으로 솔로 랭크 티어를 사용합니다.</p></div>
@@ -322,6 +325,7 @@ export default function Matchmaking({ supabase, session, profile }) {
         <div><small>백야 내전 등급</small><strong>{gradeLabel(myGrade?.grade)}</strong><small>{Number(myGameRating?.inhouse_games || 0)>=5?'내전 성적 반영 · '+Number(myGameRating.inhouse_games)+'경기':'임시 등급 · '+Number(myGameRating?.inhouse_games || 0)+'/5경기'}</small></div>
       </div> : <p className="tiny match-riot-footnote">Riot ID 공개 API 조회로 초기 티어를 확인합니다. Riot Sign On 본인 인증은 포함되지 않으며, 내전 5경기 이상부터 자체 등급이 실적을 반영합니다.</p>}
     </section>
+    )}
 
     <div className="matchmaking-intro panel">
       <div><p className="eyebrow">BAEKYA COMMUNITY · PLAY TOGETHER</p><h3>함께할 멤버를 모집하고 내전을 시작하세요.</h3><p className="muted">원하는 포지션으로 신청하고, 팀장은 따로 두지 않은 채 AI가 밸런스를 맞춰 팀을 구성합니다.</p></div>
