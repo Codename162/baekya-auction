@@ -255,6 +255,11 @@ export default function Matchmaking({ supabase, session, profile }) {
     setApplyRoomId(null);
   };
   const review = (memberId,status) => runAction(()=>supabase.rpc('review_community_match_application',{p_member_id:memberId,p_status:status}),status==='approved'?'참가 신청을 승인했습니다.':'참가 신청을 반려했습니다.');
+  const removeMember = (member,room) => {
+    const name=displayName(member.user_id);
+    if(window.confirm(`${name}님을 '${room.title}' 내전에서 제외할까요?\n참가 신청 및 해당 방의 팀 배정만 해제되며, 다른 기록은 삭제되지 않습니다.`))
+      runAction(()=>supabase.rpc('remove_community_match_member',{p_member_id:member.id}),'참가자를 내전에서 제외했습니다.');
+  };
   const leave = roomId => {
     if(window.confirm('이 내전 방에서 나갈까요?')) runAction(()=>supabase.rpc('leave_community_match',{p_room_id:roomId}),'내전 방에서 나왔습니다.');
   };
@@ -272,7 +277,7 @@ export default function Matchmaking({ supabase, session, profile }) {
   };
 
   const formatSchedule = value => new Date(value).toLocaleString('ko-KR',{month:'numeric',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'});
-  const renderMember = (member,room) => {
+  const renderMember = (member,room,canManage=false) => {
     const account=profileById[member.user_id];
     const rating=matchProfileById[`${member.user_id}:${room.game}`];
     const riot=room.game==='리그 오브 레전드' ? riotProfileById[member.user_id] : null;
@@ -294,6 +299,7 @@ export default function Matchmaking({ supabase, session, profile }) {
       {grade && <span className={'match-grade grade-'+grade.grade.toLowerCase()} title={grade.source==='match'?'내전 성적 기반 등급':'라이엇 티어 기반 초기 등급'}>{gradeLabel(grade.grade)}</span>}
       {member.team_number && <span className="match-team-pill">{member.team_number}팀</span>}
       {member.status==='pending' && <span className="match-pending-pill">승인 대기</span>}
+      {canManage && ['recruiting','closed','started'].includes(room.status) && ['pending','approved'].includes(member.status) && <button type="button" className="btn danger match-member-remove" disabled={busy} onClick={()=>removeMember(member,room)}><X size={13}/> 제외</button>}
     </div>;
   };
 
@@ -366,7 +372,7 @@ export default function Matchmaking({ supabase, session, profile }) {
             </div>
             {expandedFinishedRooms[room.id] && <div className="match-finished-content">
               {room.description && <p className="match-room-description">{room.description}</p>}
-              <div className="match-teams">{teams.map(team=><div className="match-team" key={team.number}><strong>{team.number}팀</strong>{team.players.length ? team.players.map(member=>renderMember(member,room)) : <small>배정된 참가자가 없습니다.</small>}</div>)}</div>
+              <div className="match-teams">{teams.map(team=><div className="match-team" key={team.number}><strong>{team.number}팀</strong>{team.players.length ? team.players.map(member=>renderMember(member,room,canManage)) : <small>배정된 참가자가 없습니다.</small>}</div>)}</div>
               <div className="match-finished-host">방장: {displayName(room.host_user_id)}</div>
               <MatchResults supabase={supabase} room={room} canManage={canManage} onSaved={load}/>
               <MatchReplays supabase={supabase} session={session} room={room} canManage={canManage} canUpload={canManage || approved.some(member=>member.user_id===myId)} />
@@ -376,10 +382,10 @@ export default function Matchmaking({ supabase, session, profile }) {
             <div className="match-room-heading"><div><h3>{room.title}</h3><p><CalendarDays size={14}/>{formatSchedule(room.scheduled_at)} <span>·</span> <Users size={14}/>{approved.length}/{room.team_size*room.team_count}명</p></div></div>
             {room.description && <p className="match-room-description">{room.description}</p>}
             <div className="match-room-progress"><span style={{width:(approved.length/(room.team_size*room.team_count)*100)+'%'}}/></div>
-            {room.status==='started' ? <div className="match-teams">{teams.map(team=><div className="match-team" key={team.number}><strong>{team.number}팀</strong>{team.players.length ? team.players.map(member=>renderMember(member,room)) : <small>배정된 참가자가 없습니다.</small>}</div>)}</div> : <div className="match-roster">
+            {room.status==='started' ? <div className="match-teams">{teams.map(team=><div className="match-team" key={team.number}><strong>{team.number}팀</strong>{team.players.length ? team.players.map(member=>renderMember(member,room,canManage)) : <small>배정된 참가자가 없습니다.</small>}</div>)}</div> : <div className="match-roster">
               <div className="match-roster-heading"><strong>참가 확정 {approved.length}명</strong>{pending.length>0 && <span>{pending.length}명 승인 대기</span>}</div>
-              {approved.map(member=>renderMember(member,room))}
-              {pending.length>0 && <div className="match-pending-list"><strong>참가 신청 대기</strong>{pending.map(member=><div className="match-pending-row" key={member.id}>{renderMember(member,room)}{canManage && <div className="match-review-actions"><button type="button" className="btn primary" disabled={busy} onClick={()=>review(member.id,'approved')}><Check size={14}/> 승인</button><button type="button" className="btn danger" disabled={busy} onClick={()=>review(member.id,'rejected')}><X size={14}/> 반려</button></div>}</div>)}</div>}
+              {approved.map(member=>renderMember(member,room,canManage))}
+              {pending.length>0 && <div className="match-pending-list"><strong>참가 신청 대기</strong>{pending.map(member=><div className="match-pending-row" key={member.id}>{renderMember(member,room,canManage)}{canManage && <div className="match-review-actions"><button type="button" className="btn primary" disabled={busy} onClick={()=>review(member.id,'approved')}><Check size={14}/> 승인</button><button type="button" className="btn danger" disabled={busy} onClick={()=>review(member.id,'rejected')}><X size={14}/> 반려</button></div>}</div>)}</div>}
             </div>}
             {applyRoomId===room.id && (isHost || !mine) && room.status==='recruiting' && <div className="match-apply-panel">
               <strong>희망 포지션 선택</strong>
