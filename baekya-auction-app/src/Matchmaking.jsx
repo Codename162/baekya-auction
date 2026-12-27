@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Shuffle, Swords, Users, X } from 'lucide-react';
+import { Archive, CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Settings2, Shuffle, Swords, Users, X } from 'lucide-react';
 import './Matchmaking.css';
 import MatchReplays from './MatchReplays.jsx';
 import MatchResults from './MatchResults.jsx';
@@ -40,6 +40,8 @@ export default function Matchmaking({ supabase, session, profile }) {
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
   const [createOpen,setCreateOpen] = useState(false);
+  const [roomSettingsId,setRoomSettingsId] = useState(null);
+  const [roomSettingsCount,setRoomSettingsCount] = useState(2);
   const [riotId,setRiotId] = useState('');
   const [riotBusy,setRiotBusy] = useState(false);
   const [riotMessage,setRiotMessage] = useState('');
@@ -200,6 +202,23 @@ export default function Matchmaking({ supabase, session, profile }) {
     setForm(current=>({...current,title:'',description:'',scheduledAt:defaultSchedule()}));
   }
 
+  async function saveRoomSettings(roomId) {
+    const room=rooms.find(item=>item.id===roomId);
+    if(!room) return;
+    const nextCount=Number(roomSettingsCount);
+    const activeCount=membersFor(roomId).filter(member=>['approved','pending'].includes(member.status)).length;
+    if(!Number.isInteger(nextCount) || nextCount<2 || nextCount>10) {
+      setError('팀 수는 2~10팀 사이로 설정해 주세요.');
+      return;
+    }
+    if(activeCount>room.team_size*nextCount) {
+      setError(`현재 확정 및 대기 인원은 ${activeCount}명입니다. 최소 ${Math.ceil(activeCount/room.team_size)}팀 이상으로 설정해 주세요.`);
+      return;
+    }
+    await runAction(()=>supabase.rpc('update_community_match_room_settings',{p_room_id:roomId,p_team_count:nextCount}),'내전 방 설정을 저장했습니다.');
+    setRoomSettingsId(null);
+  }
+
   const updatePosition = (roomId,key,value) => setPositionChoices(current=>({
     ...current,[roomId]:{primary:'',secondary:'',...(current[roomId]||{}),[key]:value}
   }));
@@ -316,10 +335,9 @@ export default function Matchmaking({ supabase, session, profile }) {
         <label className="field">방 제목<input value={form.title} onChange={event=>setForm(current=>({...current,title:event.target.value}))} maxLength={60} placeholder="예: 오늘 밤 백야 롤 내전" required/></label>
         <label className="field">시작 예정 시간<input type="datetime-local" value={form.scheduledAt} min={localDateTime(new Date())} onChange={event=>setForm(current=>({...current,scheduledAt:event.target.value}))} required/></label>
         <label className="field">팀당 인원<select value={form.teamSize} onChange={event=>setForm(current=>({...current,teamSize:Number(event.target.value)}))}>{[2,3,4,5,6,7,8,9,10].map(value=><option key={value} value={value}>{value}명</option>)}</select></label>
-        <label className="field">팀 수<select value={form.teamCount} onChange={event=>setForm(current=>({...current,teamCount:Number(event.target.value)}))}>{Array.from({length:9},(_,index)=>index+2).map(value=><option key={value} value={value}>{value}팀</option>)}</select></label>
         <label className="field match-description-field">상세 안내<textarea rows={3} maxLength={500} value={form.description} onChange={event=>setForm(current=>({...current,description:event.target.value}))} placeholder="참가 조건, 음성 채팅 여부, 진행 방식 등을 적어 주세요."/></label>
       </div>
-      <div className="match-create-foot"><span className="tiny">최대 모집 인원: {Number(form.teamSize)*Number(form.teamCount)}명 (방장 포함)</span><button className="btn primary" disabled={busy}><Plus size={15}/> 방 만들기</button></div>
+      <div className="match-create-foot"><span className="tiny">초기 모집 인원: {Number(form.teamSize)*2}명 (2팀 기준, 방장 포함)</span><button className="btn primary" disabled={busy}><Plus size={15}/> 방 만들기</button></div>
     </form>}
 
     <div className="matchmaking-toolbar">
@@ -391,13 +409,25 @@ export default function Matchmaking({ supabase, session, profile }) {
               </div> : <p className="tiny">이 게임은 별도 포지션을 선택하지 않아도 참가 신청할 수 있습니다.</p>}
               <div className="match-apply-actions"><button className="btn primary" type="button" disabled={busy} onClick={()=>isHost?saveHostPosition(room.id):apply(room.id)}>{isHost?'방장 포지션 저장':'포지션 확정 후 신청'}</button><button className="btn ghost" type="button" onClick={()=>setApplyRoomId(null)}>취소</button></div>
             </div>}
+            {roomSettingsId===room.id && canManage && ['recruiting','closed'].includes(room.status) && <div className="match-room-settings-panel">
+              <div className="match-room-settings-heading"><strong><Settings2 size={15}/> 내전 방 설정</strong><span>현재 참가자 수에 맞춰 팀 수를 조정할 수 있습니다.</span></div>
+              <label className="field">팀 수
+                <select value={roomSettingsCount} onChange={event=>setRoomSettingsCount(Number(event.target.value))}>
+                  {Array.from({length:9},(_,index)=>index+2).map(value=><option key={value} value={value}>{value}팀 · 최대 {value*room.team_size}명</option>)}
+                </select>
+              </label>
+              <div className="match-room-settings-actions">
+                <button className="btn primary" type="button" disabled={busy} onClick={()=>saveRoomSettings(room.id)}>설정 저장</button>
+                <button className="btn ghost" type="button" disabled={busy} onClick={()=>setRoomSettingsId(null)}>취소</button>
+              </div>
+            </div>}
             <div className="match-room-footer">
               <span className="tiny">방장: {displayName(room.host_user_id)}</span>
               <div className="match-room-actions">
                 {isHost && room.status==='recruiting' && <button className="btn ghost" type="button" disabled={busy} onClick={()=>{setError('');setPositionChoices(current=>({...current,[room.id]:{primary:mine?.primary_position || '',secondary:mine?.secondary_position || ''}}));setApplyRoomId(applyRoomId===room.id?null:room.id);}}>{applyRoomId===room.id?'포지션 닫기':mine?.primary_position?'포지션 변경':'내 포지션 선택'}</button>}
                 {!isHost && !mine && room.status==='recruiting' && <button className="btn primary" type="button" disabled={busy || full} onClick={()=>{setError('');setApplyRoomId(applyRoomId===room.id?null:room.id);}}>{full?'인원 마감':applyRoomId===room.id?'신청 닫기':'참가 신청'}</button>}
                 {!isHost && mine && room.status==='recruiting' && <><span className="match-my-status">{memberStatusText(mine.status)}</span><button className="btn ghost" type="button" disabled={busy} onClick={()=>leave(room.id)}>나가기</button></>}
-                {canManage && room.status==='recruiting' && <><button className="btn ghost" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'closed')}>모집 마감</button><button className="btn danger" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'cancelled')}>방 취소</button></>}
+                {canManage && ['recruiting','closed'].includes(room.status) && <button className="btn ghost" type="button" disabled={busy} onClick={()=>{setError('');setRoomSettingsCount(room.team_count);setRoomSettingsId(roomSettingsId===room.id?null:room.id);}}><Settings2 size={14}/>{roomSettingsId===room.id?'설정 닫기':'방 설정'}</button>}{canManage && room.status==='recruiting' && <><button className="btn ghost" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'closed')}>모집 마감</button><button className="btn danger" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'cancelled')}>방 취소</button></>}
                 {canManage && ['recruiting','closed'].includes(room.status) && approved.length>=2 && pending.length===0 && <button className="btn primary" type="button" disabled={busy} onClick={()=>assignTeams(room.id)}><Shuffle size={15}/> AI 팀 밸런싱</button>}
                 {canManage && ['recruiting','closed'].includes(room.status) && pending.length>0 && <small className="tiny">팀 배정 전 승인 대기 신청 {pending.length}건을 먼저 처리해 주세요.</small>}
                 {canManage && room.status==='started' && <button className="btn danger" type="button" disabled={busy} onClick={()=>finishRoom(room.id)}>내전 종료</button>}
