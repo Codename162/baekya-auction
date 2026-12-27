@@ -44,3 +44,6 @@
 .match-room-settings-panel .field{max-width:360px}
 .match-room-settings-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:640px){.match-room-settings-panel .field{max-width:none}.match-room-settings-actions .btn{flex:1}}
+
+.match-member-remove{flex:0 0 auto;min-height:30px;padding:5px 9px;font-size:11px;gap:4px}
+@media(max-width:640px){.match-member-remove{min-height:28px;padding:4px 8px}}
