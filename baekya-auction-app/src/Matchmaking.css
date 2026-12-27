@@ -36,3 +36,11 @@
 .match-finished-content{animation:match-archive-reveal .18s ease-out}
 @keyframes match-archive-reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:640px){.match-list-section-heading{align-items:flex-start}.match-list-section-heading small{max-width:250px}.match-list-section-archive{margin-top:4px}}
+
+.match-room-settings-panel{display:grid;gap:11px;padding:14px;border:1px solid rgba(151,132,255,.34);border-radius:12px;background:rgba(151,132,255,.055)}
+.match-room-settings-heading{display:grid;gap:4px}
+.match-room-settings-heading strong{display:flex;align-items:center;gap:7px;font-size:13px}
+.match-room-settings-heading>span{font-size:11px;color:var(--muted,#aaa);line-height:1.5}
+.match-room-settings-panel .field{max-width:360px}
+.match-room-settings-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:640px){.match-room-settings-panel .field{max-width:none}.match-room-settings-actions .btn{flex:1}}
