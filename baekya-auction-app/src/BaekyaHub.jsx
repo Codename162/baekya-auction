@@ -29,6 +29,11 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const [notifications, setNotifications] = useState([]);
   const [backups, setBackups] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [communityAuditLogs, setCommunityAuditLogs] = useState([]);
+  const [dailyCheckins, setDailyCheckins] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [leaderboardPeriod, setLeaderboardPeriod] = useState('weekly');
+  const [checkinBusy, setCheckinBusy] = useState(false);
   const loadSequence = useRef(0);
   const realtimeTimer = useRef(null);
   const userId = session?.user?.id;
@@ -46,7 +51,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       if (roomResponse.error) throw roomResponse.error;
       const nextMatchRooms = roomResponse.data || [];
       const roomIds = nextMatchRooms.map(row => row.id);
-      const [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse] = await Promise.all([
+      const [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse, checkinResponse, leaderboardResponse] = await Promise.all([
         roomIds.length ? supabase.from('community_match_members')
           .select('id,match_room_id,user_id,member_role,status,team_number,joined_at,primary_position,secondary_position,assigned_position')
           .in('match_room_id', roomIds) : Promise.resolve({ data:[], error:null }),
@@ -63,10 +68,12 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
           .eq('user_id', userId).order('created_at', { ascending:false }).limit(100),
         supabase.from('tournament_results')
           .select('id,title,winner,mvp,mvp_user_id,created_at')
-          .eq('mvp_user_id', userId).order('created_at', { ascending:false }).limit(50)
+          .eq('mvp_user_id', userId).order('created_at', { ascending:false }).limit(50),
+        supabase.from('community_daily_checkins').select('checkin_date,streak_count,points_awarded').eq('user_id',userId).order('checkin_date',{ascending:false}).limit(60),
+        supabase.rpc('get_baekya_activity_leaderboard',{p_period:leaderboardPeriod})
       ]);
       if (requestId !== loadSequence.current) return;
-      const softErrors = [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse]
+      const softErrors = [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse, checkinResponse, leaderboardResponse]
         .filter(result => result?.error);
       if (softErrors.length) throw softErrors[0].error;
       const nextMembers = memberResponse.data || [];
@@ -97,15 +104,18 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
 
       let nextBackups = [];
       let nextAudit = [];
+      let nextCommunityAudit = [];
       if (isAdmin) {
         const auctionRoomIds = rooms.map(row => row.id);
         if (auctionRoomIds.length) {
-          const [backupResponse, auditResponse] = await Promise.all([
+          const [backupResponse, auditResponse, communityAuditResponse] = await Promise.all([
             supabase.from('room_backups').select('id,room_id,label,created_at').in('room_id', auctionRoomIds).order('created_at', { ascending:false }).limit(100),
-            supabase.from('room_audit_logs').select('id,room_id,actor_name,entity_type,action,created_at').in('room_id', auctionRoomIds).order('created_at', { ascending:false }).limit(100)
+            supabase.from('room_audit_logs').select('id,room_id,actor_name,entity_type,action,created_at').in('room_id', auctionRoomIds).order('created_at', { ascending:false }).limit(100),
+            supabase.from('community_match_audit_logs').select('id,match_room_id,actor_name,entity_type,action,created_at').order('created_at',{ascending:false}).limit(100)
           ]);
           if (!backupResponse.error) nextBackups = backupResponse.data || [];
           if (!auditResponse.error) nextAudit = auditResponse.data || [];
+          if (!communityAuditResponse.error) nextCommunityAudit = communityAuditResponse.data || [];
         }
       }
 
@@ -123,6 +133,9 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       setNotifications(notificationResponse.data || []);
       setBackups(nextBackups);
       setAuditLogs(nextAudit);
+      setCommunityAuditLogs(nextCommunityAudit);
+      setDailyCheckins(checkinResponse.data || []);
+      setLeaderboard(leaderboardResponse.data || []);
     } catch (e) {
       if (requestId === loadSequence.current) setError(e?.message || '통합 데이터를 불러오지 못했습니다.');
     } finally {
@@ -131,7 +144,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
         setRefreshing(false);
       }
     }
-  }, [supabase, userId, isAdmin, rooms]);
+  }, [supabase, userId, isAdmin, rooms, leaderboardPeriod]);
 
   useEffect(() => {
     load();
@@ -147,6 +160,8 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_rooms' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_members' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_round_results' }, schedule)
+      .on('postgres_changes', { event:'*', schema:'public', table:'community_daily_checkins' }, schedule)
+      .on('postgres_changes', { event:'*', schema:'public', table:'community_match_audit_logs' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'lol_destruction_notifications', filter:'user_id=eq.' + userId }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'lol_destruction_matches' }, schedule)
       .subscribe();
@@ -164,6 +179,17 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const balances = useMemo(() => buildTeamBalance(matchRooms, members, matchProfiles), [matchRooms, members, matchProfiles]);
   const schedule = useMemo(() => buildUpcomingSchedule({ matchRooms, destructionEvents, destructionMatches }), [matchRooms, destructionEvents, destructionMatches]);
   const unread = notifications.filter(item => !item.read_at).length;
+  const todayKey = new Date().toLocaleDateString('en-CA');
+  const checkedInToday = dailyCheckins.some(item => item.checkin_date === todayKey);
+  const currentStreak = dailyCheckins[0]?.streak_count || 0;
+  async function claimDailyCheckin() {
+    if (checkinBusy || checkedInToday) return;
+    setCheckinBusy(true);
+    const { error: claimError } = await supabase.rpc('claim_community_daily_checkin');
+    if (claimError) setError(claimError.message || '출석 처리에 실패했습니다.');
+    else await load({silent:true});
+    setCheckinBusy(false);
+  }
   const completedMatches = destructionMatches.filter(item => item.status === 'finished' || item.result_status === 'confirmed').length;
   const pendingResults = destructionMatches.filter(item => item.result_status === 'pending' || item.result_status === 'disputed').length;
 
@@ -185,6 +211,8 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const tabs = [
     { id:'overview', label:'통합 현황', icon:<Activity size={16}/> },
     { id:'activity', label:'활동 기록', icon:<Trophy size={16}/> },
+    { id:'leaderboard', label:'활동 랭킹', icon:<Medal size={16}/> },
+    { id:'attendance', label:'출석', icon:<Check size={16}/> },
     { id:'notifications', label:'알림 센터', icon:<Bell size={16}/>, count:unread },
     { id:'league', label:'멸망전 리그', icon:<Medal size={16}/> },
     { id:'balance', label:'AI 밸런스', icon:<WandSparkles size={16}/> },
@@ -212,6 +240,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
         <div className="stat"><div className="stat-icon"><Medal/></div><small>MVP</small><strong>{activity.mvpCount}회</strong><span>대회 기록 기준</span></div>
         <div className="stat"><div className="stat-icon"><Bell/></div><small>읽지 않은 알림</small><strong>{unread}개</strong><span>롤 멸망전 안내</span></div>
       </div>
+      <div className="panel hub-checkin-card"><div><span className="community-intro-eyebrow">DAILY CHECK-IN</span><h3>오늘도 백야에 출석했어요?</h3><p>매일 출석하면 100P와 연속 출석 기록이 쌓입니다. 현재 연속 출석 {currentStreak}일</p></div><button type="button" className="btn primary" disabled={checkinBusy || checkedInToday} onClick={claimDailyCheckin}>{checkinBusy?'처리 중…':checkedInToday?'오늘 출석 완료':'+100P 출석하기'}</button></div>
       <div className="hub-grid">
         <article className="panel hub-card"><div className="panelhead"><div><h3><Activity size={17}/> 최근 활동</h3><p className="tiny">내 계정에 연결된 경기·MVP·낙찰 기록</p></div><button className="btn ghost" type="button" onClick={() => setTab('activity')}>전체 보기</button></div>
           {activity.activity.slice(0,5).map(item => <div className="hub-list-row" key={item.id}><span className={'hub-event-dot ' + item.type}/><div className="grow"><strong>{item.title}</strong><small>{item.detail || '상세 정보 없음'}</small></div><time>{timeAgo(item.created_at)}</time></div>)}
@@ -229,6 +258,10 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
         <button type="button" className="panel hub-shortcut" onClick={() => go('profiles')}><Users/><strong>내 프로필</strong><span>게임별 전적과 정보</span><ChevronRight/></button>
       </div>
     </>}
+
+    {tab === 'leaderboard' && <div className="panel hub-card"><div className="panelhead"><div><h3><Medal size={18}/> 백야 활동 랭킹</h3><p className="tiny">출석 포인트와 내전 참여·승리 기록을 합산한 기간별 랭킹입니다.</p></div><div className="hub-leaderboard-period"><button type="button" className={leaderboardPeriod==='weekly'?'active':''} onClick={()=>setLeaderboardPeriod('weekly')}>주간</button><button type="button" className={leaderboardPeriod==='monthly'?'active':''} onClick={()=>setLeaderboardPeriod('monthly')}>월간</button></div></div>{leaderboard.map((item,index)=><div className="hub-leaderboard-row" key={item.user_id}><b>{index+1}</b><div className="grow"><strong>{item.discord_username || '백야 멤버'}</strong><small>{item.checkins}회 출석 · {item.match_wins}승 {item.match_games-item.match_wins}패 · 연속 {item.streak}일</small></div><strong>{item.activity_score.toLocaleString('ko-KR')}P</strong></div>)}{!leaderboard.length && <div className="empty">아직 집계된 활동이 없습니다. 출석하거나 내전에 참여해 보세요.</div>}</div>}
+
+    {tab === 'attendance' && <div className="panel hub-card"><div className="panelhead"><div><h3>출석 기록</h3><p className="tiny">하루 한 번 출석할 수 있으며 출석 시 100P가 적립됩니다.</p></div><span className="pill">연속 {currentStreak}일</span></div><div className="hub-checkin-summary"><strong>{dailyCheckins.length}일</strong><span>최근 60일 출석</span><span>총 {dailyCheckins.reduce((sum,item)=>sum+Number(item.points_awarded||0),0).toLocaleString('ko-KR')}P 적립</span></div><div className="hub-checkin-history">{dailyCheckins.map(item=><div className="hub-list-row" key={item.checkin_date}><span className="hub-event-dot schedule"/><div className="grow"><strong>{new Date(item.checkin_date+'T00:00:00').toLocaleDateString('ko-KR')}</strong><small>연속 {item.streak_count}일 · +{item.points_awarded}P</small></div></div>)}{!dailyCheckins.length && <div className="empty">아직 출석 기록이 없습니다.</div>}</div></div>}
 
     {tab === 'activity' && <div className="panel hub-card"><div className="panelhead"><div><h3>나의 활동 기록</h3><p className="tiny">기존 내전·대회·MVP·경매 기록을 통합해 표시합니다.</p></div><span className="pill">{activity.activity.length}건 표시</span></div>
       <div className="hub-metrics compact"><div className="stat"><small>경기</small><strong>{activity.games}판</strong></div><div className="stat"><small>승률</small><strong>{activity.winRate}%</strong></div><div className="stat"><small>MVP</small><strong>{activity.mvpCount}회</strong></div><div className="stat"><small>낙찰</small><strong>{activity.auctionCount}회</strong></div></div>
@@ -264,7 +297,9 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
     </div>}
 
     {tab === 'admin' && isAdmin && <div className="panel hub-card"><div className="panelhead"><div><h3><Gauge size={18}/> 운영진 통합 대시보드</h3><p className="tiny">전체 게임 운영 상태와 확인이 필요한 항목을 한곳에서 봅니다.</p></div><button className="btn primary" type="button" onClick={() => go('ops')}>운영 센터 열기</button></div>
-      <div className="hub-metrics"><div className="stat"><small>내전 방</small><strong>{matchRooms.length}개</strong><span>최근 100개</span></div><div className="stat"><small>대기 신청</small><strong>{members.filter(item => item.status==='pending').length}명</strong><span>내전 참가 승인 대기</span></div><div className="stat"><small>멸망전 경기</small><strong>{destructionMatches.length}개</strong><span>{pendingResults}개 결과 확인 필요</span></div><div className="stat"><small>등록 시즌</small><strong>{destructionEvents.length}개</strong><span>롤 멸망전 이벤트</span></div></div>
+      <div className="hub-metrics"><div className="stat"><small>내전 방</small><strong>{matchRooms.length}개</strong><span>최근 100개</span></div><div className="stat"><small>참가 승인 대기</small><strong>{members.filter(item => item.status==='pending').length}명</strong><span>운영진 승인 필요</span></div><div className="stat"><small>멸망전 경기</small><strong>{destructionMatches.length}개</strong><span>{pendingResults}개 결과 확인 필요</span></div><div className="stat"><small>등록 시즌</small><strong>{destructionEvents.length}개</strong><span>롤 멸망전 이벤트</span></div></div>
+      <div className="hub-metrics compact"><div className="stat"><small>내전 노쇼</small><strong>{members.filter(item=>item.attendance_status==='no_show').length}명</strong><span>최근 100개 방</span></div><div className="stat"><small>대기자 자동 승격</small><strong>{communityAuditLogs.filter(item=>item.action==='참가 상태 변경').length}건</strong><span>내전 운영 기록</span></div><div className="stat"><small>내전 운영 이력</small><strong>{communityAuditLogs.length}건</strong><span>최근 기록</span></div><div className="stat"><small>미처리 대기 신청</small><strong>{members.filter(item=>item.status==='pending').length}건</strong><span>현재 승인 대기</span></div></div>
+      <div className="hub-admin-audit">{communityAuditLogs.slice(0,8).map(item=><div className="hub-list-row" key={item.id}><ShieldCheck size={16}/><div className="grow"><strong>{item.action}</strong><small>{item.actor_name} · {item.entity_type}</small></div><time>{timeAgo(item.created_at)}</time></div>)}</div>
       <div className="hub-admin-actions"><button className="btn ghost" type="button" onClick={() => go('members')}>멤버 관리</button><button className="btn ghost" type="button" onClick={() => go('matchmaking')}>내전 관리</button><button className="btn ghost" type="button" onClick={() => go('destruction')}>멸망전 관리</button><button className="btn ghost" type="button" onClick={() => go('tools')}>기록·백업</button></div>
     </div>}
 
