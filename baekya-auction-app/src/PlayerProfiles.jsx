@@ -475,10 +475,7 @@ export default function PlayerProfiles({ supabase, roomId, players = [], teams =
       .filter(member => gameFilter === '전체' || member.games.some(game => game.game === gameFilter))
       .sort((a,b) => a.name.localeCompare(b.name,'ko'));
   }, [publicProfiles,roomGroups,globalProfiles,search,gameFilter]);
-  const directoryGameOptions = useMemo(() => ['전체',...new Set(roomGroups.flatMap(group => group.players.flatMap(player => {
-    const account=globalProfiles[player.discord_user_id];
-    return profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles}).map(game=>game.game);
-  })))], [roomGroups,globalProfiles]);
+  const directoryGameOptions = useMemo(() => ['전체', ...new Set(directoryMembers.flatMap(member => member.games.map(game => game.game)))], [directoryMembers]);
 
   const selectedMemberCareer = useMemo(() => {
     if (!selectedMember) return null;
