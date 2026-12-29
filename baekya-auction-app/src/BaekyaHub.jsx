@@ -205,8 +205,10 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const balances = useMemo(() => buildTeamBalance(matchRooms, members, matchProfiles), [matchRooms, members, matchProfiles]);
   const schedule = useMemo(() => buildUpcomingSchedule({ matchRooms, destructionEvents, destructionMatches }), [matchRooms, destructionEvents, destructionMatches]);
   const unread = notifications.filter(item => !item.read_at).length;
-  const todayKey = new Date().toISOString().slice(0,10);
-  const yesterdayKey = new Date(Date.now()-86400000).toISOString().slice(0,10);
+  const todayKey = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});
+  const yesterdayDate = new Date(`${todayKey}T00:00:00+09:00`);
+  yesterdayDate.setUTCDate(yesterdayDate.getUTCDate()-1);
+  const yesterdayKey = yesterdayDate.toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});
   const checkedInToday = dailyCheckins.some(item => item.checkin_date === todayKey);
   const currentStreak = dailyCheckins[0]?.checkin_date===todayKey || dailyCheckins[0]?.checkin_date===yesterdayKey ? dailyCheckins[0]?.streak_count || 0 : 0;
   async function claimDailyCheckin() {
