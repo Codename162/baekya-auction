@@ -39,6 +39,8 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const [leaderboard, setLeaderboard] = useState([]);
   const [leaderboardPeriod, setLeaderboardPeriod] = useState('weekly');
   const [checkinBusy, setCheckinBusy] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(),new Date().getMonth(),1));
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(() => new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'}));
   const loadSequence = useRef(0);
   const realtimeTimer = useRef(null);
   const userId = session?.user?.id;
@@ -204,6 +206,23 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const standings = useMemo(() => buildDestructionStandings(destructionEvents, destructionTeams, destructionMatches), [destructionEvents, destructionTeams, destructionMatches]);
   const balances = useMemo(() => buildTeamBalance(matchRooms, members, matchProfiles), [matchRooms, members, matchProfiles]);
   const schedule = useMemo(() => buildUpcomingSchedule({ matchRooms, destructionEvents, destructionMatches }), [matchRooms, destructionEvents, destructionMatches]);
+  const scheduleByDate = useMemo(() => schedule.reduce((map,item) => {
+    const key = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(new Date(item.scheduled_at));
+    (map[key] ||= []).push(item);
+    return map;
+  },{}),[schedule]);
+  const calendarCells = useMemo(() => {
+    const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
+    const offset=new Date(year,month,1).getDay();
+    const total=new Date(year,month+1,0).getDate();
+    const count=Math.ceil((offset+total)/7)*7;
+    return Array.from({length:count},(_,index)=>{
+      const date=new Date(year,month,index-offset+1);
+      const key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+      return {key,day:date.getDate(),inMonth:date.getMonth()===month,events:scheduleByDate[key]||[]};
+    });
+  },[calendarMonth,scheduleByDate]);
+  const selectedDayEvents = scheduleByDate[selectedCalendarDate] || [];
   const unread = notifications.filter(item => !item.read_at).length;
   const todayKey = new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});
   const yesterdayDate = new Date(`${todayKey}T00:00:00+09:00`);
@@ -242,6 +261,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
     { id:'activity', label:'활동 기록', icon:<Trophy size={16}/> },
     { id:'leaderboard', label:'활동 랭킹', icon:<Medal size={16}/> },
     { id:'attendance', label:'출석', icon:<Check size={16}/> },
+    { id:'calendar', label:'일정 달력', icon:<CalendarClock size={16}/> },
     { id:'notifications', label:'알림 센터', icon:<Bell size={16}/>, count:unread },
     { id:'league', label:'멸망전 리그', icon:<Medal size={16}/> },
     { id:'balance', label:'AI 밸런스', icon:<WandSparkles size={16}/> },
@@ -289,6 +309,8 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
     </>}
 
     {tab === 'leaderboard' && <div className="panel hub-card"><div className="panelhead"><div><h3><Medal size={18}/> 백야 활동 랭킹</h3><p className="tiny">출석 포인트와 내전 참여·승리 기록을 합산한 기간별 활동 점수입니다.</p></div><div className="hub-leaderboard-period"><button type="button" className={leaderboardPeriod==='weekly'?'active':''} onClick={()=>setLeaderboardPeriod('weekly')}>주간</button><button type="button" className={leaderboardPeriod==='monthly'?'active':''} onClick={()=>setLeaderboardPeriod('monthly')}>월간</button></div></div>{leaderboard.map((item,index)=><div className="hub-leaderboard-row" key={item.user_id}><b>{index+1}</b><div className="grow"><strong>{item.discord_username || '백야 멤버'}</strong><small>{item.checkins}회 출석 · {item.match_wins}승 {item.match_games-item.match_wins}패 · 연속 {item.streak}일</small></div><strong>{item.activity_score.toLocaleString('ko-KR')}점</strong></div>)}{!leaderboard.length && <div className="empty">아직 집계된 활동이 없습니다. 출석하거나 내전에 참여해 보세요.</div>}</div>}
+
+    {tab === 'calendar' && <div className="panel hub-card"><div className="panelhead"><div><h3><CalendarClock size={18}/> 백야 일정 달력</h3><p className="tiny">내전 및 멸망전의 예정된 일정을 한국 시간 기준으로 모아 보여줍니다.</p></div><div className="hub-calendar-nav"><button type="button" onClick={()=>setCalendarMonth(current=>new Date(current.getFullYear(),current.getMonth()-1,1))}>이전 달</button><strong>{calendarMonth.toLocaleDateString('ko-KR',{year:'numeric',month:'long'})}</strong><button type="button" onClick={()=>setCalendarMonth(current=>new Date(current.getFullYear(),current.getMonth()+1,1))}>다음 달</button></div></div><div className="hub-calendar-grid">{['일','월','화','수','목','금','토'].map(day=><div className="hub-calendar-weekday" key={day}>{day}</div>)}{calendarCells.map(cell=><button type="button" key={cell.key} className={'hub-calendar-day'+(!cell.inMonth?' outside':'')+(selectedCalendarDate===cell.key?' selected':'')} onClick={()=>setSelectedCalendarDate(cell.key)}><span>{cell.day}</span>{cell.events.length>0 && <i>{cell.events.length}</i>}</button>)}</div><div className="hub-calendar-selected"><div className="panelhead"><div><h3>{new Date(selectedCalendarDate+'T00:00:00+09:00').toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'})}</h3><p className="tiny">선택한 날짜의 일정</p></div><span className="pill">{selectedDayEvents.length}건</span></div>{selectedDayEvents.map(item=><div className="hub-list-row" key={item.id}><span className="hub-event-dot schedule"/><div className="grow"><strong>{item.title}</strong><small>{item.type} · {item.game||'게임 미정'}</small></div><time>{new Date(item.scheduled_at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Seoul'})}</time></div>)}{!selectedDayEvents.length && <div className="empty">이 날짜에는 예정된 일정이 없습니다.</div>}</div></div>}
 
     {tab === 'attendance' && <div className="panel hub-card"><div className="panelhead"><div><h3>출석 기록</h3><p className="tiny">하루 한 번 출석할 수 있으며 출석 시 100P가 적립됩니다.</p></div><span className="pill">연속 {currentStreak}일</span></div><div className="hub-checkin-summary"><strong>{dailyCheckins.length}일</strong><span>최근 60일 출석</span><span>총 {dailyCheckins.reduce((sum,item)=>sum+Number(item.points_awarded||0),0).toLocaleString('ko-KR')}P 적립</span></div><div className="hub-checkin-history">{dailyCheckins.map(item=><div className="hub-list-row" key={item.checkin_date}><span className="hub-event-dot schedule"/><div className="grow"><strong>{new Date(item.checkin_date+'T00:00:00').toLocaleDateString('ko-KR')}</strong><small>연속 {item.streak_count}일 · +{item.points_awarded}P</small></div></div>)}{!dailyCheckins.length && <div className="empty">아직 출석 기록이 없습니다.</div>}</div></div>}
 
