@@ -245,8 +245,6 @@ export default function Matchmaking({ supabase, session, profile }) {
       runAction(()=>supabase.rpc('remove_community_match_member',{p_member_id:member.id}),'참가자를 내전에서 제외했습니다.');
   };
   const cancelWaitlist = roomId => runAction(()=>supabase.rpc('cancel_community_match_waitlist',{p_room_id:roomId}),'대기 신청을 취소했습니다.');
-  const checkin = roomId => runAction(()=>supabase.rpc('checkin_community_match',{p_room_id:roomId}),'출석 확인이 완료되었습니다.');
-  const setAttendance = (member,status) => runAction(()=>supabase.rpc('set_community_match_attendance',{p_member_id:member.id,p_status:status,p_note:''}),status==='no_show'?'불참 기록을 저장했습니다.':status==='excused'?'사유 인정으로 저장했습니다.':'출석 상태를 변경했습니다.');
   const leave = roomId => {
     if(window.confirm('이 내전 방에서 나갈까요?')) runAction(()=>supabase.rpc('leave_community_match',{p_room_id:roomId}),'내전 방에서 나왔습니다.');
   };
@@ -286,9 +284,6 @@ export default function Matchmaking({ supabase, session, profile }) {
       {grade && <span className={'match-grade grade-'+grade.grade.toLowerCase()} title={grade.source==='match'?'내전 성적 기반 등급':'라이엇 티어 기반 초기 등급'}>{gradeLabel(grade.grade)}</span>}
       {member.team_number && <span className="match-team-pill">{member.team_number}팀</span>}
       {member.status==='pending' && <span className="match-pending-pill">승인 대기</span>}
-      {member.status==='approved' && <span className={'match-attendance-pill attendance-'+(member.attendance_status||'pending')}>{({pending:'출석 전',checked_in:'출석 완료',no_show:'불참',excused:'사유 인정'}[member.attendance_status]||'출석 전')}</span>}
-      {member.status==='approved' && member.user_id===myId && (member.attendance_status||'pending')==='pending' && <button type="button" className="btn ghost match-attendance-action" disabled={busy} onClick={()=>checkin(room.id)}>출석</button>}
-      {canManage && member.status==='approved' && <div className="match-attendance-admin"><button type="button" className="btn ghost" disabled={busy} onClick={()=>setAttendance(member,'checked_in')}>출석</button><button type="button" className="btn danger" disabled={busy} onClick={()=>setAttendance(member,'no_show')}>불참</button><button type="button" className="btn ghost" disabled={busy} onClick={()=>setAttendance(member,'excused')}>인정</button></div>}
       {canManage && ['recruiting','closed','started'].includes(room.status) && ['pending','approved'].includes(member.status) && <button type="button" className="btn danger match-member-remove" disabled={busy} onClick={()=>removeMember(member,room)}><X size={13}/> 제외</button>}
     </div>;
   };
