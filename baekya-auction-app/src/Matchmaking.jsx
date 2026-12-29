@@ -154,10 +154,14 @@ export default function Matchmaking({ supabase, session, profile }) {
     try {
       const {data,error:actionError}=await task();
       if(actionError) throw actionError;
-      setNotice(typeof data==='string' ? data : successText);
+      // RPC may return an internal UUID; never show raw return values to users.
+      setNotice(successText);
       await load();
-    } catch(e) { setError(e.message || '요청을 처리하지 못했습니다.'); }
-    finally { setBusy(false); }
+      return true;
+    } catch(e) {
+      setError(e.message || '요청을 처리하지 못했습니다.');
+      return false;
+    } finally { setBusy(false); }
   }
 
   async function syncRiotProfile(event) {
@@ -194,10 +198,11 @@ export default function Matchmaking({ supabase, session, profile }) {
     const title=form.title.trim();
     if(title.length<2) { setError('방 제목은 2자 이상 입력해 주세요.'); return; }
     if(new Date(form.scheduledAt).getTime()<=Date.now()) { setError('내전 시작 시간은 현재 이후로 설정해 주세요.'); return; }
-    await runAction(()=>supabase.rpc('create_community_match',{
+    const created = await runAction(()=>supabase.rpc('create_community_match',{
       p_game:form.game,p_title:title,p_scheduled_at:new Date(form.scheduledAt).toISOString(),
       p_team_size:Number(form.teamSize),p_team_count:Number(form.teamCount),p_description:form.description.trim()
-    }),'내전 방을 만들었습니다.');
+    }),'내전방이 생성되었습니다.');
+    if (!created) return;
     setCreateOpen(false);
     setForm(current=>({...current,title:'',description:'',scheduledAt:defaultSchedule()}));
   }
