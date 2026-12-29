@@ -394,3 +394,32 @@
 
 .member-career-podiums { display: grid; gap: 7px; margin-top: 12px; padding: 12px; border: 1px solid rgba(177,153,255,.28); border-radius: 11px; background: rgba(145,120,255,.06); }
 .member-career-podiums span { color: var(--text,#eef0ff); font-size: .9rem; }
+
+
+/* Public member directory refresh: compact, readable game summaries */
+.member-directory{background:linear-gradient(145deg,rgba(23,31,52,.96),rgba(10,17,31,.98));}
+.member-directory-heading{align-items:flex-end;margin-bottom:18px}
+.member-directory-heading h3{font-size:21px}
+.member-directory-card{gap:10px;padding:17px;background:linear-gradient(150deg,rgba(38,49,76,.88),rgba(13,20,36,.98));}
+.member-directory-card>strong{font-size:16px;line-height:1.35}
+.member-directory-meta{line-height:1.5}
+.member-directory-game-tags{min-height:0;gap:6px}
+.member-directory-game-tags i{display:inline-flex;align-items:center;max-width:100%;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+.member-directory-card-foot{margin-top:auto;padding-top:11px}
+.member-detail-panel{width:min(820px,100%);padding:25px}
+.member-detail-game-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.member-detail-game{padding:16px;background:linear-gradient(145deg,rgba(87,80,145,.14),rgba(9,17,32,.7))}
+.member-detail-game-top{align-items:center;flex-wrap:wrap}
+.member-detail-game-top strong{font-size:14px}
+.member-detail-rank{display:inline-flex;align-items:center;min-height:38px;margin:12px 0;padding:5px 12px;border:1px solid rgba(162,174,255,.2);border-radius:9px;background:rgba(133,143,255,.1);font-size:21px}
+.member-detail-game dl{gap:9px}
+.member-detail-game dl>div{grid-template-columns:82px minmax(0,1fr);font-size:12px}
+.member-detail-game dd{line-height:1.55}
+.member-detail-game dd{overflow-wrap:anywhere}
+@media(max-width:520px){
+  .member-directory-heading{align-items:flex-start}
+  .member-directory-card{gap:8px}
+  .member-detail-game-grid{grid-template-columns:1fr}
+  .member-detail-game{padding:13px}
+  .member-detail-game dl>div{grid-template-columns:72px minmax(0,1fr)}
+}
