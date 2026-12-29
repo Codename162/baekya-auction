@@ -630,7 +630,7 @@ function App() {
     // Subscribe only to the feature tables used by the currently mounted screen.
     // This avoids dozens of idle Realtime listeners on every page and every client.
     const sectionTables = {
-      dashboard: ['community_announcements', 'tournament_matches'],
+      dashboard: ['tournament_matches'],
       access: ['room_access_requests', 'profiles'],
       auction: ['room_access_requests'],
       balance: ['room_access_requests'],
