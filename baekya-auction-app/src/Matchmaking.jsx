@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, CalendarDays, Check, Gamepad2, Link2, Plus, RefreshCw, Settings2, Shuffle, Swords, Users, X } from 'lucide-react';
+import { Archive, CalendarDays, Check, Gamepad2, Plus, RefreshCw, Settings2, Shuffle, Swords, Users, X } from 'lucide-react';
 import './Matchmaking.css';
 import MatchReplays from './MatchReplays.jsx';
 import MatchResults from './MatchResults.jsx';
@@ -42,10 +42,6 @@ export default function Matchmaking({ supabase, session, profile }) {
   const [createOpen,setCreateOpen] = useState(false);
   const [roomSettingsId,setRoomSettingsId] = useState(null);
   const [roomSettingsCount,setRoomSettingsCount] = useState(2);
-  const [riotId,setRiotId] = useState('');
-  const [riotBusy,setRiotBusy] = useState(false);
-  const [riotMessage,setRiotMessage] = useState('');
-  const [riotError,setRiotError] = useState('');
   const [applyRoomId,setApplyRoomId] = useState(null);
   const [positionChoices,setPositionChoices] = useState({});
   const [form,setForm] = useState({ game:'리그 오브 레전드', title:'', scheduledAt:defaultSchedule(), teamSize:5, teamCount:2, description:'' });
@@ -141,8 +137,6 @@ export default function Matchmaking({ supabase, session, profile }) {
   const matchProfileById = useMemo(()=>Object.fromEntries(matchProfiles.map(item=>[`${item.user_id}:${item.game}`,item])),[matchProfiles]);
   const riotProfileById = useMemo(()=>Object.fromEntries(riotProfiles.map(item=>[item.user_id,item])),[riotProfiles]);
   const myId = session?.user?.id;
-  const myRiotProfile = riotProfileById[myId];
-  const myGameRating = matchProfileById[`${myId}:리그 오브 레전드`] || myRiotProfile;
   const visibleRooms = useMemo(()=>rooms.filter(room=>filter==='all' || room.status===filter).sort((a,b)=>Number(a.status==='finished')-Number(b.status==='finished')),[rooms,filter]);
   const finishedRoomCount = rooms.filter(room=>room.status==='finished').length;
   const membersFor = roomId => members.filter(member=>member.match_room_id===roomId);
@@ -152,7 +146,7 @@ export default function Matchmaking({ supabase, session, profile }) {
   async function runAction(task,successText) {
     setBusy(true); setError(''); setNotice('');
     try {
-      const {data,error:actionError}=await task();
+      const {error:actionError}=await task();
       if(actionError) throw actionError;
       // RPC may return an internal UUID; never show raw return values to users.
       setNotice(successText);
@@ -162,35 +156,6 @@ export default function Matchmaking({ supabase, session, profile }) {
       setError(e.message || '요청을 처리하지 못했습니다.');
       return false;
     } finally { setBusy(false); }
-  }
-
-  async function syncRiotProfile(event) {
-    event.preventDefault();
-    if(!riotId.trim()) {setRiotError('Riot ID를 닉네임#태그 형식으로 입력해 주세요.');return;}
-    setRiotBusy(true);setRiotError('');setRiotMessage('');
-    try{
-      const {data,error:invokeError}=await supabase.functions.invoke('riot-profile-sync',{
-        body:{action:'matchmaking_sync',riotId:riotId.trim()}
-      });
-      if(invokeError) throw invokeError;
-      if(!data?.ok) {
-        const messages={
-          riot_id_invalid:'Riot ID 형식이 올바르지 않습니다. 닉네임#태그를 확인해 주세요.',
-          riot_resource_not_found:'Riot 계정을 찾을 수 없습니다.',
-          riot_forbidden:'라이엇 API 키의 권한 또는 접근 경로를 확인해야 합니다.',
-          riot_rate_limited:'라이엇 API 요청이 많습니다. 잠시 후 다시 시도해 주세요.',
-          matchmaking_riot_account_change_requires_admin:'이미 연결한 라이엇 계정은 운영진 확인 없이 변경할 수 없습니다.',
-          riot_account_change_requires_admin:'롤 멸망전과 연결된 라이엇 계정은 운영진 확인 없이 변경할 수 없습니다.',
-          riot_account_linked_to_other_user:'다른 백야 계정에 연결된 Riot 계정입니다.'
-        };
-        throw new Error(messages[data?.error] || data?.error || '라이엇 정보를 불러오지 못했습니다.');
-      }
-      setRiotMessage(`${data.profile.riotId} · ${data.profile.tier} · 이번 시즌 솔랭 ${data.profile.soloGames}판 확인 완료`);
-      setRiotId(data.profile.riotId);
-      await load();
-    }catch(e){
-      setRiotError(e.message || '라이엇 계정 연동에 실패했습니다.');
-    }finally{setRiotBusy(false);}
   }
 
   async function createRoom(event) {
@@ -308,10 +273,6 @@ export default function Matchmaking({ supabase, session, profile }) {
     </div>;
   };
 
-  const myGameProfile=(profileById[myId]?.game_profiles || []).find(item=>item.game==='리그 오브 레전드');
-  const myInitialTier=myGameProfile?.rank || myGameProfile?.tier || '';
-  const hasMyStoredRating=myGameRating && (myGameRating.tier!=='언랭크' || Number(myGameRating.inhouse_games || 0)>=5);
-  const myGrade=(hasMyStoredRating ? visibleMatchGrade(myGameRating) : null) || (myInitialTier ? {grade:gradeFromScore(estimateGameRankScore('리그 오브 레전드',myInitialTier,myGameProfile?.division,myGameProfile?.grade)),source:'tier'} : null);
 
   return <section className="matchmaking-page">
     <div className="matchmaking-intro panel">
