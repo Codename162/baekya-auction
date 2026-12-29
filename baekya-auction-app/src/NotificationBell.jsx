@@ -11,13 +11,21 @@ const SECTION_BY_TYPE = {
   destruction_recruiting: 'destruction',
   destruction_schedule_changed: 'destruction',
   auction_started: 'auction',
-  auction_finished: 'auction'
+  auction_finished: 'auction',
+  match_waitlist_promoted: 'matchmaking',
+  match_waitlist_joined: 'matchmaking',
+  match_no_show_recorded: 'matchmaking',
+  match_mvp_awarded: 'matchmaking',
+  match_application_approved: 'matchmaking',
+  match_application_rejected: 'matchmaking',
+  daily_checkin: 'hub'
 };
 
 function NotificationIcon({ type }) {
   const props = { size: 16, 'aria-hidden': true };
   if (type === 'announcement_published') return <Megaphone {...props}/>;
-  if (type === 'match_room_opened') return <Swords {...props}/>;
+  if (type === 'match_room_opened' || type.startsWith('match_')) return <Swords {...props}/>;
+  if (type === 'daily_checkin') return <CircleCheck {...props}/>;
   if (type === 'destruction_recruiting') return <Trophy {...props}/>;
   if (type === 'destruction_schedule_changed') return <CalendarClock {...props}/>;
   if (type === 'auction_started' || type === 'auction_finished') return <Gavel {...props}/>;
