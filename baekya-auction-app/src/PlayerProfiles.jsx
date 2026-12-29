@@ -249,6 +249,7 @@ export default function PlayerProfiles({ supabase, roomId, players = [], teams =
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState('');
   const [globalProfiles, setGlobalProfiles] = useState({});
+  const [publicProfiles, setPublicProfiles] = useState([]);
   const [roomGroups, setRoomGroups] = useState([]);
   const [adminProfiles, setAdminProfiles] = useState([]);
   const [adminSearch, setAdminSearch] = useState('');
@@ -299,6 +300,26 @@ export default function PlayerProfiles({ supabase, roomId, players = [], teams =
       cancelled = true;
       window.removeEventListener('baekya:data-changed', handleRealtime);
     };
+  }, [supabase, myUserId]);
+
+  // Load all registered game profiles for the member directory. RLS allows signed-in members to read these public profile fields.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadPublicProfiles() {
+      if (!supabase || !myUserId) { setPublicProfiles([]); return; }
+      const { data, error: queryError } = await supabase.from('profiles')
+        .select('id,discord_username,avatar_url,game_profiles')
+        .order('discord_username', { ascending: true });
+      if (cancelled) return;
+      if (queryError) { setError('공개 선수 프로필을 불러오지 못했습니다: ' + queryError.message); return; }
+      const rows = data || [];
+      setPublicProfiles(rows);
+      setGlobalProfiles(prev => ({ ...prev, ...Object.fromEntries(rows.map(row => [row.id, row])) }));
+    }
+    loadPublicProfiles();
+    const handleRealtime = event => { if (event.detail?.table === 'profiles') loadPublicProfiles(); };
+    window.addEventListener('baekya:data-changed', handleRealtime);
+    return () => { cancelled = true; window.removeEventListener('baekya:data-changed', handleRealtime); };
   }, [supabase, myUserId]);
 
   // Load every auction room and its entrants so profiles can be browsed room by room.
@@ -433,6 +454,11 @@ export default function PlayerProfiles({ supabase, roomId, players = [], teams =
   const filteredAdminProfiles = useMemo(() => adminProfiles.filter(member => (member.discord_username || '').toLowerCase().includes(adminSearch.trim().toLowerCase())), [adminProfiles, adminSearch]);
   const directoryMembers = useMemo(() => {
     const grouped = new Map();
+    publicProfiles.forEach(account => {
+      const games = profileGames(account);
+      if (!games.length) return;
+      grouped.set(account.id, { id:account.id, discord_user_id:account.id, name:account.discord_username || '이름 없는 멤버', avatar:account, games, rooms:[], playerIds:[], isCaptain:false });
+    });
     roomGroups.forEach(roomItem => roomItem.players.forEach(player => {
       const key = player.discord_user_id || 'player:' + player.id;
       const account = globalProfiles[player.discord_user_id] || null;
@@ -447,7 +473,7 @@ export default function PlayerProfiles({ supabase, roomId, players = [], teams =
     return [...grouped.values()].filter(member => member.name.toLowerCase().includes(search.trim().toLowerCase()))
       .filter(member => gameFilter === '전체' || member.games.some(game => game.game === gameFilter))
       .sort((a,b) => a.name.localeCompare(b.name,'ko'));
-  }, [roomGroups,globalProfiles,search,gameFilter]);
+  }, [publicProfiles,roomGroups,globalProfiles,search,gameFilter]);
   const directoryGameOptions = useMemo(() => ['전체',...new Set(roomGroups.flatMap(group => group.players.flatMap(player => {
     const account=globalProfiles[player.discord_user_id];
     return profileGames(account?.game_profiles?.length ? account : {game_profiles:player.game_profiles}).map(game=>game.game);
@@ -589,7 +615,7 @@ export default function PlayerProfiles({ supabase, roomId, players = [], teams =
       {directoryMembers.length ? <div className="member-directory-grid">{directoryMembers.map(member=><button type="button" className="member-directory-card" key={member.id} onClick={()=>setSelectedMember(member)}>
         <span className="member-directory-card-top"><DiscordAvatar profile={member.avatar} name={member.name}/><span className="member-detail-arrow">↗</span></span>
         <strong>{member.name}</strong><span className="member-directory-meta">{member.isCaptain?'팀장 경험 있음':'백야 멤버'} · {member.rooms.length}개 방 참여</span>
-        <span className="member-directory-game-tags">{member.games.length?member.games.slice(0,3).map(game=><i key={game.game}>{game.game}</i>):<i>프로필 준비 중</i>}</span>
+        <span className="member-directory-game-tags">{member.games.length?member.games.slice(0,3).map(game=><i key={game.game}>{game.game} · {gameTier(game)||'티어 미등록'}</i>):<i>프로필 준비 중</i>}</span>
         <span className="member-directory-card-foot">상세 프로필 보기 <b>→</b></span>
       </button>)}</div>:<div className="empty">조건에 맞는 멤버가 없습니다.</div>}
     </section>
@@ -613,7 +639,7 @@ export default function PlayerProfiles({ supabase, roomId, players = [], teams =
           </div>
         </div>
         <div className="member-detail-section"><div className="member-detail-section-title"><h4>게임별 프로필</h4><span>{selectedMember.games.length}개</span></div>
-          {selectedMember.games.length?<div className="member-detail-game-grid">{selectedMember.games.map(game=><article className="member-detail-game" key={game.game}><div className="member-detail-game-top"><strong>{game.game}</strong>{game.grade&&<span className={'profile-admin-grade grade-'+game.grade}>{game.grade==='GOD'?'GOD':game.grade+' 등급'}</span>}</div><div className="member-detail-rank">{gameTier(game)||'티어 미등록'}</div><dl>
+          {selectedMember.games.length?<div className="member-detail-game-grid">{selectedMember.games.map(game=><article className="member-detail-game" key={game.game}><div className="member-detail-game-top"><strong>{game.game}</strong>{game.grade&&<span className={'profile-admin-grade grade-'+game.grade}>{game.grade==='GOD'?'GOD':game.grade+' 등급'}</span>}</div><div className="member-detail-rank">{gameTier(game) ? gameTier(game) + (game.division ? ' ' + game.division : '') : '티어 미등록'}</div><dl>
             {game.position&&<div><dt>주 포지션</dt><dd>{game.position}</dd></div>}{game.secondaryPosition&&<div><dt>부 포지션</dt><dd>{game.secondaryPosition}</dd></div>}{game.riotId&&<div><dt>Riot ID</dt><dd>{game.riotId}</dd></div>}{game.favorites&&<div><dt>{FAVORITE_LABEL[game.game]||'선호 항목'}</dt><dd>{Array.isArray(game.favorites)?game.favorites.join(' · '):game.favorites}</dd></div>}{game.notes&&<div><dt>소개</dt><dd>{game.notes}</dd></div>}
           </dl></article>)}</div>:<div className="empty">아직 공개할 게임 프로필이 등록되지 않았습니다.</div>}
         </div>
