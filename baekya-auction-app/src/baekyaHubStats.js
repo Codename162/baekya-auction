@@ -7,6 +7,11 @@ export function buildPersonalActivity({ userId, members = [], roundResults = [],
 
   for (const result of roundResults) {
     const member = memberByRoom.get(result.match_room_id);
+    if (result.mvp_user_id === userId) activity.push({
+      id: 'match-mvp-' + result.id, type: 'mvp', title: '내전 MVP 선정',
+      detail: result.round_label || (Number(result.round_number) + '회차'),
+      created_at: result.played_at || result.created_at, outcome: 'mvp'
+    });
     if (!member || ![Number(result.team_a_number), Number(result.team_b_number)].includes(Number(member.team_number))) continue;
     const won = Number(member.team_number) === Number(result.winner_team_number);
     if (won) wins += 1;

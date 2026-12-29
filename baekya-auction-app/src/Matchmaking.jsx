@@ -30,6 +30,7 @@ const gradeLabel = grade => grade==='GOD'?'GOD':grade ? grade+'등급' : '등급
 export default function Matchmaking({ supabase, session, profile }) {
   const [rooms,setRooms] = useState([]);
   const [members,setMembers] = useState([]);
+  const [waitlist,setWaitlist] = useState([]);
   const [profiles,setProfiles] = useState([]);
   const [matchProfiles,setMatchProfiles] = useState([]);
   const [riotProfiles,setRiotProfiles] = useState([]);
@@ -74,8 +75,18 @@ export default function Matchmaking({ supabase, session, profile }) {
       setLoading(false);
       return;
     }
+    const waitlistResult = roomIds.length
+      ? await supabase.from('community_match_waitlist').select('*').in('match_room_id',roomIds).order('joined_at')
+      : { data: [], error: null };
+    if (requestId !== loadSequence.current) return;
+    if (waitlistResult.error) {
+      setError('내전 대기자 목록을 불러오지 못했습니다: '+waitlistResult.error.message);
+      setLoading(false);
+      return;
+    }
     const nextMembers = memberResult.data || [];
-    const ids = [...new Set([...nextMembers.map(member=>member.user_id),session?.user?.id].filter(Boolean))];
+    const nextWaitlist = waitlistResult.data || [];
+    const ids = [...new Set([...nextMembers.map(member=>member.user_id),...nextWaitlist.filter(item=>item.status==='waiting').map(item=>item.user_id),session?.user?.id].filter(Boolean))];
     let nextProfiles = [];
     let nextMatchProfiles = [];
     let nextRiotProfiles = [];
@@ -103,6 +114,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     if (requestId !== loadSequence.current) return;
     setRooms(nextRooms);
     setMembers(nextMembers);
+    setWaitlist(nextWaitlist);
     setProfiles(nextProfiles);
     setMatchProfiles(nextMatchProfiles);
     setRiotProfiles(nextRiotProfiles);
@@ -122,6 +134,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     const channel = supabase.channel('baekya-community-matchmaking-' + (session?.user?.id || 'guest'))
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_rooms'},scheduleRefresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_members'},scheduleRefresh)
+      .on('postgres_changes',{event:'*',schema:'public',table:'community_match_waitlist'},scheduleRefresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_player_profiles'},scheduleRefresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_game_player_profiles'},scheduleRefresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'community_match_results'},scheduleRefresh)
@@ -141,15 +154,16 @@ export default function Matchmaking({ supabase, session, profile }) {
   const finishedRoomCount = rooms.filter(room=>room.status==='finished').length;
   const membersFor = roomId => members.filter(member=>member.match_room_id===roomId);
   const myMembership = roomId => members.find(member=>member.match_room_id===roomId && member.user_id===myId && ['pending','approved'].includes(member.status));
+  const myWaitlist = roomId => waitlist.find(item=>item.match_room_id===roomId && item.user_id===myId && item.status==='waiting');
   const displayName = userId => profileById[userId]?.discord_username || (userId===myId ? profile?.discord_username : '') || '백야 멤버';
 
   async function runAction(task,successText) {
     setBusy(true); setError(''); setNotice('');
     try {
-      const {error:actionError}=await task();
+      const {data:actionData,error:actionError}=await task();
       if(actionError) throw actionError;
-      // RPC may return an internal UUID; never show raw return values to users.
-      setNotice(successText);
+      // RPC return values are status messages, never internal identifiers.
+      setNotice(typeof successText==='function' ? successText(actionData) : successText);
       await load();
       return true;
     } catch(e) {
@@ -221,7 +235,7 @@ export default function Matchmaking({ supabase, session, profile }) {
     }
     runAction(()=>supabase.rpc('apply_community_match',{
       p_room_id:roomId,p_primary_position:positions.primary || null,p_secondary_position:positions.secondary || null
-    }),'참가 신청을 완료했습니다.');
+    }),result=>String(result||'').includes('대기 신청')?'정원 초과로 대기 신청이 완료되었습니다. 빈자리가 생기면 자동으로 참가 확정됩니다.':'참가 신청을 완료했습니다.');
     setApplyRoomId(null);
   };
   const review = (memberId,status) => runAction(()=>supabase.rpc('review_community_match_application',{p_member_id:memberId,p_status:status}),status==='approved'?'참가 신청을 승인했습니다.':'참가 신청을 반려했습니다.');
@@ -230,6 +244,9 @@ export default function Matchmaking({ supabase, session, profile }) {
     if(window.confirm(`${name}님을 '${room.title}' 내전에서 제외할까요?\n참가 신청 및 해당 방의 팀 배정만 해제되며, 다른 기록은 삭제되지 않습니다.`))
       runAction(()=>supabase.rpc('remove_community_match_member',{p_member_id:member.id}),'참가자를 내전에서 제외했습니다.');
   };
+  const cancelWaitlist = roomId => runAction(()=>supabase.rpc('cancel_community_match_waitlist',{p_room_id:roomId}),'대기 신청을 취소했습니다.');
+  const checkin = roomId => runAction(()=>supabase.rpc('checkin_community_match',{p_room_id:roomId}),'출석 확인이 완료되었습니다.');
+  const setAttendance = (member,status) => runAction(()=>supabase.rpc('set_community_match_attendance',{p_member_id:member.id,p_status:status,p_note:''}),status==='no_show'?'불참 기록을 저장했습니다.':status==='excused'?'사유 인정으로 저장했습니다.':'출석 상태를 변경했습니다.');
   const leave = roomId => {
     if(window.confirm('이 내전 방에서 나갈까요?')) runAction(()=>supabase.rpc('leave_community_match',{p_room_id:roomId}),'내전 방에서 나왔습니다.');
   };
@@ -269,6 +286,9 @@ export default function Matchmaking({ supabase, session, profile }) {
       {grade && <span className={'match-grade grade-'+grade.grade.toLowerCase()} title={grade.source==='match'?'내전 성적 기반 등급':'라이엇 티어 기반 초기 등급'}>{gradeLabel(grade.grade)}</span>}
       {member.team_number && <span className="match-team-pill">{member.team_number}팀</span>}
       {member.status==='pending' && <span className="match-pending-pill">승인 대기</span>}
+      {member.status==='approved' && <span className={'match-attendance-pill attendance-'+(member.attendance_status||'pending')}>{({pending:'출석 전',checked_in:'출석 완료',no_show:'불참',excused:'사유 인정'}[member.attendance_status]||'출석 전')}</span>}
+      {member.status==='approved' && member.user_id===myId && (member.attendance_status||'pending')==='pending' && <button type="button" className="btn ghost match-attendance-action" disabled={busy} onClick={()=>checkin(room.id)}>출석</button>}
+      {canManage && member.status==='approved' && <div className="match-attendance-admin"><button type="button" className="btn ghost" disabled={busy} onClick={()=>setAttendance(member,'checked_in')}>출석</button><button type="button" className="btn danger" disabled={busy} onClick={()=>setAttendance(member,'no_show')}>불참</button><button type="button" className="btn ghost" disabled={busy} onClick={()=>setAttendance(member,'excused')}>인정</button></div>}
       {canManage && ['recruiting','closed','started'].includes(room.status) && ['pending','approved'].includes(member.status) && <button type="button" className="btn danger match-member-remove" disabled={busy} onClick={()=>removeMember(member,room)}><X size={13}/> 제외</button>}
     </div>;
   };
@@ -307,7 +327,9 @@ export default function Matchmaking({ supabase, session, profile }) {
         const list=membersFor(room.id);
         const approved=list.filter(member=>member.status==='approved');
         const pending=list.filter(member=>member.status==='pending');
+        const waiting=waitlist.filter(item=>item.match_room_id===room.id && item.status==='waiting');
         const mine=myMembership(room.id);
+        const queued=myWaitlist(room.id);
         const isHost=room.host_user_id===myId;
         const canManage=isHost || profile?.role==='admin';
         const full=approved.length>=room.team_size*room.team_count;
@@ -352,8 +374,10 @@ export default function Matchmaking({ supabase, session, profile }) {
               <div className="match-roster-heading"><strong>참가 확정 {approved.length}명</strong>{pending.length>0 && <span>{pending.length}명 승인 대기</span>}</div>
               {approved.map(member=>renderMember(member,room,canManage))}
               {pending.length>0 && <div className="match-pending-list"><strong>참가 신청 대기</strong>{pending.map(member=><div className="match-pending-row" key={member.id}>{renderMember(member,room,canManage)}{canManage && <div className="match-review-actions"><button type="button" className="btn primary" disabled={busy} onClick={()=>review(member.id,'approved')}><Check size={14}/> 승인</button><button type="button" className="btn danger" disabled={busy} onClick={()=>review(member.id,'rejected')}><X size={14}/> 반려</button></div>}</div>)}</div>}
+              {queued && <div className="match-waitlist-own"><strong>대기 신청 완료</strong><span>빈자리가 생기면 자동으로 참가 확정됩니다.</span><button type="button" className="btn ghost" disabled={busy} onClick={()=>cancelWaitlist(room.id)}>대기 취소</button></div>}
+              {canManage && waiting.length>0 && <div className="match-waitlist-admin"><strong>대기자 목록 · {waiting.length}명</strong>{waiting.map((item,index)=><div className="match-waitlist-row" key={item.id}><span>{index+1}. {displayName(item.user_id)}</span><small>{item.primary_position || '포지션 미선택'}{item.secondary_position?' · '+item.secondary_position:''}</small></div>)}</div>}
             </div>}
-            {applyRoomId===room.id && (isHost || !mine) && room.status==='recruiting' && <div className="match-apply-panel">
+            {applyRoomId===room.id && (isHost || (!mine && !queued)) && room.status==='recruiting' && <div className="match-apply-panel">
               <strong>희망 포지션 선택</strong>
               {roleOptions.length ? <div className="match-position-grid">
                 <label className="field">주 포지션<select value={selected.primary} onChange={event=>updatePosition(room.id,'primary',event.target.value)}><option value="">선택해 주세요</option>{roleOptions.map(role=><option key={role}>{role}</option>)}</select></label>
@@ -377,8 +401,9 @@ export default function Matchmaking({ supabase, session, profile }) {
               <span className="tiny">방장: {displayName(room.host_user_id)}</span>
               <div className="match-room-actions">
                 {isHost && room.status==='recruiting' && <button className="btn ghost" type="button" disabled={busy} onClick={()=>{setError('');setPositionChoices(current=>({...current,[room.id]:{primary:mine?.primary_position || '',secondary:mine?.secondary_position || ''}}));setApplyRoomId(applyRoomId===room.id?null:room.id);}}>{applyRoomId===room.id?'포지션 닫기':mine?.primary_position?'포지션 변경':'내 포지션 선택'}</button>}
-                {!isHost && !mine && room.status==='recruiting' && <button className="btn primary" type="button" disabled={busy || full} onClick={()=>{setError('');setApplyRoomId(applyRoomId===room.id?null:room.id);}}>{full?'인원 마감':applyRoomId===room.id?'신청 닫기':'참가 신청'}</button>}
+                {!isHost && !mine && !queued && room.status==='recruiting' && <button className="btn primary" type="button" disabled={busy} onClick={()=>{setError('');setApplyRoomId(applyRoomId===room.id?null:room.id);}}>{full?'대기 신청':applyRoomId===room.id?'신청 닫기':'참가 신청'}</button>}
                 {!isHost && mine && room.status==='recruiting' && <><span className="match-my-status">{memberStatusText(mine.status)}</span><button className="btn ghost" type="button" disabled={busy} onClick={()=>leave(room.id)}>나가기</button></>}
+                {!isHost && queued && room.status==='recruiting' && <span className="match-my-status">대기 중</span>}
                 {canManage && ['recruiting','closed'].includes(room.status) && <button className="btn ghost" type="button" disabled={busy} onClick={()=>{setError('');setRoomSettingsCount(room.team_count);setRoomSettingsId(roomSettingsId===room.id?null:room.id);}}><Settings2 size={14}/>{roomSettingsId===room.id?'설정 닫기':'방 설정'}</button>}{canManage && room.status==='recruiting' && <><button className="btn ghost" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'closed')}>모집 마감</button><button className="btn danger" type="button" disabled={busy} onClick={()=>closeRoom(room.id,'cancelled')}>방 취소</button></>}
                 {canManage && ['recruiting','closed'].includes(room.status) && approved.length>=2 && pending.length===0 && <button className="btn primary" type="button" disabled={busy} onClick={()=>assignTeams(room.id)}><Shuffle size={15}/> AI 팀 밸런싱</button>}
                 {canManage && ['recruiting','closed'].includes(room.status) && pending.length>0 && <small className="tiny">팀 배정 전 승인 대기 신청 {pending.length}건을 먼저 처리해 주세요.</small>}
