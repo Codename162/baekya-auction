@@ -11,6 +11,8 @@ const teamOptions = count => Array.from({ length: Number(count) || 0 }, (_, i) =
 
 export default function MatchResults({ supabase, room, canManage, onSaved }) {
   const [results, setResults] = useState([]);
+  const [roomMembers, setRoomMembers] = useState([]);
+  const [roomProfiles, setRoomProfiles] = useState([]);
   const [auditHistory, setAuditHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -32,17 +34,28 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
     setLoading(true);
     setError('');
     const resultQuery = supabase.from('community_match_round_results')
-      .select('id,round_number,round_label,played_at,team_a_number,team_b_number,winner_team_number')
+      .select('id,round_number,round_label,played_at,team_a_number,team_b_number,winner_team_number,mvp_user_id')
       .eq('match_room_id', room.id).order('round_number', { ascending: true });
+    const memberQuery = supabase.from('community_match_members')
+      .select('user_id,team_number,status').eq('match_room_id',room.id).eq('status','approved');
     const auditQuery = canManage
       ? supabase.from('community_match_round_result_audit')
           .select('id,result_id,action,old_values,new_values,created_at')
           .eq('match_room_id', room.id).order('created_at', { ascending: false }).limit(20)
       : Promise.resolve({ data: [], error: null });
-    const [resultResponse, auditResponse] = await Promise.all([resultQuery, auditQuery]);
+    const [resultResponse, auditResponse, memberResponse] = await Promise.all([resultQuery, auditQuery, memberQuery]);
     if (requestId !== loadSequence.current) return;
     if (resultResponse.error) setError('경기 기록을 불러오지 못했습니다: ' + resultResponse.error.message);
     else setResults(resultResponse.data || []);
+    if (!memberResponse.error) {
+      const nextMembers=memberResponse.data||[];
+      setRoomMembers(nextMembers);
+      const ids=[...new Set(nextMembers.map(item=>item.user_id).filter(Boolean))];
+      if(ids.length){
+        const {data:profileRows,error:profileError}=await supabase.from('profiles').select('id,discord_username').in('id',ids);
+        if(!profileError) setRoomProfiles(profileRows||[]);
+      } else setRoomProfiles([]);
+    }
     if (!auditResponse.error) setAuditHistory(auditResponse.data || []);
     setLoading(false);
   }, [supabase, room.id, canManage]);
@@ -69,6 +82,15 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
   const visibleResults = useMemo(() => roundFilter === 'all' ? results :
     results.filter(row => String(row.round_number) === roundFilter), [results, roundFilter]);
   const canEditResults = canManage && ['started', 'finished'].includes(room.status);
+  const profileName = userId => roomProfiles.find(item=>item.id===userId)?.discord_username || '백야 멤버';
+
+  async function saveMvp(resultId,userId) {
+    setSaving(true); setError(''); setNotice('');
+    const {data,error:saveError}=await supabase.rpc('set_community_match_round_mvp',{p_result_id:resultId,p_user_id:userId||null});
+    if(saveError) setError(saveError.message||'MVP 저장에 실패했습니다.');
+    else {setNotice(typeof data==='string'?data:'MVP 기록을 저장했습니다.');await loadResults();await onSaved?.();}
+    setSaving(false);
+  }
 
   async function saveResult(event) {
     event.preventDefault(); setSaving(true); setError(''); setNotice('');
@@ -183,6 +205,8 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
             <strong>{row.round_label}</strong><span>{row.team_a_number}팀 vs {row.team_b_number}팀</span>
             <span className="match-result-winner">{row.winner_team_number}팀 승리</span>
             <small><CalendarDays size={12} /> {new Date(row.played_at).toLocaleString('ko-KR')}</small>
+            {row.mvp_user_id && <small className="match-result-mvp"><Trophy size={12}/> MVP · {profileName(row.mvp_user_id)}</small>}
+            {canEditResults && <label className="match-result-mvp-editor">MVP<select value={row.mvp_user_id||''} disabled={saving} onChange={event=>saveMvp(row.id,event.target.value)}><option value="">미지정</option>{roomMembers.map(member=><option key={member.user_id} value={member.user_id}>{profileName(member.user_id)}{member.team_number?' · '+member.team_number+'팀':''}</option>)}</select></label>}
             {canEditResults && <div className="match-result-actions">
               <button type="button" className="btn ghost" disabled={Boolean(deletingId)} onClick={() => beginEdit(row)} aria-label={row.round_label + ' 수정'}><Pencil size={13} /> 수정</button>
               <button type="button" className="btn ghost danger" disabled={Boolean(deletingId)} onClick={() => deleteResult(row)} aria-label={row.round_label + ' 삭제'}><Trash2 size={13} /> {deletingId === row.id ? '삭제 중…' : '삭제'}</button>
