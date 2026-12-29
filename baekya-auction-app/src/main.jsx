@@ -170,6 +170,13 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (!supabase || !session?.user?.id || !activeSection) return;
+    supabase.rpc('record_site_page_view', { p_page_path: window.location.pathname }).then(({ error: viewError }) => {
+      if (viewError) console.warn('BAEKYA_PAGE_VIEW', viewError.message);
+    });
+  }, [session?.user?.id, activeSection]);
+
+  useEffect(() => {
     if (!session || !profile || !activeSection) return;
     const adminOnly = ['members', 'tools', 'rooms', 'ops', 'announcements'].includes(activeSection);
     if (adminOnly && profile.role !== 'admin') {
