@@ -30,6 +30,11 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
   const [backups, setBackups] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [communityAuditLogs, setCommunityAuditLogs] = useState([]);
+  const [waitlist, setWaitlist] = useState([]);
+  const [guildSnapshots, setGuildSnapshots] = useState([]);
+  const [guildActivity, setGuildActivity] = useState([]);
+  const [botErrors, setBotErrors] = useState([]);
+  const [pageViews, setPageViews] = useState([]);
   const [dailyCheckins, setDailyCheckins] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [leaderboardPeriod, setLeaderboardPeriod] = useState('weekly');
@@ -51,7 +56,7 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       if (roomResponse.error) throw roomResponse.error;
       const nextMatchRooms = roomResponse.data || [];
       const roomIds = nextMatchRooms.map(row => row.id);
-      const [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse, checkinResponse, leaderboardResponse] = await Promise.all([
+      const [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse, checkinResponse, leaderboardResponse, waitlistResponse] = await Promise.all([
         roomIds.length ? supabase.from('community_match_members')
           .select('id,match_room_id,user_id,member_role,status,team_number,joined_at,primary_position,secondary_position,assigned_position')
           .in('match_room_id', roomIds) : Promise.resolve({ data:[], error:null }),
@@ -70,10 +75,11 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
           .select('id,title,winner,mvp,mvp_user_id,created_at')
           .eq('mvp_user_id', userId).order('created_at', { ascending:false }).limit(50),
         supabase.from('community_daily_checkins').select('checkin_date,streak_count,points_awarded').eq('user_id',userId).order('checkin_date',{ascending:false}).limit(60),
-        supabase.rpc('get_baekya_activity_leaderboard',{p_period:leaderboardPeriod})
+        supabase.rpc('get_baekya_activity_leaderboard',{p_period:leaderboardPeriod}),
+        roomIds.length ? supabase.from('community_match_waitlist').select('id,match_room_id,user_id,status,joined_at').in('match_room_id',roomIds).eq('status','waiting').order('joined_at') : Promise.resolve({data:[],error:null})
       ]);
       if (requestId !== loadSequence.current) return;
-      const softErrors = [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse, checkinResponse, leaderboardResponse]
+      const softErrors = [memberResponse, roundResponse, eventResponse, notificationResponse, playerResponse, participantResponse, mvpResponse, checkinResponse, leaderboardResponse, waitlistResponse]
         .filter(result => result?.error);
       if (softErrors.length) throw softErrors[0].error;
       const nextMembers = memberResponse.data || [];
@@ -105,17 +111,29 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       let nextBackups = [];
       let nextAudit = [];
       let nextCommunityAudit = [];
+      let nextGuildSnapshots = [];
+      let nextGuildActivity = [];
+      let nextBotErrors = [];
+      let nextPageViews = [];
       if (isAdmin) {
         const auctionRoomIds = rooms.map(row => row.id);
-        if (auctionRoomIds.length) {
-          const [backupResponse, auditResponse, communityAuditResponse] = await Promise.all([
+        {
+          const [backupResponse, auditResponse, communityAuditResponse, guildResponse, guildActivityResponse, botErrorResponse, pageViewResponse] = await Promise.all([ 
             supabase.from('room_backups').select('id,room_id,label,created_at').in('room_id', auctionRoomIds).order('created_at', { ascending:false }).limit(100),
             supabase.from('room_audit_logs').select('id,room_id,actor_name,entity_type,action,created_at').in('room_id', auctionRoomIds).order('created_at', { ascending:false }).limit(100),
-            supabase.from('community_match_audit_logs').select('id,match_room_id,actor_name,entity_type,action,created_at').order('created_at',{ascending:false}).limit(100)
+            supabase.from('community_match_audit_logs').select('id,match_room_id,actor_name,entity_type,action,created_at').order('created_at',{ascending:false}).limit(100),
+            supabase.from('discord_guild_snapshots').select('guild_id,guild_name,member_count,human_count,bot_count,online_count,synced_at').order('synced_at',{ascending:false}).limit(10),
+            supabase.from('discord_guild_daily_activity').select('guild_id,activity_date,joins,leaves').gte('activity_date',new Date(Date.now()-7*86400000).toISOString().slice(0,10)).order('activity_date',{ascending:false}).limit(100),
+            supabase.from('bot_error_events').select('id,service,guild_id,error_type,message,created_at').order('created_at',{ascending:false}).limit(10),
+            supabase.from('site_page_views').select('id,page_path,viewed_at').gte('viewed_at',new Date(Date.now()-7*86400000).toISOString()).order('viewed_at',{ascending:false}).limit(1000)
           ]);
           if (!backupResponse.error) nextBackups = backupResponse.data || [];
           if (!auditResponse.error) nextAudit = auditResponse.data || [];
           if (!communityAuditResponse.error) nextCommunityAudit = communityAuditResponse.data || [];
+          if (!guildResponse.error) nextGuildSnapshots = guildResponse.data || [];
+          if (!guildActivityResponse.error) nextGuildActivity = guildActivityResponse.data || [];
+          if (!botErrorResponse.error) nextBotErrors = botErrorResponse.data || [];
+          if (!pageViewResponse.error) nextPageViews = pageViewResponse.data || [];
         }
       }
 
@@ -134,6 +152,11 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       setBackups(nextBackups);
       setAuditLogs(nextAudit);
       setCommunityAuditLogs(nextCommunityAudit);
+      setWaitlist(waitlistResponse.data || []);
+      setGuildSnapshots(nextGuildSnapshots);
+      setGuildActivity(nextGuildActivity);
+      setBotErrors(nextBotErrors);
+      setPageViews(nextPageViews);
       setDailyCheckins(checkinResponse.data || []);
       setLeaderboard(leaderboardResponse.data || []);
     } catch (e) {
@@ -161,6 +184,9 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_members' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_round_results' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_daily_checkins' }, schedule)
+      .on('postgres_changes', { event:'*', schema:'public', table:'discord_guild_snapshots' }, schedule)
+      .on('postgres_changes', { event:'*', schema:'public', table:'bot_error_events' }, schedule)
+      .on('postgres_changes', { event:'*', schema:'public', table:'site_page_views' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'community_match_audit_logs' }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'lol_destruction_notifications', filter:'user_id=eq.' + userId }, schedule)
       .on('postgres_changes', { event:'*', schema:'public', table:'lol_destruction_matches' }, schedule)
@@ -298,8 +324,10 @@ export default function BaekyaHub({ supabase, session, profile, rooms = [], isAd
 
     {tab === 'admin' && isAdmin && <div className="panel hub-card"><div className="panelhead"><div><h3><Gauge size={18}/> 운영진 통합 대시보드</h3><p className="tiny">전체 게임 운영 상태와 확인이 필요한 항목을 한곳에서 봅니다.</p></div><button className="btn primary" type="button" onClick={() => go('ops')}>운영 센터 열기</button></div>
       <div className="hub-metrics"><div className="stat"><small>내전 방</small><strong>{matchRooms.length}개</strong><span>최근 100개</span></div><div className="stat"><small>참가 승인 대기</small><strong>{members.filter(item => item.status==='pending').length}명</strong><span>운영진 승인 필요</span></div><div className="stat"><small>멸망전 경기</small><strong>{destructionMatches.length}개</strong><span>{pendingResults}개 결과 확인 필요</span></div><div className="stat"><small>등록 시즌</small><strong>{destructionEvents.length}개</strong><span>롤 멸망전 이벤트</span></div></div>
+      <div className="hub-metrics"><div className="stat"><small>Discord 서버 인원</small><strong>{guildSnapshots[0]?.member_count ?? '연동 대기'}{guildSnapshots.length?'명':''}</strong><span>{guildSnapshots[0]?.guild_name || '봇 첫 동기화 대기'}</span></div><div className="stat"><small>신규 가입 · 탈퇴 (7일)</small><strong>+{guildActivity.reduce((sum,item)=>sum+Number(item.joins||0),0)} / -{guildActivity.reduce((sum,item)=>sum+Number(item.leaves||0),0)}</strong><span>Discord 멤버 이벤트</span></div><div className="stat"><small>온라인 멤버</small><strong>{guildSnapshots[0]?.online_count ?? '—'}명</strong><span>{guildSnapshots[0]?.synced_at ? '최근 동기화 '+timeAgo(guildSnapshots[0].synced_at) : '봇 연결 후 표시'}</span></div><div className="stat"><small>최근 7일 페이지 조회</small><strong>{pageViews.length.toLocaleString('ko-KR')}회</strong><span>로그인 사용자 기준 · 최대 1,000건</span></div></div>
       <div className="hub-metrics compact"><div className="stat"><small>내전 노쇼</small><strong>{members.filter(item=>item.attendance_status==='no_show').length}명</strong><span>최근 100개 방</span></div><div className="stat"><small>대기자 자동 승격</small><strong>{communityAuditLogs.filter(item=>item.action==='참가 상태 변경').length}건</strong><span>내전 운영 기록</span></div><div className="stat"><small>내전 운영 이력</small><strong>{communityAuditLogs.length}건</strong><span>최근 기록</span></div><div className="stat"><small>미처리 대기 신청</small><strong>{members.filter(item=>item.status==='pending').length}건</strong><span>현재 승인 대기</span></div></div>
-      <div className="hub-admin-audit">{communityAuditLogs.slice(0,8).map(item=><div className="hub-list-row" key={item.id}><ShieldCheck size={16}/><div className="grow"><strong>{item.action}</strong><small>{item.actor_name} · {item.entity_type}</small></div><time>{timeAgo(item.created_at)}</time></div>)}</div>
+      <div className="hub-admin-audit"><div className="panelhead"><div><h3>최근 내전 운영 이력</h3><p className="tiny">참가 변경·팀 배정·출석·결과 변경을 기록합니다.</p></div></div>{communityAuditLogs.slice(0,8).map(item=><div className="hub-list-row" key={item.id}><ShieldCheck size={16}/><div className="grow"><strong>{item.action}</strong><small>{item.actor_name} · {item.entity_type}</small></div><time>{timeAgo(item.created_at)}</time></div>)}</div>
+      <div className="hub-admin-audit"><div className="panelhead"><div><h3>봇 오류 모니터링</h3><p className="tiny">최근 10건의 Discord 봇 오류를 표시합니다.</p></div><span className="pill">{botErrors.length}건</span></div>{botErrors.map(item=><div className="hub-list-row" key={item.id}><CircleAlert size={16}/><div className="grow"><strong>{item.error_type}</strong><small>{item.message}</small></div><time>{timeAgo(item.created_at)}</time></div>)}{!botErrors.length && <div className="empty">최근 기록된 봇 오류가 없습니다.</div>}</div>
       <div className="hub-admin-actions"><button className="btn ghost" type="button" onClick={() => go('members')}>멤버 관리</button><button className="btn ghost" type="button" onClick={() => go('matchmaking')}>내전 관리</button><button className="btn ghost" type="button" onClick={() => go('destruction')}>멸망전 관리</button><button className="btn ghost" type="button" onClick={() => go('tools')}>기록·백업</button></div>
     </div>}
 
