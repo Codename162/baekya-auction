@@ -187,8 +187,16 @@ export default function MatchResults({ supabase, room, canManage, onSaved }) {
         <h5><Swords size={14} /> 팀 간 상대 전적</h5>
         <div className="match-result-head-to-head-list">
           {headToHead.map(pair => <div className="match-result-head-to-head-row" key={pair.teamA + '-' + pair.teamB}>
-            <strong>{pair.teamA}팀</strong><span>{pair.teamAWins}승 : {pair.teamBWins}패</span>
-            <strong>{pair.teamB}팀</strong><small>총 {pair.games}경기</small>
+            <div className="match-result-head-to-head-team">
+              <strong>{pair.teamA}팀</strong>
+              <span>{pair.teamAWins}승 {pair.teamBWins}패</span>
+            </div>
+            <span className="match-result-head-to-head-vs">VS</span>
+            <div className="match-result-head-to-head-team match-result-head-to-head-team-right">
+              <strong>{pair.teamB}팀</strong>
+              <span>{pair.teamBWins}승 {pair.teamAWins}패</span>
+            </div>
+            <small>맞대결 {pair.games}경기</small>
           </div>)}
         </div>
       </div>}
