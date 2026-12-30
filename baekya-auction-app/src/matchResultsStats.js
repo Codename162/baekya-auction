@@ -74,8 +74,23 @@ export function getHeadToHead(results) {
   const pairs = new Map();
 
   results.forEach((result) => {
-    const teamA = Math.min(Number(result.team_a_number), Number(result.team_b_number));
-    const teamB = Math.max(Number(result.team_a_number), Number(result.team_b_number));
+    const rawTeamA = Number(result.team_a_number);
+    const rawTeamB = Number(result.team_b_number);
+    const winner = Number(result.winner_team_number);
+
+    // Ignore incomplete or corrupt rows rather than silently awarding a win
+    // to the second team when the recorded winner is not part of the matchup.
+    if (
+      !Number.isInteger(rawTeamA) ||
+      !Number.isInteger(rawTeamB) ||
+      rawTeamA < 1 ||
+      rawTeamB < 1 ||
+      rawTeamA === rawTeamB ||
+      (winner !== rawTeamA && winner !== rawTeamB)
+    ) return;
+
+    const teamA = Math.min(rawTeamA, rawTeamB);
+    const teamB = Math.max(rawTeamA, rawTeamB);
     const key = `${teamA}-${teamB}`;
     const pair = pairs.get(key) || {
       teamA,
@@ -86,7 +101,7 @@ export function getHeadToHead(results) {
     };
 
     pair.games += 1;
-    if (Number(result.winner_team_number) === teamA) pair.teamAWins += 1;
+    if (winner === teamA) pair.teamAWins += 1;
     else pair.teamBWins += 1;
     pairs.set(key, pair);
   });
