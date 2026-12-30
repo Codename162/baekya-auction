@@ -282,7 +282,7 @@ export default function Matchmaking({ supabase, session, profile }) {
         <small className="match-rating-progress">{provisionalText}</small>
       </div>
       {grade && <span className={'match-grade grade-'+grade.grade.toLowerCase()} title={grade.source==='match'?'내전 성적 기반 등급':'라이엇 티어 기반 초기 등급'}>{gradeLabel(grade.grade)}</span>}
-      {member.team_number && <span className="match-team-pill">{member.team_number}팀</span>}
+      {member.team_number && <span className="match-team-pill">{member.team_number}팀</span>}\n      {member.attendance_status === 'no_show' && <span className="match-no-show-pill" title={member.attendance_note || '불참 기록'}>노쇼 기록</span>}
       {member.status==='pending' && <span className="match-pending-pill">승인 대기</span>}
       {canManage && ['recruiting','closed','started'].includes(room.status) && ['pending','approved'].includes(member.status) && <button type="button" className="btn danger match-member-remove" disabled={busy} onClick={()=>removeMember(member,room)}><X size={13}/> 제외</button>}
     </div>;
