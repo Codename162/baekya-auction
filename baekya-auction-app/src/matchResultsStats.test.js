@@ -59,6 +59,19 @@ test('head-to-head results are grouped consistently regardless of team order', (
   ]);
 });
 
+test('head-to-head ignores invalid or incomplete match rows', () => {
+  const headToHead = getHeadToHead([
+    { team_a_number: 1, team_b_number: 2, winner_team_number: 2 },
+    { team_a_number: 1, team_b_number: 1, winner_team_number: 1 },
+    { team_a_number: 1, team_b_number: 3, winner_team_number: 2 },
+    { team_a_number: null, team_b_number: 3, winner_team_number: 3 },
+  ]);
+
+  assert.deepEqual(headToHead, [
+    { teamA: 1, teamB: 2, games: 1, teamAWins: 0, teamBWins: 1 },
+  ]);
+});
+
 test('next round number uses the highest existing round', () => {
   assert.equal(getNextRoundNumber([{ round_number: 1 }, { round_number: 4 }, { round_number: 2 }]), 5);
   assert.equal(getNextRoundNumber([]), 1);
